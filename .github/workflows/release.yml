@@ -1,0 +1,86 @@
+name: Release
+
+# Issue #2 — publishing pipeline, triggered by pushing a `v*` tag
+# (either cut locally with `npm run release`, or manually:
+#  bump package.json → commit → `git tag vX.Y.Z` → `git push --tags`).
+#
+# 1. build the XPI
+# 2. `zotero-plugin release` creates the GitHub Release, attaches the XPI
+#    and a conventional-commit changelog
+# 3. attach a SHA-256 checksum next to the XPI
+# 4. publish update.json / update-beta.json to the `gh-pages` branch —
+#    the update feed Zotero polls (see zotero-plugin.config.ts `updateURL`)
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Full history: the changelog is generated from conventional
+          # commits between the previous tag and this one.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: npm-${{ runner.os }}-
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm run build
+
+      - name: Create GitHub Release with XPI + changelog
+        run: npm run release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Attach SHA-256 checksum
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          XPI=".scaffold/build/zotero-flow.xpi"
+          CHECKSUM="zotero-flow-${TAG}.sha256"
+          sha256sum "${XPI}" > "${CHECKSUM}"
+          cat "${CHECKSUM}"
+          gh release upload "${TAG}" "${CHECKSUM}" --clobber
+
+      - name: Publish update manifests to gh-pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin gh-pages > /dev/null 2>&1; then
+            echo "gh-pages branch exists, updating it"
+            git checkout gh-pages
+          else
+            echo "creating orphan gh-pages branch"
+            git checkout --orphan gh-pages
+            git rm -rf .
+          fi
+          # Only the manifests generated for THIS release are copied; the
+          # other channel's manifest keeps its previous content.
+          cp -f .scaffold/build/update*.json ./
+          git add update*.json
+          git commit -m "chore: publish update manifests for ${GITHUB_REF_NAME}" \
+            || echo "No manifest changes to commit"
+          git push origin gh-pages
