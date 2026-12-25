@@ -3,8 +3,9 @@
 > A [Flow](https://www.flow.app)-inspired focus & reading companion for Zotero — a Pomodoro timer, streaks and statistics, ambient soundscapes, and auto-scroll — inside the reader where your papers already live.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-FF5A36.svg)](LICENSE)
-[![Zotero](https://img.shields.io/badge/Zotero-7%20%7C%208%20%7C%209%2B-CC4A22)](#compatibility)
-[![Status](https://img.shields.io/badge/Status-Planning-FFB84D)](ROADMAP.md)
+[![Zotero](https://img.shields.io/badge/Zotero-7%20%E2%80%93%2011-CC4A22)](#compatibility)
+[![CI](https://github.com/AmirHPartovi/zotero-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/AmirHPartovi/zotero-flow/actions/workflows/ci.yml)
+[![Status](https://img.shields.io/badge/Status-In%20development%20(Phase%200)-FFB84D)](ROADMAP.md)
 
 ## Why this plugin exists
 
@@ -78,16 +79,30 @@ Full design system: [docs/UI-UX-DESIGN.md](docs/UI-UX-DESIGN.md)
 
 ## Compatibility
 
-Zotero 7 (stable), Zotero 8 (Firefox-140-based, [released after a year-long beta](https://forums.zotero.org/discussion/129153/a-faster-release-cycle-for-zotero)) and future versions — Windows, macOS, Linux. The plugin will declare a wide `strict_min_version`–`strict_max_version` range and avoid unstable APIs where possible (see [compatibility strategy](docs/ARCHITECTURE.md#5-compatibility-strategy)).
+Zotero 7 through 11 — Windows, macOS, Linux. Zotero now ships major versions on a [rapid ~6–10-week cycle](https://www.zotero.org/blog/a-faster-release-cycle-for-zotero); this plugin rides it by declaring `strict_min_version: 7.0` up to the latest major verified in CI (currently 11), avoiding unstable APIs where possible (see [compatibility strategy](docs/ARCHITECTURE.md#5-compatibility-strategy)). Every push is smoke-tested against Zotero 7 and the latest stable release.
 
 ## Status
 
-**Planning.** The roadmap is fully specified and tracked in [issues](https://github.com/AmirHPartovi/zotero-flow/issues). Development starts with Phase 0; contributions are welcome once the scaffold lands.
+**In development — Phase 0 (foundations).** The scaffold builds, installs and passes CI; the preference pane and localization skeletons are in place. Next: Phase 1, the core pomodoro engine ([issues labeled `phase-1`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-1)). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Development
+
+```bash
+npm install        # once
+npm start          # hot-reload dev loop against your Zotero (see .env.example)
+npm run build      # → .scaffold/build/zotero-flow.xpi (+ typecheck)
+npm test           # runs the suite inside a live Zotero (headless on CI)
+npm run lint:check
+```
+
+CI runs lint, typecheck, tests (inside Zotero 7 + latest stable), the build and a zero-network privacy guard on every push. Releases are fully automated: `npm run release` bumps the version, tags, and the [release pipeline](.github/workflows/release.yml) publishes the XPI, a SHA-256 checksum and the `update.json` feed to `gh-pages`.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community standards.
 
 ## Acknowledgments
 
 - Inspired by [Flow — Focus & Pomodoro Timer](https://www.flow.app) by Yugen GmbH. This is an independent community plugin — not affiliated with or endorsed by Yugen GmbH.
-- Will be built on [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) and [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) by windingwind.
+- Built on [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) and [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) by windingwind.
 
 ## License
 
