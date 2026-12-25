@@ -1,0 +1,168 @@
+# Feature specification
+
+This is the complete specification for Zotero Flow. Requirements are numbered **FR-1 … FR-16** and referenced by the phase issues. "Flow parity" notes anchor each requirement to the researched behavior of the [Flow app](RESEARCH.md#1-flow-app--feature-inventory). Defaults are chosen to match Flow's out-of-box behavior where a Flow default is known; otherwise they are marked as our own choice.
+
+## FR-1 Timer engine
+
+**Flow parity:** pomodoro with work intervals and breaks; configurable durations, cycles and auto-start.
+
+- Interval types: **Focus** (default 25 min, range 1–180), **Short break** (default 5, range 1–30), **Long break** (default 15, range 1–60)
+- **Cycle length**: long break after every N focus sessions (default 4, range 2–8)
+- **Auto-start** toggles, independent for breaks and focus (defaults: breaks auto-start ON, focus OFF)
+- Controls: start, pause, resume, skip (next interval), reset cycle
+- The engine is a pure state machine (no DOM), unit-testable in Node
+- **Persistence:** on Zotero quit, running state is stored (phase, remaining, elapsed); on restart the timer resumes with the correct remaining time. A pref offers "pause on quit" instead
+- At each interval end: log the session, fire notification + chime, advance the cycle
+- **Session dots:** N dots = cycle length; each completed focus session fills one dot; the current session pulses
+
+**Prefs:** `extensions.zotero.flow.focusMinutes`, `.shortBreakMinutes`, `.longBreakMinutes`, `.cycleLength`, `.autoStartBreaks`, `.autoStartFocus`, `.resumeOnRestart`
+
+**Acceptance:** kill Zotero mid-focus → relaunch → remaining time is correct; skip/limits behave; cycle dots advance 4→long break.
+
+## FR-2 Presence: chip, popover, title, HUD
+
+**Flow parity:** menu-bar countdown; floating timer; black minimal timer with session dots.
+
+- **Toolbar chip** (always visible, every main window): idle → dot + "Flow"; running → live `mm:ss` with a 24 px micro progress arc; break → teal variant; commitment mode → lock glyph
+- **Timer popover** (click chip; ~340 × 460 px): 120 px progress ring with countdown, interval label, session dots, interval switcher (Focus / Short / Long), task row (auto-filled, editable), controls (skip / pause / stop), footer with streak + daily-goal progress, soundscape quick-toggle, gear → preferences
+- **Window-title countdown** (optional, default off): append `(18:42)` to the main window title while focusing
+- **Focus HUD** (P5): mini ring in the reader corner during zen mode
+
+**Acceptance:** chip updates every second with zero noticeable CPU; popover opens/closes with `Esc`; two main windows each show a synced chip.
+
+## FR-3 Interval sounds & notifications
+
+**Flow parity:** customizable notification sounds for end of Flow and end of Break; break-reminder notifications; metronome for deep focus.
+
+- End-of-focus chime and end-of-break chime selectable **separately** (Bell / Digital / Wood block / Chime / None), each with preview button
+- **Metronome tick** during focus (default off) with volume control
+- Toast in-app (bottom-right, auto-dismiss 6 s, clickable actions) and a **system notification** (title/body per interval type) with actions: *Start focus* / *Take a break*
+- All sounds bundled as CC0 `.ogg` (Firefox-based Zotero decodes OGG on all platforms)
+
+**Acceptance:** chimes play with no perceptible delay at interval end; notification actions start the correct next interval; mute-all pref respected.
+
+## FR-4 Ambient soundscape library & mixer (v1, free)
+
+**Flow parity:** soundscapes are a paid feature in Flow — here they ship free in v1.
+
+- Bundled CC0 loops (~8–10): Rain, Brown noise, Pink noise, Café, Fireplace, Forest, Waves, Wind, Night crickets, Keyboard café — each ≤ 1 MB `.ogg`, seamless loop points
+- **Mixer:** play up to 3 sounds simultaneously; per-sound volume 0–100 %; master volume; last mix remembered per interval type (e.g., rain while focusing, silence on breaks — configurable)
+- Auto-duck (−12 dB) while a chime/notification plays; crossfade 300 ms on start/stop
+- Per-sound attribution file (`SOUNDS.md`) documenting license and source for every loop
+
+**Acceptance:** 3-sound mix loops seamlessly for 25 min without clicks; volume changes apply live; switching intervals applies the remembered mix.
+
+## FR-5 Commitment mode
+
+**Flow parity:** commitment mode for self-control.
+
+- Off by default; when ON, during **focus** intervals the skip and stop controls are disabled
+- Emergency exit exists (never trap the user): a "End session early" affordance appears on hover, requiring a **3-second press-and-hold**; the session is then logged with `broken: true`
+- Breaks are always skippable (matches pomodoro practice; Flow's commitment applies to focus)
+- The chip shows a lock glyph while active
+
+**Acceptance:** with commitment ON, no button, shortcut or menu item ends a focus interval early except the 3-second hold; the broken session is visible in the log.
+
+## FR-6 Daily goal & streaks
+
+**Flow parity:** streak feature (premium in Flow); daily goal.
+
+- Goal in **minutes (default 120) or sessions (default 8)**; day boundary at local midnight with configurable day start (00:00–06:00)
+- Progress surfaces: popover footer (bar + "6/8"), chip tooltip, statistics KPI
+- **Streak** = consecutive days meeting the goal; **always recalculated from the session log** (never a stored counter that could drift), shown as current + best
+- Today counts toward the streak the moment the goal is met; a session log edit recalculates instantly
+
+**Acceptance:** editing/deleting sessions changes the streak correctly; day-start offset respected at the chosen local time.
+
+## FR-7 Task & project linking (items & collections)
+
+**Flow parity:** tasks & projects — reimagined as Zotero-native objects.
+
+- A session's **task** is a Zotero **item** (the paper being read); its **project** is a **collection**
+- **Auto-detect:** when a session starts, the item open in the active reader tab is preselected; if the library tab is focused, the selected item is used
+- Manual override: item/collection search picker; **free-text fallback** for non-library tasks (e.g., "Grant proposal")
+- Sessions store item ID + collection ID snapshot (title/ID frozen at session time, so log entries survive item deletion)
+- Clicking a past session's task selects the item in the library or opens it in the reader
+
+**Acceptance:** start a session while reading a PDF → session is attributed to that item and its collection without any typing.
+
+## FR-8 Session log & interruptions
+
+**Flow parity:** sessions overview & details; delete sessions; manually add sessions; grouped by date; total duration of interruptions in Edit Session view.
+
+- Every interval is logged: start/end timestamps, planned vs actual minutes, type, item/collection, tags, note, completed/broken flags
+- **Interruption tracking:** while a focus interval runs, time with the Zotero window unfocused (or no reader tab active) accumulates as interruptions; total shown in session details
+- Log view grouped by date with per-day totals; edit (times, task, tags, note), delete, and **manual add** (sessions completed away from Zotero)
+- Broken sessions are visually distinct but kept (honesty over guilt)
+
+**Acceptance:** switching to a browser for 4 minutes mid-session records ~4 min of interruptions; a manually added session counts toward the day's goal.
+
+## FR-9 Session tags
+
+**Flow parity:** tags to organize sessions; color-coded bars in the statistics chart.
+
+- Tags per session with a color dot each (default palette: Reading, Writing, Review, Admin)
+- Suggestions surfaced from the linked item's tags and recently used tags
+- Tags drive statistics color-coding (FR-12)
+
+**Acceptance:** a session tagged "Review" contributes a teal segment to the chart's bar.
+
+## FR-10 Auto-scroll (all readers)
+
+Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
+
+- Continuous auto-scroll for the **PDF, EPUB and snapshot** readers at 1–200 px/s (default 45), zoom-compensated
+- Floating control pill (play/pause, slider, presets 20/45/80, direction, auto-hide); keyboard shortcuts
+- **Smart pause** on any manual input; one-key resume; auto-stop at document end
+- Independent of the pomodoro timer (works with or without a running session)
+
+## FR-11 Reading autopilot
+
+- Optional mode tying scrolling to the pomodoro cycle: scroll during focus intervals, pause during breaks, resume on the next focus interval
+- One toggle in the popover and in preferences; a status line in the pill shows "autopilot · following timer"
+
+**Acceptance:** with autopilot ON, scrolling pauses within 1 s of a break starting and resumes with the next focus interval.
+
+## FR-12 Statistics dashboard
+
+**Flow parity:** statistics to track completed sessions; categorized color-coded chart; trend badge.
+
+- Ranges: **Today / Week / Month / All**; KPI cards: focus time, sessions vs goal, current streak, trend badge (vs previous period)
+- Bar chart (7 or 30 days) **color-coded by tag**, stacked per day (Flow's categorized chart)
+- **Reading heatmap:** GitHub-style 12-week grid of daily focus minutes
+- Per-collection and per-item tables with spark bars (top 10, "show all")
+- Opens from the popover ("View statistics") and the Tools menu
+
+## FR-13 Export & backup
+
+**Flow parity:** CSV export includes tags, total time and interruptions.
+
+- **CSV** columns: date, start, end, planned min, actual min, type, item title, collection, tags, interruptions min, completed — the Flow column set plus Zotero columns
+- **JSON backup/restore**: full export/import of preferences + session log (schema-versioned), used also for migration between machines
+- Files saved via the system save dialog; UTF-8 with BOM for Excel-friendly CSV
+
+## FR-14 Zen mode & focus HUD
+
+**Flow parity:** the floating, distraction-free timer experience.
+
+- Zen mode (shortcut + popover toggle): dims all Zotero chrome; the reader stays fully readable; a minimal HUD shows the ring, dots and remaining time in the corner
+- Any interaction with hidden chrome (toolbar, panels) restores the UI
+- Combined with autopilot + soundscapes, this is the plugin's "deep reading" mode
+
+## FR-15 Theming & accessibility
+
+**Flow parity:** System/Dark/Light; Voice Control; Larger Text; Differentiate Without Color; Sufficient Contrast; Reduced Motion.
+
+- Follows Zotero's theme automatically (light/dark), plus 5 accent presets; all colors exposed as CSS custom properties
+- Reduced motion: respect `prefers-reduced-motion` **and** a plugin pref — all transitions become instant
+- Larger-text mode (up to 200 %), high-contrast palette variant, full keyboard navigation (chip, popover, stats, pill are tab-reachable; visible focus rings)
+- Icons never carry meaning alone (labels or shapes always accompany color)
+- **RTL:** full mirroring for fa-IR (popover layout, stats tables, pill contents); ring direction and numerals stay LTR
+
+## FR-16 Localization, data & privacy
+
+**Flow parity:** 19 languages — we start with en-US + fa-IR and a community framework.
+
+- Fluent (`.ftl`) locale files; en-US is the source locale; fa-IR ships in v1; locale contributions accepted via PR
+- **All data local:** preferences in `extensions.zotero.flow.*`; session log as monthly JSON files under `[profile]/zotero-flow/`. No network calls, no telemetry, no accounts — verified by CI test that greps for network APIs
+- Data location documented in the README and in preferences ("Open data folder")

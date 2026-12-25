@@ -1,0 +1,106 @@
+# UI/UX design — "Calm Focus" design language
+
+The design goal, in one sentence: **make a researcher want to start a session.** Flow's magic is restraint — a black canvas, one accent, huge calm numerals, dots that quietly fill as you work. We keep that restraint and translate it to Zotero's surfaces.
+
+All specs below are binding for implementation; tokens are CSS custom properties. Wireframes: [timer popover](assets/wireframe-timer-popover.svg) · [reader pill](assets/wireframe-reader-pill.svg) · [statistics](assets/wireframe-stats.svg).
+
+## 1. Foundations
+
+### 1.1 Color
+
+| Token | Dark (default) | Light | Use |
+|---|---|---|---|
+| `--flow-bg` | `#0F1115` | `#FAFAF8` | popover / panel background |
+| `--flow-surface` | `#171A21` | `#FFFFFF` | cards, pill body |
+| `--flow-surface-2` | `#1F232C` | `#F2F2EF` | inputs, hover, table rows |
+| `--flow-border` | `#262B36` | `#E4E4E0` | hairlines, ring track |
+| `--flow-text` | `#F4F6FA` | `#1A1D24` | primary text |
+| `--flow-text-2` | `#C7CEDB` | `#4A5160` | secondary text |
+| `--flow-text-3` | `#8A93A5` | `#8A93A5` | captions, annotations |
+| `--flow-accent` | `#FF5A36` | `#E8481F` | **focus** — ember coral (the one accent) |
+| `--flow-break` | `#2FB8A8` | `#1E9488` | short break — teal |
+| `--flow-break-long` | `#7C6BFF` | `#6A5AE0` | long break — violet |
+| `--flow-danger` | `#FF4747` | `#D93838` | broken sessions, destructive |
+
+Rules: **one accent per state.** During a focus interval the only saturated color on screen is the coral ring; during breaks the UI switches its accent to teal (short) or violet (long). Session-tag colors live only in charts and tag chips.
+
+### 1.2 Typography
+
+- Stack: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` (Zotero is Firefox-based; system fonts match host OS)
+- Countdown: **40 px / 600 / tabular-nums** (`font-variant-numeric: tabular-nums` — digits never shift width)
+- Titles 15/600 · body 13/400 · captions 11/500, uppercase, +0.5 px letter-spacing
+- HUD countdown: 28 px (compact)
+
+### 1.3 Space, radius, elevation, motion
+
+- 4 px spacing grid; popover padding 20; card padding 16; chip inset 6
+- Radii: cards 8 · popover 12 · pills/inputs `999`
+- Elevation (dark): `0 8px 24px rgba(0,0,0,.4)` for popover/pill; none for inline elements
+- Motion: **160 ms** `cubic-bezier(.2,.8,.2,1)` for hover/press; ring progress animates 300 ms; nothing bounces, nothing slides more than 8 px
+- `prefers-reduced-motion` + plugin pref → all durations 0 ms; the ring still communicates progress statically
+
+## 2. Components
+
+### 2.1 Toolbar chip
+
+76 × 28 pill in the main toolbar, right side.
+
+| State | Contents | Accent |
+|---|---|---|
+| Idle | coral dot + "Flow" | `--flow-accent` |
+| Focusing | live `mm:ss` + micro progress arc (fills clockwise) | coral |
+| Paused | `mm:ss` + arc, 50 % opacity, "paused" tooltip | coral |
+| Short/long break | live `mm:ss` | teal / violet |
+| Commitment lock | small lock glyph appended | inherits |
+
+Click → popover. The chip never exceeds 92 px (hours shown as `1:04:33` → truncates to `1:04`).
+
+### 2.2 Timer popover
+
+Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→bottom:
+
+1. Header: interval label ("FOCUS SESSION") + gear (preferences) + close
+2. **Task row**: 32 px input, auto-filled with the active item title ("A Survey on Flip Distance"), caret opens item picker; free-text allowed
+3. **Progress ring**: 120 px, 8 px stroke; track `--flow-border`; arc in the state accent; countdown centered (40 px tabular); label under the time ("focus · 3 of 4")
+4. **Session dots**: cycle-length dots, 8 px, 18 px apart; completed = filled accent; current = pulsing outline; future = border only
+5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment)
+6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link
+7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise) + mixer chevron
+
+Keyboard: `Space` pause/resume · `→` skip · `Esc` close. Focus trap inside the popover.
+
+### 2.3 Reader scroll pill
+
+Floating, bottom-center of the reader, 40 px tall, drag-to-reposition vertically, auto-fades to 60 % after 3 s idle, full opacity on hover. Contents (see wireframe): play/pause round button · speed slider (1–200 px/s, wheel adjusts ±1) · live "45 px/s" readout · preset chips 20/45/80 · direction flip · close. A status line beneath ("autopilot · following timer") when FR-11 is on.
+
+### 2.4 Soundscape mixer
+
+Popover tab from the soundscape strip. Grid of sound cards (48 px icon tile + name + volume slider); playing sounds show a 3-bar equalizer animation (static in reduced motion). Master volume pinned at the bottom; "Save mix for focus/break" chips.
+
+### 2.5 Statistics view
+
+Per wireframe: header + range segmented control (Today/Week/Month/All) → KPI row (3 cards) → tag-colored bar chart → heatmap → per-collection table → per-item table → export row (CSV primary, JSON backup secondary). Empty state: a single calm line — "No sessions yet. Your first focus is one click away."
+
+### 2.6 Preference pane
+
+Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metronome, soundscapes, master) · **Auto-scroll** (default speed, presets, autopilot toggle) · **Behavior** (commitment default, notifications, window-title countdown, day start) · **Data** (folder link, export/import). Standard Zotero pane styling; our tokens only for the accent.
+
+## 3. Micro-interactions
+
+- Interval end: ring completes → popover (if open) cross-fades the accent color; chime plays; toast slides in (8 px) "Nice work. Take 5." with *Start now* / *+5 min*
+- Goal met: the daily-goal bar fills and the streak counter ticks up with a 300 ms count-up
+- Broken session (commitment exit): quiet, no red flash — a subdued "Session ended early · 14 min logged" toast
+- Autopilot toggle: pill status line fades in; break start gently glides the page to a stop (200 ms ease-out)
+
+## 4. RTL (fa-IR)
+
+Mirrored: popover paddings, task row icon side, stats tables, pill element order, goal bar fill direction. Not mirrored: numerals, ring rotation (stays clockwise), keyboard arrow semantics.
+
+## 5. Accessibility checklist
+
+- [ ] All interactive elements reachable by `Tab` with a visible 2 px accent focus ring (40 % opacity)
+- [ ] ARIA roles on chip (button), popover (dialog), pill (toolbar) with live-region countdown announcements at 5-min marks (polite)
+- [ ] Color contrast ≥ 4.5:1 for text in both themes and in high-contrast variant
+- [ ] Meaning never encoded by color alone (tag names always visible next to chart colors; dots have tooltips)
+- [ ] Reduced-motion honored; text scale to 200 % without clipping (popover max-height with internal scroll)
+- [ ] Full keyboard flow: start session → control → close stats, without touching the mouse
