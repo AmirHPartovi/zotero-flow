@@ -1,0 +1,62 @@
+<linkset>
+  <html:link rel="localization" href="__addonRef__-preferences.ftl" />
+</linkset>
+<!--
+  Phase 0 preference-pane skeleton (issue #3): section structure per
+  docs/UI-UX-DESIGN.md §2.6, placeholder contents only. Real controls
+  land with #9 (timer/sounds/behavior), #8 (soundscapes) and #22 (data).
+-->
+<vbox id="zotero-prefpane-__addonRef__" class="main-section">
+  <html:h1 data-l10n-id="prefpane-title" />
+  <html:p
+    class="prefpane-intro"
+    data-l10n-id="prefpane-intro"
+    data-l10n-args='{"version": "__buildVersion__"}'
+  />
+
+  <groupbox>
+    <label><html:h2 data-l10n-id="prefpane-section-timer" /></label>
+    <html:p
+      class="prefpane-placeholder"
+      data-l10n-id="prefpane-placeholder-timer"
+    />
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2 data-l10n-id="prefpane-section-sounds" /></label>
+    <html:p
+      class="prefpane-placeholder"
+      data-l10n-id="prefpane-placeholder-sounds"
+    />
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2 data-l10n-id="prefpane-section-autoscroll" /></label>
+    <html:p
+      class="prefpane-placeholder"
+      data-l10n-id="prefpane-placeholder-autoscroll"
+    />
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2 data-l10n-id="prefpane-section-behavior" /></label>
+    <html:p
+      class="prefpane-placeholder"
+      data-l10n-id="prefpane-placeholder-behavior"
+    />
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2 data-l10n-id="prefpane-section-data" /></label>
+    <html:p
+      class="prefpane-placeholder"
+      data-l10n-id="prefpane-placeholder-data"
+    />
+  </groupbox>
+
+  <html:p
+    class="prefpane-help"
+    data-l10n-id="prefpane-help"
+    data-l10n-args='{"name": "__addonName__", "time": "__buildTime__"}'
+  />
+</vbox>
