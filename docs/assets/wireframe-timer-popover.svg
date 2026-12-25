@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 500" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <rect width="760" height="500" fill="#0F1115"/>
+  <text x="24" y="30" fill="#8A93A5" font-size="13" font-weight="600">Timer popover — wireframe (dark theme, focus interval)</text>
+
+  <!-- mock toolbar -->
+  <rect x="24" y="48" width="250" height="40" rx="8" fill="#1A1D24"/>
+  <circle cx="44" cy="68" r="6" fill="#3A4150"/>
+  <circle cx="66" cy="68" r="6" fill="#3A4150"/>
+  <circle cx="88" cy="68" r="6" fill="#3A4150"/>
+  <rect x="118" y="56" width="52" height="24" rx="6" fill="#232833"/>
+  <rect x="180" y="56" width="84" height="24" rx="12" fill="#2A1B14" stroke="#FF5A36" stroke-width="1"/>
+  <circle cx="196" cy="68" r="7" fill="none" stroke="#FF5A36" stroke-width="2" stroke-dasharray="33 44"/>
+  <text x="212" y="72" fill="#FFB4A0" font-size="11" font-weight="600">24:59</text>
+  <text x="24" y="108" fill="#8A93A5" font-size="11">Toolbar chip — always visible, live countdown</text>
+  <text x="24" y="128" fill="#5F6878" font-size="11">Click opens the popover →</text>
+
+  <!-- popover card -->
+  <rect x="300" y="48" width="400" height="430" rx="14" fill="#171A21" stroke="#262B36"/>
+
+  <!-- header -->
+  <text x="328" y="82" fill="#8A93A5" font-size="11" font-weight="600" letter-spacing="1.5">FOCUS SESSION</text>
+  <g stroke="#3A4150" stroke-width="2" fill="none">
+    <line x1="650" y1="70" x2="678" y2="70"/>
+    <line x1="650" y1="76" x2="678" y2="76"/>
+    <line x1="650" y1="82" x2="678" y2="82"/>
+    <circle cx="658" cy="70" r="2.5" fill="#8A93A5"/>
+    <circle cx="668" cy="76" r="2.5" fill="#8A93A5"/>
+    <circle cx="654" cy="82" r="2.5" fill="#8A93A5"/>
+  </g>
+
+  <!-- task row -->
+  <rect x="328" y="98" width="344" height="32" rx="8" fill="#1F232C"/>
+  <rect x="340" y="106" width="9" height="14" rx="2" fill="none" stroke="#8A93A5" stroke-width="1.5"/>
+  <text x="358" y="118" fill="#C7CEDB" font-size="12">A Survey on Flip Distance</text>
+  <path d="M 656 110 l 6 6 l -6 6" fill="none" stroke="#8A93A5" stroke-width="1.5"/>
+
+  <!-- progress ring -->
+  <circle cx="500" cy="212" r="78" fill="none" stroke="#262B36" stroke-width="8"/>
+  <circle cx="500" cy="212" r="78" fill="none" stroke="#FF5A36" stroke-width="8" stroke-linecap="round"
+          stroke-dasharray="367.6 490.1" transform="rotate(-90 500 212)"/>
+  <text x="500" y="212" text-anchor="middle" fill="#F4F6FA" font-size="38" font-weight="600"
+        font-variant-numeric="tabular-nums">18:42</text>
+  <text x="500" y="248" text-anchor="middle" fill="#8A93A5" font-size="11" letter-spacing="1">focus · 3 of 4</text>
+
+  <!-- session dots -->
+  <circle cx="473" cy="310" r="4" fill="#FF5A36"/>
+  <circle cx="491" cy="310" r="4" fill="#FF5A36"/>
+  <circle cx="509" cy="310" r="4" fill="#FF5A36"/>
+  <circle cx="527" cy="310" r="5" fill="none" stroke="#FF5A36" stroke-width="1.5"/>
+  <text x="560" y="314" fill="#5F6878" font-size="10">session dots</text>
+
+  <!-- controls -->
+  <path d="M 440 350 l 8 -6 v 12 z M 452 350 l 8 -6 v 12 z" fill="#8A93A5"/>
+  <circle cx="500" cy="356" r="24" fill="#FF5A36"/>
+  <rect x="493" y="349" width="4" height="14" rx="1" fill="#0F1115"/>
+  <rect x="503" y="349" width="4" height="14" rx="1" fill="#0F1115"/>
+  <rect x="548" y="350" width="12" height="12" rx="2" fill="none" stroke="#8A93A5" stroke-width="2"/>
+
+  <!-- divider + footer -->
+  <line x1="328" y1="392" x2="672" y2="392" stroke="#262B36"/>
+  <text x="328" y="414" fill="#C7CEDB" font-size="12" font-weight="600">12-day streak</text>
+  <text x="672" y="414" text-anchor="end" fill="#8A93A5" font-size="11">Today 6/8</text>
+  <rect x="328" y="424" width="344" height="4" rx="2" fill="#262B36"/>
+  <rect x="328" y="424" width="258" height="4" rx="2" fill="#FF5A36"/>
+
+  <!-- soundscape strip -->
+  <g>
+    <rect x="328" y="440" width="28" height="28" rx="8" fill="#1F232C" stroke="#3A4150"/>
+    <g stroke="#8A93A5" stroke-width="1.5" stroke-linecap="round">
+      <line x1="336" y1="448" x2="334" y2="458"/>
+      <line x1="343" y1="448" x2="341" y2="458"/>
+      <line x1="350" y1="448" x2="348" y2="458"/>
+    </g>
+    <rect x="362" y="440" width="28" height="28" rx="8" fill="#1F232C" stroke="#3A4150"/>
+    <rect x="370" y="450" width="10" height="8" rx="2" fill="none" stroke="#8A93A5" stroke-width="1.5"/>
+    <path d="M 382 452 q 4 0 4 3" fill="none" stroke="#8A93A5" stroke-width="1.5"/>
+    <rect x="396" y="440" width="28" height="28" rx="8" fill="#1F232C" stroke="#3A4150"/>
+    <path d="M 410 446 q 6 8 0 14 q -6 -6 0 -14" fill="none" stroke="#8A93A5" stroke-width="1.5"/>
+    <rect x="430" y="440" width="28" height="28" rx="8" fill="#1F232C" stroke="#3A4150"/>
+    <g stroke="#8A93A5" stroke-width="1.5" stroke-linecap="round">
+      <line x1="438" y1="452" x2="438" y2="458"/>
+      <line x1="444" y1="448" x2="444" y2="462"/>
+      <line x1="450" y1="450" x2="450" y2="460"/>
+    </g>
+    <text x="472" y="458" fill="#8A93A5" font-size="11">Soundscape</text>
+    <path d="M 546 450 l 6 6 l -6 6" fill="none" stroke="#8A93A5" stroke-width="1.5"/>
+  </g>
+
+  <text x="300" y="500" fill="#5F6878" font-size="11">One popover: ring · session dots · task row · controls · streak · daily goal · soundscapes</text>
+</svg>
