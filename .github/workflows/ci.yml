@@ -1,0 +1,155 @@
+name: CI
+
+# Issue #2 — lint → typecheck → unit tests → build XPI on every push/PR,
+# plus a privacy guard and a live smoke-install matrix (Zotero 7 + latest
+# stable) that runs the test suite inside a real Zotero instance.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Latest patch release of the Zotero 7 line (the oldest supported major).
+  # Bump manually when a new 7.0.x ships; "latest stable" is resolved live.
+  ZOTERO_7_VERSION: "7.0.22"
+
+jobs:
+  lint:
+    name: Lint & format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: npm-${{ runner.os }}-
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm run lint:check
+
+  build:
+    name: Typecheck & build XPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: npm-${{ runner.os }}-
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      # `npm run build` runs the esbuild bundle AND `tsc --noEmit`.
+      - run: npm run build
+      - name: Upload XPI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zotero-flow-xpi
+          path: |
+            .scaffold/build/*.xpi
+            .scaffold/build/update*.json
+          if-no-files-found: error
+
+  privacy-guard:
+    # FR-16 / ARCHITECTURE.md §8 — zero network calls, zero telemetry.
+    name: Privacy guard (zero-network policy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fail if src/ uses network APIs
+        run: |
+          set -euo pipefail
+          if grep -rEn '\bfetch[[:space:]]*\(|XMLHttpRequest|\bWebSocket\b' src/; then
+            echo "::error::Zero-network policy violated (FR-16): src/ must not use fetch(), XMLHttpRequest or WebSocket"
+            exit 1
+          fi
+          echo "Privacy guard passed: no network APIs in src/."
+
+  smoke:
+    # Install the freshly built plugin in a live Zotero and run the test
+    # suite inside it (zotero-plugin test → headless on CI). Zotero 7 is
+    # the oldest supported major; the second leg always tests the latest
+    # stable channel (Zotero 11.0 as of 2026-12).
+    name: Smoke — ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [lint, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Zotero 7 (oldest supported)
+            channel: pinned
+          - name: Latest stable
+            channel: latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: npm-${{ runner.os }}-
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Install Zotero runtime deps
+        # The scaffold installs most deps itself; libxtst6 is also needed by
+        # the Zotero 7 (Firefox 115) runtime, so install it upfront.
+        run: sudo apt-get update && sudo apt-get install -y libxtst6 libdbus-glib-1-2
+      - name: Download Zotero (${{ matrix.name }})
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.channel }}" = "pinned" ]; then
+            URL="https://download.zotero.org/client/release/${ZOTERO_7_VERSION}/Zotero-${ZOTERO_7_VERSION}_linux-x86_64.tar.bz2"
+          else
+            URL="$(curl -fsSI -o /dev/null -w '%{redirect_url}' \
+              'https://www.zotero.org/download/client/dl?channel=release&platform=linux-x86_64')"
+          fi
+          echo "Downloading ${URL}"
+          curl -fsSL -o zotero.tar "${URL}"
+          tar -xf zotero.tar
+          BIN="$(find "$PWD" -maxdepth 2 -type f -name zotero | head -n 1)"
+          if [ -z "${BIN}" ]; then
+            echo "::error::Zotero binary not found after extraction"
+            exit 1
+          fi
+          echo "Zotero binary: ${BIN}"
+          echo "ZOTERO_BIN_PATH=${BIN}" >> "$GITHUB_ENV"
+      - name: Run tests inside Zotero
+        env:
+          ZOTERO_PLUGIN_ZOTERO_BIN_PATH: ${{ env.ZOTERO_BIN_PATH }}
+        run: npm test
+      - name: Upload Zotero logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs-${{ matrix.channel }}
+          path: logs/
+          if-no-files-found: ignore
