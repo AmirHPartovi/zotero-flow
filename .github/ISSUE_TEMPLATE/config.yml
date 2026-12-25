@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & community support
+    url: https://github.com/AmirHPartovi/zotero-flow/discussions
+    about: Ask questions and share workflows in the project Discussions.
+  - name: Zotero plugin development docs
+    url: https://www.zotero.org/support/dev/zotero_7_for_developers
+    about: Official Zotero plugin development documentation.
