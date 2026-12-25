@@ -1,0 +1,64 @@
+name: Bug report
+description: Something is broken or behaves incorrectly
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Before opening an issue,
+        please check the [existing issues](https://github.com/AmirHPartovi/zotero-flow/issues?q=is%3Aissue)
+        and the [roadmap](https://github.com/AmirHPartovi/zotero-flow/blob/main/ROADMAP.md) —
+        not-yet-implemented features are tracked there and are not bugs.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug. What did you expect to happen instead?
+      placeholder: |
+        Steps to reproduce:
+        1. Open a PDF in the reader with …
+        2. Click the toolbar chip …
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      description: Found at the bottom of the plugin's preference pane or in the Zotero plugin manager.
+      placeholder: e.g. 0.1.0-alpha.0
+    validations:
+      required: true
+  - type: input
+    id: zotero-version
+    attributes:
+      label: Zotero version
+      description: Help → About Zotero (e.g. 7.0.22, 11.0).
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error console output
+      description: |
+        Reproduce the problem with the debug output enabled
+        (Help → Debug Output Logging → View Output, or `Ctrl+Shift+D` / `Cmd+Shift+D`),
+        then paste the relevant lines here.
+      render: shell
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: The report contains no personal or sensitive data (logs may contain library item titles).
+          required: true
