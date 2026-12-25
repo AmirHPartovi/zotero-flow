@@ -1,0 +1,63 @@
+{
+  "name": "zotero-flow",
+  "type": "module",
+  "version": "0.1.0-alpha.0",
+  "description": "A Flow-inspired focus & reading companion for Zotero — a Pomodoro timer, streaks and statistics, ambient soundscapes, and auto-scroll, inside the reader where your papers already live.",
+  "config": {
+    "addonName": "Zotero Flow",
+    "addonID": "zotero-flow@amirhpartovi.dev",
+    "addonRef": "zoteroflow",
+    "addonInstance": "Flow",
+    "prefsPrefix": "extensions.zotero.flow"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AmirHPartovi/zotero-flow.git"
+  },
+  "author": "Amir Hossein Partovi",
+  "bugs": {
+    "url": "https://github.com/AmirHPartovi/zotero-flow/issues"
+  },
+  "homepage": "https://github.com/AmirHPartovi/zotero-flow#readme",
+  "license": "MIT",
+  "scripts": {
+    "start": "zotero-plugin serve",
+    "build": "zotero-plugin build && tsc --noEmit",
+    "lint:check": "prettier --check . && eslint .",
+    "lint:fix": "prettier --write . && eslint . --fix",
+    "release": "zotero-plugin release",
+    "update-deps": "npm update --save"
+  },
+  "dependencies": {
+    "zotero-plugin-toolkit": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@zotero-plugin/eslint-config": "^0.6.10",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
+    "zotero-plugin-scaffold": "^0.9.4",
+    "zotero-types": "^4.1.3"
+  },
+  "prettier": {
+    "printWidth": 80,
+    "tabWidth": 2,
+    "endOfLine": "lf",
+    "overrides": [
+      {
+        "files": [
+          "*.xhtml"
+        ],
+        "options": {
+          "htmlWhitespaceSensitivity": "css"
+        }
+      }
+    ]
+  },
+  "overrides": {
+    "typescript-eslint": {
+      "typescript": "6.0.3"
+    }
+  }
+}
