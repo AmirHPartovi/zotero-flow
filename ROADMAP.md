@@ -24,18 +24,18 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 
 ## Phase 0 — Foundations (~2 dev-days)
 
-**Goal:** a skeleton that builds, installs, updates, and passes CI on Zotero 7 and 8.
+**Goal:** a skeleton that builds, installs, updates, and passes CI on Zotero 7 and the latest stable major.
 
 **Scope**
-- [ ] Scaffold from [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) (TypeScript + esbuild via the `zotero-plugin` build tool)
-- [ ] `manifest.json` with `applications.zotero` block: `strict_min_version: "7.0"`, `strict_max_version: "10.*"`, update URL
-- [ ] CI (GitHub Actions): lint → typecheck → unit tests → build XPI; smoke-install job for Z7 + Z8
-- [ ] Release pipeline: tag → build → GitHub Release + JSON update manifest on `gh-pages`
-- [ ] Preferences skeleton (register a pane via `Zotero.PreferencePanes.register`)
-- [ ] Fluent i18n skeleton (`locale/en-US/*.ftl`)
-- [ ] Repo hygiene: issue templates, `CONTRIBUTING.md`, code of conduct
+- [x] Scaffold from [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) (TypeScript + esbuild via the `zotero-plugin` build tool)
+- [x] `manifest.json` with `applications.zotero` block: `strict_min_version: "7.0"`, `strict_max_version: "11.*"`, update URL
+- [x] CI (GitHub Actions): lint → typecheck → unit tests → build XPI; smoke-install job for Z7 + latest stable
+- [x] Release pipeline: tag → build → GitHub Release + JSON update manifest on `gh-pages`
+- [x] Preferences skeleton (register a pane via `Zotero.PreferencePanes.register`)
+- [x] Fluent i18n skeleton (`locale/en-US/*.ftl`)
+- [x] Repo hygiene: issue templates, `CONTRIBUTING.md`, code of conduct
 
-**Exit criteria:** the dev XPI installs on Zotero 7 and 8 stable, shows a placeholder toolbar button, and CI is green.
+**Exit criteria:** the dev XPI installs on Zotero 7 and the latest stable (Zotero 11 as of 2026-12), shows a placeholder toolbar button, and CI is green.
 
 **Issues:** labeled [`phase-0`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-0)
 
