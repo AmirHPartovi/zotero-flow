@@ -1,4 +1,5 @@
 import { getString, initLocale } from "./utils/locale";
+import { registerPreferencePane } from "./ui/preferences";
 import {
   registerToolbarButton,
   unregisterAllToolbarButtons,
@@ -13,6 +14,10 @@ async function onStartup() {
   ]);
 
   initLocale();
+
+  // Preference pane (Phase 0 skeleton — issue #3). Registered once;
+  // Zotero loads content/preferences.xhtml when the pane is opened.
+  registerPreferencePane();
 
   // Register UI in every already-open main window (multi-window safe).
   await Promise.all(

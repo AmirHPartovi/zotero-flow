@@ -91,16 +91,16 @@ Titles/names are frozen into the record so the log survives item deletion. Aggre
 
 ## 5. Compatibility strategy
 
-- Manifest: `"strict_min_version": "7.0"`, `"strict_max_version": "10.*"` — mirrors how actively maintained plugins (e.g., zotero-better-notes declaring 8.0-beta.21–10.99.99) ride Zotero's new faster major-release cadence
+- Manifest: `"strict_min_version": "7.0"`, `"strict_max_version": "11.*"` — mirrors how actively maintained plugins ride Zotero's rapid major-release cadence. The policy: the ceiling is the newest major verified by the CI smoke matrix, and it is bumped with each release after the matrix goes green.
 - **Public APIs only**, where one exists: `Zotero.PreferencePanes.register`, `Zotero.Reader.registerEventListener` (for reader toolbar injection), `Zotero.Reader.getByTabID`; everything internal (`_iframe`, DOM selectors) is wrapped in one adapter module with feature detection, so a Zotero 9 breakage is a one-file fix
 - No `localStorage`/`sessionStorage` (unsupported in Zotero plugins); ESM-friendly imports only (Zotero 8 removed legacy JSM patterns); standard promises only (Bluebird is gone in Z8)
-- CI smoke matrix: latest Zotero 7 + Zotero 8 stable; a pre-release channel for Zotero 9 betas
+- CI smoke matrix: latest Zotero 7 (7.0.x, the oldest supported major) + the current stable major (Zotero 11 as of 2026-12), resolved live from Zotero's download redirect; a pre-release channel for upcoming betas
 
 ## 6. Testing, CI & release
 
-- **Unit (Vitest):** timer state machine (phase transitions, persistence serialization), streak/aggregate math, CSV serialization, container-detection logic (jsdom)
-- **Smoke checklist:** per-phase manual pass on Win/macOS/Linux (paris: full FR acceptance criteria)
-- **CI (GitHub Actions):** `push` → lint + typecheck + test + build XPI (artifact); `tag v*` → attach XPI to GitHub Release + publish `update.json` (with SHA-256) to `gh-pages` for Zotero's update feed
+- **Unit (Mocha inside a live Zotero — `npm test` / `zotero-plugin test`, files in `test/`):** startup & registration smoke, prefs data-model guard; later: timer state machine (phase transitions, persistence serialization), streak/aggregate math, CSV serialization, container-detection logic
+- **Smoke checklist:** per-phase manual pass on Win/macOS/Linux (full FR acceptance criteria)
+- **CI (GitHub Actions, `.github/workflows/`):** `ci.yml` on push/PR → lint + typecheck + build XPI (artifact) + privacy guard (zero-network grep) + live smoke matrix (Zotero 7 + latest stable); `release.yml` on `tag v*` → XPI + SHA-256 checksum + conventional-commit changelog on the GitHub Release, and `update.json`/`update-beta.json` (with SHA-512 hash) published to `gh-pages` for Zotero's update feed
 - **Release cadence:** follows the roadmap milestones (v0.1.0-alpha → v1.0.0); semver once v1.0 ships
 
 ## 7. Known risks & spikes

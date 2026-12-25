@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a new capability or an improvement
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Zotero Flow follows a phased roadmap
+        ([ROADMAP.md](https://github.com/AmirHPartovi/zotero-flow/blob/main/ROADMAP.md)) —
+        much of what the plugin will (and will not) do is already decided there.
+        Feature requests that fit the mission are very welcome; requests for
+        out-of-scope ideas (app blocking, cloud sync, AI summaries) will be closed
+        as planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation or friction you hit, not only the solution.
+      placeholder: While reading long PDFs hands-free I keep losing track of …
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What should happen instead?
+      description: If you have a specific idea (or a Flow feature to mirror), describe it here.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which area does this touch?
+      options:
+        - Timer / pomodoro (Phases 1–2)
+        - Sounds & soundscapes (Phase 1)
+        - Auto-scroll / reading (Phase 3)
+        - Statistics & export (Phase 4)
+        - Theming, accessibility, i18n (Phase 5)
+        - Other
+    validations:
+      required: true

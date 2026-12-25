@@ -3,5 +3,18 @@
 /* eslint-disable */
 // @ts-nocheck
 export type FluentMessageId =
+  | 'prefpane-help'
+  | 'prefpane-intro'
+  | 'prefpane-placeholder-autoscroll'
+  | 'prefpane-placeholder-behavior'
+  | 'prefpane-placeholder-data'
+  | 'prefpane-placeholder-sounds'
+  | 'prefpane-placeholder-timer'
+  | 'prefpane-section-autoscroll'
+  | 'prefpane-section-behavior'
+  | 'prefpane-section-data'
+  | 'prefpane-section-sounds'
+  | 'prefpane-section-timer'
+  | 'prefpane-title'
   | 'startup-ready'
   | 'toolbar-tooltip';
