@@ -15,6 +15,21 @@ export default defineConfig({
   xpiDownloadLink:
     "https://github.com/{{owner}}/{{repo}}/releases/download/v{{version}}/{{xpiName}}.xpi",
 
+  release: {
+    github: {
+      // The update manifests are published to the `gh-pages` branch by
+      // .github/workflows/release.yml (issue #2), so the scaffold's own
+      // upload of update*.json to a long-lived release asset is disabled.
+      updater: false,
+    },
+  },
+
+  test: {
+    // Wait for the plugin to finish startup (hooks.ts sets
+    // addon.data.initialized = true) before running any test.
+    waitForPlugin: "() => Zotero.Flow?.data?.initialized === true",
+  },
+
   build: {
     assets: ["addon/**/*.*"],
     define: {
