@@ -1,0 +1,146 @@
+# Roadmap
+
+This document is the implementation plan for **Zotero Flow**. Work is organized into phases **P0–P5**; each phase maps to a set of GitHub issues labeled `phase-0` … `phase-5`. Estimates are focused developer-days for one developer; they assume the [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) scaffold and the technical decisions recorded in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Guiding principles
+
+1. **Parity first** — faithfully replicate Flow's core loop (timer, sounds, commitment, stats) before adding anything new.
+2. **Zotero-native** — items, collections and tags are the data model, not a parallel task list.
+3. **Calm UI** — one accent, dark-first, zero clutter. Every screen must feel quiet.
+4. **Everything free & local** — no accounts, no telemetry, no paywalled features (streaks and soundscapes are premium in Flow; here they are free).
+5. **Reader-first** — every feature must be reachable without leaving the reader tab.
+
+## Version milestones
+
+| Version | After phase | What ships |
+|---------|-------------|------------|
+| v0.1.0-alpha | P1 | A usable, good-looking pomodoro timer with sounds inside Zotero |
+| v0.3.0-beta | P2 | Full Flow parity: commitment mode, daily goal, streaks, item/collection linking, session log |
+| v0.6.0-beta | P3 | Auto-scroll in all built-in readers + reading autopilot |
+| v0.9.0-rc | P4 | Statistics dashboard, heatmap, CSV/JSON export |
+| v1.0.0 | P5 | Zen mode, theming & accessibility, localization, docs & announcement |
+
+---
+
+## Phase 0 — Foundations (~2 dev-days)
+
+**Goal:** a skeleton that builds, installs, updates, and passes CI on Zotero 7 and 8.
+
+**Scope**
+- [ ] Scaffold from [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) (TypeScript + esbuild via the `zotero-plugin` build tool)
+- [ ] `manifest.json` with `applications.zotero` block: `strict_min_version: "7.0"`, `strict_max_version: "10.*"`, update URL
+- [ ] CI (GitHub Actions): lint → typecheck → unit tests → build XPI; smoke-install job for Z7 + Z8
+- [ ] Release pipeline: tag → build → GitHub Release + JSON update manifest on `gh-pages`
+- [ ] Preferences skeleton (register a pane via `Zotero.PreferencePanes.register`)
+- [ ] Fluent i18n skeleton (`locale/en-US/*.ftl`)
+- [ ] Repo hygiene: issue templates, `CONTRIBUTING.md`, code of conduct
+
+**Exit criteria:** the dev XPI installs on Zotero 7 and 8 stable, shows a placeholder toolbar button, and CI is green.
+
+**Issues:** labeled [`phase-0`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-0)
+
+## Phase 1 — Core Pomodoro + sound engine (~8 dev-days)
+
+**Goal:** the daily driver — the complete pomodoro loop with Flow-grade look and feel, including the full soundscape library (v1 commitment).
+
+**Scope**
+- [ ] Timer engine: focus / short break / long break; configurable durations (focus 1–180 min, short 1–30, long 1–60), long-break interval (every 2–8 focus sessions), separate auto-start toggles for breaks and focus, pause/resume/skip/reset; state persists across Zotero restarts
+- [ ] Session dots — Flow's signature cycle indicator
+- [ ] Toolbar countdown chip (idle / running / break states)
+- [ ] Timer popover: 120 px progress ring, session dots, interval switcher, controls, task row, streak & daily-goal footer
+- [ ] Preference pane: durations, cycle, auto-start, sounds, behavior
+- [ ] Sound engine: end-of-interval chimes (separately configurable per interval type), optional metronome tick
+- [ ] **Ambient soundscape library & mixer**: 8–10 bundled CC0 loops (rain, brown noise, café, fireplace, forest, waves…), per-sound volume, master volume, mixes of up to 3 sounds, ducking during notifications
+- [ ] Notifications: in-app toast + system notification with actions
+- [ ] Keyboard shortcuts (start/pause, skip, open popover); optional window-title countdown
+- [ ] Audio spike: verify & document the working audio playback path in Zotero's chrome context (see [architecture — known risks](docs/ARCHITECTURE.md#7-known-risks--spikes))
+
+**Exit criteria:** complete a full pomodoro cycle without leaving Zotero; timer survives restart; sounds, soundscapes and preferences behave after restart.
+
+**Issues:** labeled [`phase-1`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-1)
+
+## Phase 2 — Focus parity: commitment, goals, tracking (~7 dev-days)
+
+**Goal:** everything that makes Flow sticky — commitment, goals, streaks and honest session tracking.
+
+**Scope**
+- [ ] Commitment mode: skip/stop locked during focus; emergency exit requires a 3-second hold and marks the session as broken
+- [ ] Daily goal (minutes or sessions), configurable day start
+- [ ] Streaks: consecutive goal-met days, always recalculated from the session log
+- [ ] Session ↔ item/collection linking: auto-detect the item in the active reader tab; manual picker; free-text fallback
+- [ ] Session tags (color-coded), suggested from item tags and recent use
+- [ ] Session log: grouped by date, edit/delete, manual add
+- [ ] Interruption tracking: time spent outside the Zotero window during a focus interval is recorded per session
+
+**Exit criteria:** a week of real reading produces correct stats, streaks, per-paper and per-collection totals, and interruption data.
+
+**Issues:** labeled [`phase-2`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-2)
+
+## Phase 3 — Auto-scroll (~7 dev-days)
+
+**Goal:** hands-free reading in every built-in reader — the flagship feature beyond Flow.
+
+**Scope**
+- [ ] Scroll engine for the PDF reader: requestAnimationFrame loop, 1–200 px/s, zoom-compensated, sub-pixel accumulation
+- [ ] Floating control pill: play/pause, speed slider, presets (Slow 20 / Steady 45 / Brisk 80 px/s), direction flip, auto-hide
+- [ ] Smart pause: any manual input (wheel, touch, keys, selection, annotation mode) pauses scrolling without touching the timer; one-key resume
+- [ ] EPUB and snapshot reader support (same engine, per-type container detection)
+- [ ] Reading autopilot: auto-scroll during focus intervals, pause during breaks (optional)
+- [ ] Keyboard shortcuts: toggle scroll, speed ±, direction
+- [ ] End-of-document handling: stop + gentle toast; optional loop back to top
+
+**Exit criteria:** read a 40-page PDF hands-free at a comfortable speed — no jitter, no fighting the user, no leaked rAF loops after tab switches.
+
+**Issues:** labeled [`phase-3`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-3)
+
+## Phase 4 — Statistics & export (~6 dev-days)
+
+**Goal:** Flow-grade insight, sliced the Zotero way.
+
+**Scope**
+- [ ] Statistics view: Today / Week / Month / All ranges; KPI cards (focus time, sessions vs goal, streak, trend badge)
+- [ ] Bar charts color-coded by session tag (Flow's categorized chart)
+- [ ] Reading heatmap (GitHub-style, 12 weeks)
+- [ ] Per-collection and per-item focus tables with spark bars
+- [ ] CSV export with Flow's column set (tags, total time, interruptions) + extended Zotero columns (item, collection)
+- [ ] JSON backup / restore of all plugin data
+
+**Exit criteria:** export a month of sessions to CSV and reconcile the totals against the dashboard.
+
+**Issues:** labeled [`phase-4`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-4)
+
+## Phase 5 — Polish, localization & v1.0 (~6 dev-days)
+
+**Goal:** ship it.
+
+**Scope**
+- [ ] Zen reading mode: dim chrome, mini focus HUD in the reader corner
+- [ ] Theme accents (5 presets) + full light/dark following Zotero's theme
+- [ ] Accessibility pass: reduced motion, high-contrast, larger text, full keyboard navigation, RTL mirroring for fa-IR
+- [ ] Localization: en-US (default), fa-IR (bundled), Fluent-based community framework
+- [ ] Optional: inspirational quotes on break end (Flow parity), `.ics` calendar export of sessions
+- [ ] Docs: screenshots, demo GIFs, plugin listing page, announcement
+
+**Exit criteria:** v1.0.0 tagged, listed, announced.
+
+**Issues:** labeled [`phase-5`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-5)
+
+---
+
+## Out of scope (and why)
+
+| Idea | Why not |
+|------|---------|
+| App / website blocking | An OS-level job, not something a Zotero plugin can or should do. We ship zen mode + interruption logging instead. |
+| Cloud sync (iCloud-style) | Local-first by principle; JSON backup/restore covers portability. |
+| Apple Watch / phone widgets | No Zotero there. The reader HUD and toolbar chip are our "always visible" surfaces. |
+| AI summaries / chat | Out of mission: focus and reading, not analysis. |
+
+## Risks & mitigations
+
+| Risk | Mitigation |
+|------|------------|
+| Reader internals (`_iframe`, DOM selectors) are not a stable public API and may change in Zotero 9+ | Isolate all reader access behind `ScrollerService`; feature-detect selectors; degrade gracefully with a notice; watch the [zotero-dev](https://groups.google.com/g/zotero-dev) list |
+| Audio playback in a chrome-privileged window is undocumented | 1-day spike in P1 with a fallback chain (see [architecture](docs/ARCHITECTURE.md#7-known-risks--spikes)) |
+| Zotero's new faster major-release cadence (8 → 9 → 10 → …) | Wide compatibility range in manifest, CI smoke matrix per supported major, avoid internal APIs except behind feature-detected shims |
+| Multiple main windows / split readers | All UI and scroll controllers keyed per window/tab; never assume a single main window |
