@@ -1,30 +1,78 @@
-# Zotero Flow preference pane (Phase 0 skeleton — issue #3).
-# Sections mirror docs/UI-UX-DESIGN.md §2.6; placeholders are replaced
-# with real controls in later phases.
+# Zotero Flow preference pane (FR-1–FR-3, #9). XUL labels (checkbox,
+# menuitem) use the Fluent `.label` attribute form, matching Zotero's
+# own panes; everything JS sets dynamically is a value message read
+# through getString().
 
 prefpane-title = Zotero Flow
 prefpane-intro =
-    { $version } — a calm focus & reading companion. Sections below light
-    up as the roadmap phases land.
+    { $version } — a calm focus & reading companion. Timer, sounds and
+    shortcuts are live: every change takes effect immediately.
 
 prefpane-section-timer = Timer
-prefpane-placeholder-timer =
-    Focus / short break / long break durations, cycle length and
-    auto-start — arriving with Phase 1.
+prefpane-timer-hint = New durations apply from the next interval.
+prefpane-focus-minutes = Focus length
+prefpane-short-break-minutes = Short break
+prefpane-long-break-minutes = Long break
+prefpane-cycle-length = Focus sessions per cycle
+prefpane-unit-minutes = minutes
+prefpane-unit-sessions = sessions
+prefpane-autostart-breaks =
+    .label = Start breaks automatically
+prefpane-autostart-focus =
+    .label = Start the next focus automatically after breaks
+prefpane-resume-restart =
+    .label = Resume the running interval when Zotero restarts
 
 prefpane-section-sounds = Sounds
-prefpane-placeholder-sounds =
-    Interval chimes, metronome and the ambient soundscape mixer —
-    arriving with Phase 1.
+prefpane-chime-focus = Chime when focus ends
+prefpane-chime-break = Chime when a break ends
+prefpane-chime-bell =
+    .label = Bell
+prefpane-chime-digital =
+    .label = Digital
+prefpane-chime-woodblock =
+    .label = Woodblock
+prefpane-chime-chime =
+    .label = Chime
+prefpane-chime-none =
+    .label = None
+prefpane-chime-preview = Preview
+prefpane-chime-volume = Chime volume
+prefpane-metronome =
+    .label = Metronome tick while focusing
+prefpane-metronome-volume = Metronome volume
+prefpane-mute-all =
+    .label = Mute all sounds
+
+prefpane-section-behavior = Behavior
+prefpane-title-countdown =
+    .label = Show the countdown in the window title
+prefpane-toast-notifications =
+    .label = In-app notification when an interval ends
+prefpane-system-notifications =
+    .label = System notification when an interval ends
+prefpane-placeholder-behavior-p2 =
+    Commitment default, daily goal and day start — arriving with
+    Phase 2.
+
+prefpane-section-shortcuts = Keyboard shortcuts
+prefpane-shortcuts-hint =
+    Shortcuts work everywhere in Zotero. They must include Ctrl (⌘);
+    combinations Zotero already uses are flagged below.
+prefpane-shortcut-start-pause = Start / pause / resume
+prefpane-shortcut-skip = Skip interval
+prefpane-shortcut-popover = Open the timer
+prefpane-shortcut-record = Record
+prefpane-shortcut-recording = Press keys…
+prefpane-shortcut-clear = Clear
+prefpane-shortcut-disabled = Disabled
+prefpane-shortcut-conflict =
+    Conflicts with a Zotero shortcut — it may not fire. Try another
+    combination.
 
 prefpane-section-autoscroll = Auto-scroll
 prefpane-placeholder-autoscroll =
     Default speed, presets and reading autopilot — arriving with Phase 3.
-
-prefpane-section-behavior = Behavior
-prefpane-placeholder-behavior =
-    Commitment default, notifications and window-title countdown —
-    arriving with Phases 1–2.
 
 prefpane-section-data = Data
 prefpane-placeholder-data =

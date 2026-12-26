@@ -1,0 +1,110 @@
+/*
+ * Zotero Flow — preference pane (#9).
+ *
+ * Standard Zotero pane styling; our tokens only for the accent
+ * (UI-UX-DESIGN.md §2.6). Every rule is scoped under the pane root id
+ * so nothing leaks into Zotero's own panes. Dark default with a light
+ * pass via prefers-color-scheme, like addon/content/styles.css.
+ */
+
+#zotero-prefpane-zoteroflow {
+  --flow-pref-accent: #ff5a36;
+  --flow-pref-danger: #ff4747;
+  --flow-pref-text-2: #8a93a5;
+  --flow-pref-surface-2: #1f232c;
+  --flow-pref-border: #262b36;
+  --flow-pref-font-mono:
+    ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: light) {
+  #zotero-prefpane-zoteroflow {
+    --flow-pref-accent: #e8481f;
+    --flow-pref-danger: #d93838;
+    --flow-pref-text-2: #6b7382;
+    --flow-pref-surface-2: #f2f2ef;
+    --flow-pref-border: #e4e4e0;
+  }
+}
+
+#zotero-prefpane-zoteroflow .prefpane-intro,
+#zotero-prefpane-zoteroflow .prefpane-hint,
+#zotero-prefpane-zoteroflow .prefpane-placeholder,
+#zotero-prefpane-zoteroflow .prefpane-help {
+  color: var(--flow-pref-text-2);
+  margin: 2px 0 8px;
+}
+
+/* The one accent use: section headers. */
+#zotero-prefpane-zoteroflow groupbox > label > h2 {
+  color: var(--flow-pref-accent);
+}
+
+/* Control rows: label left, control right, 4 px grid. */
+#zotero-prefpane-zoteroflow .flow-pref-row {
+  margin: 4px 0;
+}
+
+#zotero-prefpane-zoteroflow .flow-pref-label {
+  flex: 1 1 auto;
+  margin-inline-end: 12px;
+}
+
+#zotero-prefpane-zoteroflow .flow-pref-number {
+  width: 76px;
+}
+
+#zotero-prefpane-zoteroflow .flow-pref-unit {
+  color: var(--flow-pref-text-2);
+  margin-inline-start: 6px;
+  min-width: 52px;
+}
+
+#zotero-prefpane-zoteroflow .flow-pref-range {
+  width: 160px;
+}
+
+#zotero-prefpane-zoteroflow .flow-pref-value {
+  color: var(--flow-pref-text-2);
+  margin-inline-start: 8px;
+  min-width: 40px;
+  text-align: end;
+}
+
+#zotero-prefpane-zoteroflow .flow-pref-preview {
+  margin-inline-start: 8px;
+  min-width: 72px;
+}
+
+/* Shortcut rows: current combo as a quiet pill. */
+#zotero-prefpane-zoteroflow .flow-shortcut-combo {
+  background: var(--flow-pref-surface-2);
+  border: 1px solid var(--flow-pref-border);
+  border-radius: 999px;
+  color: inherit;
+  font-family: var(--flow-pref-font-mono);
+  font-size: 12px;
+  margin-inline-end: 8px;
+  min-width: 96px;
+  padding: 3px 10px;
+  text-align: center;
+}
+
+#zotero-prefpane-zoteroflow .flow-shortcut-record {
+  margin-inline-end: 4px;
+  min-width: 88px;
+}
+
+#zotero-prefpane-zoteroflow .flow-shortcut-record[data-flow-recording] {
+  border-color: var(--flow-pref-accent);
+  color: var(--flow-pref-accent);
+}
+
+#zotero-prefpane-zoteroflow .flow-shortcut-clear {
+  min-width: 64px;
+}
+
+#zotero-prefpane-zoteroflow .flow-shortcut-status {
+  color: var(--flow-pref-danger);
+  margin: 2px 0 0;
+}

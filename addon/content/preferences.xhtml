@@ -2,11 +2,20 @@
   <html:link rel="localization" href="__addonRef__-preferences.ftl" />
 </linkset>
 <!--
-  Phase 0 preference-pane skeleton (issue #3): section structure per
-  docs/UI-UX-DESIGN.md §2.6, placeholder contents only. Real controls
-  land with #9 (timer/sounds/behavior), #8 (soundscapes) and #22 (data).
+  The FR-1–FR-3 preference pane (#9). Zotero parses this fragment as
+  XUL into its Preferences window and fires `load` on the root; the
+  onload calls back into the plugin (src/ui/prefs-pane.ts), which binds
+  every control to extensions.zotero.flow.* through src/store/prefs.ts
+  (typed reads/writes — no verbatim `preference=` binding). The binding
+  contract: data-flow-pref names the pref a control edits,
+  data-flow-preview marks a chime preview button, data-flow-shortcut
+  marks a shortcut row.
 -->
-<vbox id="zotero-prefpane-__addonRef__" class="main-section">
+<vbox
+  id="zotero-prefpane-__addonRef__"
+  class="main-section"
+  onload="Zotero.__addonInstance__.hooks.onPrefsEvent('load', { window })"
+>
   <html:h1 data-l10n-id="prefpane-title" />
   <html:p
     class="prefpane-intro"
@@ -16,18 +25,239 @@
 
   <groupbox>
     <label><html:h2 data-l10n-id="prefpane-section-timer" /></label>
-    <html:p
-      class="prefpane-placeholder"
-      data-l10n-id="prefpane-placeholder-timer"
+    <html:p class="prefpane-hint" data-l10n-id="prefpane-timer-hint" />
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-focus-minutes"
+        data-l10n-id="prefpane-focus-minutes"
+      />
+      <html:input
+        id="zoteroflow-pref-focus-minutes"
+        class="flow-pref-number"
+        type="number"
+        min="1"
+        max="180"
+        step="1"
+        data-flow-pref="focusMinutes"
+      />
+      <html:span class="flow-pref-unit" data-l10n-id="prefpane-unit-minutes" />
+    </hbox>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-short-break"
+        data-l10n-id="prefpane-short-break-minutes"
+      />
+      <html:input
+        id="zoteroflow-pref-short-break"
+        class="flow-pref-number"
+        type="number"
+        min="1"
+        max="30"
+        step="1"
+        data-flow-pref="shortBreakMinutes"
+      />
+      <html:span class="flow-pref-unit" data-l10n-id="prefpane-unit-minutes" />
+    </hbox>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-long-break"
+        data-l10n-id="prefpane-long-break-minutes"
+      />
+      <html:input
+        id="zoteroflow-pref-long-break"
+        class="flow-pref-number"
+        type="number"
+        min="1"
+        max="60"
+        step="1"
+        data-flow-pref="longBreakMinutes"
+      />
+      <html:span class="flow-pref-unit" data-l10n-id="prefpane-unit-minutes" />
+    </hbox>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-cycle-length"
+        data-l10n-id="prefpane-cycle-length"
+      />
+      <html:input
+        id="zoteroflow-pref-cycle-length"
+        class="flow-pref-number"
+        type="number"
+        min="2"
+        max="8"
+        step="1"
+        data-flow-pref="cycleLength"
+      />
+      <html:span class="flow-pref-unit" data-l10n-id="prefpane-unit-sessions" />
+    </hbox>
+    <checkbox
+      data-flow-pref="autoStartBreaks"
+      data-l10n-id="prefpane-autostart-breaks"
+    />
+    <checkbox
+      data-flow-pref="autoStartFocus"
+      data-l10n-id="prefpane-autostart-focus"
+    />
+    <checkbox
+      data-flow-pref="resumeOnRestart"
+      data-l10n-id="prefpane-resume-restart"
     />
   </groupbox>
 
   <groupbox>
     <label><html:h2 data-l10n-id="prefpane-section-sounds" /></label>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-chime-focus"
+        data-l10n-id="prefpane-chime-focus"
+      />
+      <menulist id="zoteroflow-pref-chime-focus" data-flow-pref="chimeFocus">
+        <menupopup>
+          <menuitem value="bell" data-l10n-id="prefpane-chime-bell" />
+          <menuitem value="digital" data-l10n-id="prefpane-chime-digital" />
+          <menuitem value="woodblock" data-l10n-id="prefpane-chime-woodblock" />
+          <menuitem value="chime" data-l10n-id="prefpane-chime-chime" />
+          <menuitem value="none" data-l10n-id="prefpane-chime-none" />
+        </menupopup>
+      </menulist>
+      <button class="flow-pref-preview" data-flow-preview="chimeFocus" />
+    </hbox>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-chime-break"
+        data-l10n-id="prefpane-chime-break"
+      />
+      <menulist id="zoteroflow-pref-chime-break" data-flow-pref="chimeBreak">
+        <menupopup>
+          <menuitem value="bell" data-l10n-id="prefpane-chime-bell" />
+          <menuitem value="digital" data-l10n-id="prefpane-chime-digital" />
+          <menuitem value="woodblock" data-l10n-id="prefpane-chime-woodblock" />
+          <menuitem value="chime" data-l10n-id="prefpane-chime-chime" />
+          <menuitem value="none" data-l10n-id="prefpane-chime-none" />
+        </menupopup>
+      </menulist>
+      <button class="flow-pref-preview" data-flow-preview="chimeBreak" />
+    </hbox>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-chime-volume"
+        data-l10n-id="prefpane-chime-volume"
+      />
+      <html:input
+        id="zoteroflow-pref-chime-volume"
+        class="flow-pref-range"
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        data-flow-pref="chimeVolume"
+      />
+      <html:span class="flow-pref-value" data-flow-value-for="chimeVolume" />
+    </hbox>
+    <checkbox data-flow-pref="metronome" data-l10n-id="prefpane-metronome" />
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-metronome-volume"
+        data-l10n-id="prefpane-metronome-volume"
+      />
+      <html:input
+        id="zoteroflow-pref-metronome-volume"
+        class="flow-pref-range"
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        data-flow-pref="metronomeVolume"
+      />
+      <html:span
+        class="flow-pref-value"
+        data-flow-value-for="metronomeVolume"
+      />
+    </hbox>
+    <checkbox data-flow-pref="muteAll" data-l10n-id="prefpane-mute-all" />
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2 data-l10n-id="prefpane-section-behavior" /></label>
+    <checkbox
+      data-flow-pref="titleCountdown"
+      data-l10n-id="prefpane-title-countdown"
+    />
+    <checkbox
+      data-flow-pref="toastNotifications"
+      data-l10n-id="prefpane-toast-notifications"
+    />
+    <checkbox
+      data-flow-pref="systemNotifications"
+      data-l10n-id="prefpane-system-notifications"
+    />
     <html:p
       class="prefpane-placeholder"
-      data-l10n-id="prefpane-placeholder-sounds"
+      data-l10n-id="prefpane-placeholder-behavior-p2"
     />
+  </groupbox>
+
+  <groupbox>
+    <label>
+      <html:h2 data-l10n-id="prefpane-section-shortcuts" />
+    </label>
+    <html:p class="prefpane-hint" data-l10n-id="prefpane-shortcuts-hint" />
+    <vbox class="flow-shortcut-row" data-flow-shortcut="shortcutStartPause">
+      <hbox align="center">
+        <html:label
+          class="flow-pref-label"
+          data-l10n-id="prefpane-shortcut-start-pause"
+        />
+        <html:span class="flow-shortcut-combo" />
+        <button class="flow-shortcut-record" />
+        <button class="flow-shortcut-clear" />
+      </hbox>
+      <html:p
+        class="flow-shortcut-status"
+        hidden="true"
+        data-l10n-id="prefpane-shortcut-conflict"
+      />
+    </vbox>
+    <vbox class="flow-shortcut-row" data-flow-shortcut="shortcutSkip">
+      <hbox align="center">
+        <html:label
+          class="flow-pref-label"
+          data-l10n-id="prefpane-shortcut-skip"
+        />
+        <html:span class="flow-shortcut-combo" />
+        <button class="flow-shortcut-record" />
+        <button class="flow-shortcut-clear" />
+      </hbox>
+      <html:p
+        class="flow-shortcut-status"
+        hidden="true"
+        data-l10n-id="prefpane-shortcut-conflict"
+      />
+    </vbox>
+    <vbox class="flow-shortcut-row" data-flow-shortcut="shortcutPopover">
+      <hbox align="center">
+        <html:label
+          class="flow-pref-label"
+          data-l10n-id="prefpane-shortcut-popover"
+        />
+        <html:span class="flow-shortcut-combo" />
+        <button class="flow-shortcut-record" />
+        <button class="flow-shortcut-clear" />
+      </hbox>
+      <html:p
+        class="flow-shortcut-status"
+        hidden="true"
+        data-l10n-id="prefpane-shortcut-conflict"
+      />
+    </vbox>
   </groupbox>
 
   <groupbox>
@@ -35,14 +265,6 @@
     <html:p
       class="prefpane-placeholder"
       data-l10n-id="prefpane-placeholder-autoscroll"
-    />
-  </groupbox>
-
-  <groupbox>
-    <label><html:h2 data-l10n-id="prefpane-section-behavior" /></label>
-    <html:p
-      class="prefpane-placeholder"
-      data-l10n-id="prefpane-placeholder-behavior"
     />
   </groupbox>
 

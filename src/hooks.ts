@@ -1,13 +1,21 @@
 import { getString, initLocale } from "./utils/locale";
 import { registerPreferencePane } from "./ui/preferences";
 import { createNotifier } from "./ui/notifications";
+import { onPrefsPaneLoad } from "./ui/prefs-pane";
 import {
   registerTimerUI,
   unregisterAllTimerUI,
   unregisterTimerUI,
 } from "./ui/toolbar";
-import { createTimer, restoreTimer } from "./store/timer-service";
+import {
+  createTimer,
+  restoreTimer,
+  watchTimerPrefs,
+} from "./store/timer-service";
 import { createSoundService } from "./sound/sound-service";
+
+/** Disposer for the timer-pref observer (see onStartup). */
+let disposeTimerPrefs: (() => void) | null = null;
 
 async function onStartup() {
   await Promise.all([
@@ -18,8 +26,9 @@ async function onStartup() {
 
   initLocale();
 
-  // Preference pane (Phase 0 skeleton — issue #3). Registered once;
-  // Zotero loads content/preferences.xhtml when the pane is opened.
+  // Preference pane (#3 skeleton, #9 controls). Registered once; Zotero
+  // loads content/preferences.xhtml when the pane is opened and the
+  // markup's onload lands in onPrefsEvent below.
   registerPreferencePane();
 
   // Pomodoro engine (FR-1 / #5): pure state machine + file persistence.
@@ -28,6 +37,10 @@ async function onStartup() {
   const timer = createTimer();
   addon.api.timer = timer;
   await restoreTimer(timer);
+
+  // #9 live apply: preference-pane edits reconfigure the engine the
+  // moment they happen (new durations apply from the next interval).
+  disposeTimerPrefs = watchTimerPrefs(timer);
 
   // FR-3 alarm wiring: the shared engine drives the chimes, the
   // metronome and the remembered soundscape mixes; the notifier fires
@@ -56,10 +69,23 @@ function onMainWindowUnload(win: Window): void {
   unregisterTimerUI(win);
 }
 
+/**
+ * Events from the preference pane markup (the template's callback
+ * pattern): `load` fires when Zotero has inserted the pane into its
+ * Preferences window — the moment the controls can be bound.
+ */
+function onPrefsEvent(type: string, ev: { window: Window }): void {
+  if (type === "load") {
+    onPrefsPaneLoad(ev.window);
+  }
+}
+
 function onShutdown(): void {
   // Checkpoint & stop the engine's timers. On APP_SHUTDOWN Zotero skips
   // plugin shutdown entirely (addon/bootstrap.js) — the engine's per-tick
   // checkpoints are what make quit/kill safe, this is for disable/update.
+  disposeTimerPrefs?.();
+  disposeTimerPrefs = null;
   unregisterAllTimerUI();
   addon.api.notifier?.dispose();
   addon.api.sound?.dispose();
@@ -77,4 +103,5 @@ export default {
   onShutdown,
   onMainWindowLoad,
   onMainWindowUnload,
+  onPrefsEvent,
 };
