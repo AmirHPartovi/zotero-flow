@@ -3,6 +3,12 @@ import { registerPreferencePane } from "./ui/preferences";
 import { createNotifier } from "./ui/notifications";
 import { onPrefsPaneLoad } from "./ui/prefs-pane";
 import {
+  destroyShortcuts,
+  initShortcutPrefObservers,
+  registerShortcuts,
+  unregisterShortcuts,
+} from "./ui/shortcuts";
+import {
   registerTimerUI,
   unregisterAllTimerUI,
   unregisterTimerUI,
@@ -48,6 +54,12 @@ async function onStartup() {
   addon.api.sound = createSoundService(timer);
   addon.api.notifier = createNotifier(timer);
 
+  // Keyboard shortcuts (#9): the pref observer rebuilds every window's
+  // keyset the moment a shortcut pref changes; onMainWindowLoad (called
+  // for already-open windows below, and by Zotero for new ones) adds
+  // the keysets themselves.
+  initShortcutPrefObservers();
+
   // Register UI in every already-open main window (multi-window safe).
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
@@ -63,9 +75,12 @@ async function onStartup() {
 function onMainWindowLoad(win: _ZoteroTypes.MainWindow): void {
   // FR-2 surfaces: countdown chip + popover + window-title countdown.
   registerTimerUI(win);
+  // #9 global shortcuts (start/pause, skip, popover) at the window.
+  registerShortcuts(win);
 }
 
 function onMainWindowUnload(win: Window): void {
+  unregisterShortcuts(win);
   unregisterTimerUI(win);
 }
 
@@ -84,6 +99,7 @@ function onShutdown(): void {
   // Checkpoint & stop the engine's timers. On APP_SHUTDOWN Zotero skips
   // plugin shutdown entirely (addon/bootstrap.js) — the engine's per-tick
   // checkpoints are what make quit/kill safe, this is for disable/update.
+  destroyShortcuts();
   disposeTimerPrefs?.();
   disposeTimerPrefs = null;
   unregisterAllTimerUI();

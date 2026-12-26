@@ -90,6 +90,18 @@ export function unregisterTimerUI(win: Window): void {
   _windows.delete(win);
 }
 
+/**
+ * Toggle the timer popover of a window, anchored at its chip — the
+ * popover shortcut's action (#9). No-op when the window has no timer
+ * UI (engine missing at registration time).
+ */
+export function togglePopoverForWindow(win: Window): void {
+  const ui = _windows.get(win);
+  if (ui) {
+    ui.popover.toggle(ui.chip.button);
+  }
+}
+
 /** Remove every window's surfaces (onShutdown). */
 export function unregisterAllTimerUI(): void {
   for (const [win] of _windows) {
