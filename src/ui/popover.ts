@@ -354,7 +354,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         openPreferences?: (paneID: string) => void;
       }
     ).openPreferences;
-    if typeof open === "function" {
+    if (typeof open === "function") {
       open.call(Zotero.Utilities.Internal, config.addonID);
     }
   }
