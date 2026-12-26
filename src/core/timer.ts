@@ -130,6 +130,17 @@ export interface TimerCompleteEvent {
   focusSessionsInCycle: number;
 }
 
+/**
+ * Pause/resume announcements (FR-2): `tick` events stop while paused,
+ * so the engine needs a dedicated signal for the two transitions the
+ * UI could otherwise not observe until the next tick.
+ */
+export interface TimerStatusChangeEvent {
+  from: TimerStatus;
+  to: TimerStatus;
+  phase: TimerPhase | null;
+}
+
 /** Flow's signature cycle indicator (FR-1). */
 export interface SessionDots {
   /** Number of dots — the cycle length. */
@@ -153,6 +164,7 @@ export interface TimerEvents {
   tick: TimerTickEvent;
   phaseChange: TimerPhaseChangeEvent;
   complete: TimerCompleteEvent;
+  statusChange: TimerStatusChangeEvent;
 }
 
 /** Checkpoint written to [profile]/zotero-flow/timer-state.json. */
@@ -235,14 +247,41 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
     return true;
   }
 
+  /**
+   * Begin the given interval directly — the popover's interval
+   * switcher (FR-2). From idle it starts that interval; while an
+   * interval is active it switches immediately, behaving exactly like
+   * `skip` (no credit for the interval being left). The switched-to
+   * interval always begins running: the user pressed a button labeled
+   * with the interval they want, right now.
+   */
+  startPhase(phase: TimerPhase): boolean {
+    if (this.disposed) {
+      return false;
+    }
+    if (this.status === "idle") {
+      this.enterPhase(phase, "started", true);
+      return true;
+    }
+    const leaving = this.captureLeaving();
+    this.enterPhase(phase, "skipped", true, leaving);
+    return true;
+  }
+
   /** Freeze the current interval. No-op unless running. */
   pause(): boolean {
     if (this.disposed || this.status !== "running") {
       return false;
     }
+    const from = this.status;
     this.accumulatedMs += this.clock.now() - this.runStartedAt;
     this.status = "paused";
     this.cancelTick();
+    this.emitEvent("statusChange", {
+      from,
+      to: "paused",
+      phase: this.phase,
+    });
     this.persist();
     return true;
   }
@@ -252,9 +291,15 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
     if (this.disposed || this.status !== "paused") {
       return false;
     }
+    const from = this.status;
     this.status = "running";
     this.runStartedAt = this.clock.now();
     this.scheduleTick();
+    this.emitEvent("statusChange", {
+      from,
+      to: "running",
+      phase: this.phase,
+    });
     this.persist();
     return true;
   }
@@ -346,6 +391,11 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
       plannedMs: this.plannedMs,
       dots: this.getSessionDots(),
     };
+  }
+
+  /** The clamped, effective config (read-only copy for UI previews). */
+  getConfig(): TimerConfig {
+    return { ...this.config };
   }
 
   /** Session-dot state for the UI (N dots = cycle length; FR-1). */
@@ -499,7 +549,8 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
 
   /** Snapshot of the current interval's elapsed/planned time, if any. */
   private captureLeaving():
-    { elapsedMs: number; plannedMs: number } | undefined {
+    | { elapsedMs: number; plannedMs: number }
+    | undefined {
     if (this.phase === null) {
       return undefined;
     }
