@@ -153,6 +153,41 @@ export const ICONS = {
     '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />',
   close:
     '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />',
+  chevronRight:
+    '<path d="M9 5.5l6.5 6.5L9 18.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />',
+  chevronLeft:
+    '<path d="M15 5.5L8.5 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />',
+  check:
+    '<path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />',
+  volume:
+    '<path d="M11.5 4.5L6.5 9H3v6h3.5l5 4.5v-15z" fill="currentColor" stroke="none" />' +
+    '<path d="M15 8.5a5.2 5.2 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  // Soundscape glyphs (FR-4 / #8) — one per library entry.
+  rain:
+    '<path d="M6.5 13.5a3.5 3.5 0 0 1 .4-6.98A5 5 0 0 1 16.6 7.6a3.3 3.3 0 0 1-.2 6.4H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />' +
+    '<path d="M8.5 16.5l-.9 2.4M12.5 16.5l-.9 2.4M16.5 16.5l-.9 2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  // Noise colors: brown = a long, deep wave; pink = a denser one.
+  brown:
+    '<path d="M2.5 12c2.4 0 2.4-5 4.8-5s2.4 10 4.8 10 2.4-10 4.8-10 2.4 5 4.8 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  pink: '<path d="M2.5 12c1.6 0 1.6-5 3.2-5s1.6 10 3.2 10 1.6-10 3.2-10 1.6 10 3.2 10 1.6-5 3.2-5 1.6-5 3.2-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  cafe:
+    '<path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />' +
+    '<path d="M6 1v3M10 1v3M14 1v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  fireplace:
+    '<path d="M12 2.5c3.2 3.6-.7 5.4 1.7 8.7.5-1 1.1-1.7 1.9-2.2.4 1 .6 2 .6 2.9a4.7 4.7 0 0 1-9.4 0c0-3.9 3.2-5.7 5.2-9.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />',
+  forest:
+    '<path d="M12 2.5L6.8 10h2.7L5.9 16h12.2l-3.6-6h2.7L12 2.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />' +
+    '<path d="M12 16v5.5M8.5 21.5h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  waves:
+    '<path d="M2 8c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />' +
+    '<path d="M2 15c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 5-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  wind: '<path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />',
+  crickets:
+    '<path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a7 7 0 0 0 9.7 9.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />' +
+    '<path d="M14.5 8.5a2.5 2.5 0 0 1 2.2-2.4M16.5 13a5 5 0 0 1 4.3-4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />',
+  keyboard:
+    '<rect x="2.5" y="6.5" width="19" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />' +
+    '<path d="M6.5 10.5h.01M10.3 10.5h.01M14 10.5h.01M17.7 10.5h.01M6.5 14h.01M17.7 14h.01M9.5 14h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />',
 } as const;
 
 export type IconName = keyof typeof ICONS;

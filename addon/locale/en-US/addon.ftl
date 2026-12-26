@@ -38,3 +38,23 @@ notification-title-focus-end = Focus session complete
 notification-body-focus-end = Nice work — time for a break.
 notification-title-break-end = Break finished
 notification-body-break-end = Ready for the next focus session?
+
+# Soundscape strip & mixer (FR-4 / #8)
+strip-label = Ambience
+mixer-title = Soundscape mixer
+mixer-back = Back to timer
+mixer-master = Master volume
+mixer-cap-hint = Up to 3 sounds at once
+mixer-save-focus = Save mix for focus
+mixer-save-break = Save mix for break
+sound-volume-label = { $name } volume
+sound-rain = Rain
+sound-brown = Brown noise
+sound-pink = Pink noise
+sound-cafe = Café
+sound-fireplace = Fireplace
+sound-forest = Forest
+sound-waves = Waves
+sound-wind = Wind
+sound-crickets = Night crickets
+sound-keyboard = Keyboard café
