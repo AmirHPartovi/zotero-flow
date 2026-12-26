@@ -33,7 +33,8 @@ zotero-flow/
 │   ├── sound/
 │   │   ├── synthesis.ts      # pure DSP: noise, filters, chimes, loop math
 │   │   ├── engine.ts         # chimes, metronome, ducking, master volume
-│   │   └── soundscapes.ts    # 10 procedural loops + mixer (FR-4)
+│   │   ├── soundscapes.ts    # 10 procedural loops + mixer (FR-4)
+│   │   └── sound-service.ts  # timer events → chime/metronome/mix wiring (FR-3/FR-4)
 │   ├── scroller/
 │   │   ├── controller.ts     # per-reader scroll controller (rAF loop)
 │   │   ├── containers.ts     # per-type container detection
@@ -42,6 +43,8 @@ zotero-flow/
 │   │   ├── toolbar.ts        # countdown chip (FR-2) + per-window registration
 │   │   ├── popover.ts        # timer popover (FR-2)
 │   │   ├── title-countdown.ts # optional window-title countdown (FR-2)
+│   │   ├── toast.ts          # actionable interval-end toast (FR-3)
+│   │   ├── notifications.ts  # interval-end toast + system notification (FR-3)
 │   │   ├── preferences.ts    # pref-pane registration
 │   │   └── dom.ts            # XHTML/SVG helpers, formatters, icons
 │   └── hooks.ts              # lifecycle wiring, Zotero.Flow namespace
@@ -115,7 +118,7 @@ Titles/names are frozen into the record so the log survives item deletion. Aggre
 
 ## 6. Testing, CI & release
 
-- **Unit (Mocha inside a live Zotero — `npm test` / `zotero-plugin test`, files in `test/`):** startup & registration smoke, prefs data-model guard, timer state machine (phase transitions, persistence, `startPhase`/`statusChange`), sound DSP + engine acceptance, session store round-trips, and the FR-2 surfaces (chip, popover, title countdown) driving ManualClock engines against scratch DOM in the main window; later: streak/aggregate math, CSV serialization, container-detection logic
+- **Unit (Mocha inside a live Zotero — `npm test` / `zotero-plugin test`, files in `test/`):** startup & registration smoke, prefs data-model guard, timer state machine (phase transitions, persistence, `startPhase`/`statusChange`), sound DSP + engine acceptance, session store round-trips, the FR-2 surfaces (chip, popover, title countdown), and the FR-3 alarm wiring (chimes at interval end, metronome mirroring, remembered mixes, toast + system notification actions) driving ManualClock engines and a recorder engine against the real main window; later: streak/aggregate math, CSV serialization, container-detection logic
 - **Smoke checklist:** per-phase manual pass on Win/macOS/Linux (full FR acceptance criteria)
 - **CI (GitHub Actions, `.github/workflows/`):** `ci.yml` on push/PR → lint + typecheck + build XPI (artifact) + privacy guard (zero-network grep) + live smoke matrix (Zotero 7 + latest stable); `release.yml` on `tag v*` → XPI + SHA-256 checksum + conventional-commit changelog on the GitHub Release, and `update.json`/`update-beta.json` (with SHA-512 hash) published to `gh-pages` for Zotero's update feed
 - **Release cadence:** follows the roadmap milestones (v0.1.0-alpha → v1.0.0); semver once v1.0 ships

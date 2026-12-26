@@ -51,7 +51,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 - [ ] Preference pane: durations, cycle, auto-start, sounds, behavior
 - [x] Sound engine: end-of-interval chimes (separately configurable per interval type), optional metronome tick (FR-3 core; notification actions pending)
 - [x] **Ambient soundscape library & mixer**: 10 procedural loops (rain, brown noise, café, fireplace, forest, waves, wind, crickets, pink noise, keyboard), per-sound volume, master volume, mixes of up to 3 sounds, ducking during notifications — fully synthesized, nothing bundled (spike #4)
-- [ ] Notifications: in-app toast + system notification with actions
+- [x] Notifications: in-app toast + system notification with actions (FR-3) — chime/metronome/mix wiring on the shared engine (`src/sound/sound-service.ts`), the actionable toast (`src/ui/toast.ts`) and the notifier (`src/ui/notifications.ts`); the remembered mix is applied on interval switch (#7/#8)
 - [ ] Keyboard shortcuts (start/pause, skip, open popover) — #9
 - [x] Optional window-title countdown behind `titleCountdown` (default off)
 - [x] Audio spike: verified & documented — WebAudio works in Zotero's chrome context ([architecture — known risks](docs/ARCHITECTURE.md#7-known-risks--spikes))
