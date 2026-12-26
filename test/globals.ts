@@ -21,7 +21,7 @@ import { config } from "../package.json";
 const scope = globalThis as typeof globalThis & Record<string, unknown>;
 
 if (!("addon" in scope)) {
-  const realAddon = (Zotero as unknown as Record<string, unknown>>)[
+  const realAddon = (Zotero as unknown as Record<string, unknown>)[
     config.addonInstance
   ] as
     | {

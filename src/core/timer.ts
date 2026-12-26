@@ -346,7 +346,9 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
       to: null,
       reason: "reset",
       autoStarted: false,
-      ...(leaving ?? {}),
+      ...(leaving
+        ? { fromElapsedMs: leaving.elapsedMs, fromPlannedMs: leaving.plannedMs }
+        : {}),
     });
     this.onPersistHook(null);
     return true;
@@ -398,13 +400,16 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
     return { ...this.config };
   }
 
-  /** Session-dot state for the UI (N dots = cycle length; FR-1). */
+  /**
+   * Session-dot state for the UI (N dots = cycle length; FR-1).
+   * Dots reflect *completed* focus sessions only (UI-UX-DESIGN §2.3
+   * "completed = filled") — entering the long break directly (via the
+   * interval switcher or `skip`) never fills dots on its own.
+   */
   getSessionDots(): SessionDots {
     return {
       total: this.config.cycleLength,
-      filled: this.longBreakReached
-        ? this.config.cycleLength
-        : Math.min(this.focusSessionsInCycle, this.config.cycleLength),
+      filled: Math.min(this.focusSessionsInCycle, this.config.cycleLength),
       current: this.phase === "focus",
     };
   }
@@ -549,8 +554,7 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
 
   /** Snapshot of the current interval's elapsed/planned time, if any. */
   private captureLeaving():
-    | { elapsedMs: number; plannedMs: number }
-    | undefined {
+    { elapsedMs: number; plannedMs: number } | undefined {
     if (this.phase === null) {
       return undefined;
     }
