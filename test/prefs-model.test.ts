@@ -1,5 +1,12 @@
 import { assert } from "chai";
 import { config } from "../package.json";
+import {
+  getPercentPref,
+  getVolumeMapPref,
+  parseShortcutPref,
+  setPref,
+  setVolumeMapPref,
+} from "../src/store/prefs";
 
 /**
  * The preference data model is the single source of truth shared by
@@ -14,18 +21,31 @@ const PREFS_MODEL: Record<string, string | number | boolean> = {
   autoStartBreaks: true,
   autoStartFocus: false,
   resumeOnRestart: true,
+  chimeFocus: "bell",
+  chimeBreak: "chime",
+  chimeVolume: 70,
+  metronome: false,
+  metronomeVolume: 40,
+  muteAll: false,
+  toastNotifications: true,
+  systemNotifications: true,
+  masterVolume: 70,
+  soundVolumes: "{}",
+  mixFocus: "{}",
+  mixBreak: "{}",
+  duckingEnabled: true,
+  shortcutStartPause: "accel shift F",
+  shortcutSkip: "accel shift N",
+  shortcutPopover: "accel shift D",
   commitmentMode: false,
   goalMode: "minutes",
   goalMinutes: 120,
   goalSessions: 8,
   dayStartHour: 0,
-  chimeFocus: "bell",
-  chimeBreak: "chime",
-  metronome: false,
+  titleCountdown: false,
   scrollDefaultSpeed: 45,
   scrollPresets: "20,45,80",
   autopilot: false,
-  titleCountdown: false,
   accent: "ember",
   reducedMotion: "system",
 };
@@ -74,5 +94,99 @@ describe("preference data model", function () {
         `unexpected pref ${full} — update docs/ARCHITECTURE.md §4 and this test`,
       );
     }
+  });
+
+  describe("volume map prefs (mixer)", function () {
+    const KEY = "soundVolumes" as const;
+
+    afterEach(function () {
+      // Restore the documented default so later suites see clean state.
+      setPref(KEY, "{}");
+    });
+
+    it("round-trips a volume map through its JSON pref", function () {
+      setVolumeMapPref(KEY, { rain: 40, cafe: 25, brown: 100 });
+      assert.deepEqual(getVolumeMapPref(KEY), {
+        rain: 40,
+        cafe: 25,
+        brown: 100,
+      });
+    });
+
+    it("drops zero, negative and invalid entries", function () {
+      setVolumeMapPref(KEY, {
+        rain: 40,
+        off: 0,
+        negative: -10,
+        broken: "x",
+      });
+      assert.deepEqual(getVolumeMapPref(KEY), { rain: 40 });
+    });
+
+    it("clamps volumes above 100", function () {
+      setVolumeMapPref(KEY, { rain: 250 });
+      assert.deepEqual(getVolumeMapPref(KEY), { rain: 100 });
+    });
+
+    it("treats corrupt JSON as an empty mix", function () {
+      setPref(KEY, "{{{not json");
+      assert.deepEqual(getVolumeMapPref(KEY), {});
+    });
+  });
+
+  describe("shortcut prefs", function () {
+    afterEach(function () {
+      setPref("shortcutStartPause", "accel shift F");
+    });
+
+    it("parses modifiers and a single-character key", function () {
+      setPref("shortcutStartPause", "accel shift F");
+      assert.deepEqual(parseShortcutPref("shortcutStartPause"), {
+        modifiers: "accel shift",
+        key: "F",
+      });
+      // Lowercase input normalizes to upper.
+      setPref("shortcutStartPause", "accel f");
+      assert.deepEqual(parseShortcutPref("shortcutStartPause"), {
+        modifiers: "accel",
+        key: "F",
+      });
+    });
+
+    it("disables on 'none' or unparseable values", function () {
+      setPref("shortcutStartPause", "none");
+      assert.isNull(parseShortcutPref("shortcutStartPause"));
+      setPref("shortcutStartPause", "");
+      assert.isNull(parseShortcutPref("shortcutStartPause"));
+      // Multi-character tokens are not single keys.
+      setPref("shortcutStartPause", "accel Enter");
+      assert.isNull(parseShortcutPref("shortcutStartPause"));
+    });
+  });
+
+  describe("percentage prefs", function () {
+    afterEach(function () {
+      setPref("chimeVolume", 70);
+    });
+
+    it("clamps numbers into 0–100", function () {
+      setPref("chimeVolume", 250);
+      assert.equal(getPercentPref("chimeVolume", 70), 100);
+      setPref("chimeVolume", -5);
+      assert.equal(getPercentPref("chimeVolume", 70), 0);
+    });
+
+    it("survives string writes from the preference pane binding", function () {
+      // Zotero's `preference=` binding writes element values verbatim,
+      // so a number pref can transiently hold a string.
+      setPref("chimeVolume", "55" as unknown as number);
+      assert.equal(getPercentPref("chimeVolume", 70), 55);
+      setPref("chimeVolume", "garbage" as unknown as number);
+      assert.equal(
+        getPercentPref("chimeVolume", 70),
+        70,
+        "unparseable values fall back to the documented default",
+      );
+    });
   });
 });
