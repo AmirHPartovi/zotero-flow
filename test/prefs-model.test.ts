@@ -177,15 +177,41 @@ describe("preference data model", function () {
     });
 
     it("survives string writes from the preference pane binding", function () {
-      // Zotero's `preference=` binding writes element values verbatim,
-      // so a number pref can transiently hold a string.
+      // Zotero.Prefs.set() coerces to the pref's *existing* type (the
+      // pref service has no transient strings): a numeric string from
+      // the `preference=` binding lands as the number itself…
       setPref("chimeVolume", "55" as unknown as number);
       assert.equal(getPercentPref("chimeVolume", 70), 55);
+      // …and an unparseable string is converted to int32 0 by
+      // setIntPref before the reader ever sees it — indistinguishable
+      // from a real 0.
       setPref("chimeVolume", "garbage" as unknown as number);
+      assert.equal(getPercentPref("chimeVolume", 70), 0);
+
+      // A genuinely string-typed value must not poison the math either.
+      // The pref service refuses to change the type of a pref with a
+      // registered default (NS_ERROR_UNEXPECTED), so delete the pref
+      // first — after that, a string write creates a string-typed pref,
+      // exactly like a pref that was first written by foreign code.
+      const key = `${config.prefsPrefix}.chimeVolume`;
+      Services.prefs.deleteBranch(key);
+      Services.prefs.setStringPref(key, "81");
+      assert.equal(getPercentPref("chimeVolume", 70), 81);
+      Services.prefs.setStringPref(key, "garbage");
       assert.equal(
         getPercentPref("chimeVolume", 70),
         70,
         "unparseable values fall back to the documented default",
+      );
+
+      // Restore an int-typed pref for the rest of the suite (the
+      // registered default was removed with the branch).
+      Services.prefs.deleteBranch(key);
+      setPref("chimeVolume", 70);
+      assert.strictEqual(
+        Services.prefs.getPrefType(key),
+        Services.prefs.PREF_INT,
+        "chimeVolume is int-typed again",
       );
     });
   });

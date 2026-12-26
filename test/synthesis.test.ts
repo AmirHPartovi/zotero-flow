@@ -36,16 +36,35 @@ const SOUNDSCAPE_CASES = SOUNDSCAPES.map((def) => ({
 }));
 
 function assertFinite(data: Float32Array, label: string): void {
+  // Scan in plain JS, assert once. Per-sample chai calls (with their
+  // per-sample template-string messages) ran ~1000× slower and blew
+  // mocha's 10 s timeout on Zotero 7 — the oldest supported runtime.
+  let bad = -1;
   for (let i = 0; i < data.length; i += 1) {
-    assert.isNumber(data[i], `${label}[${i}] is not a number`);
-    assert.isFalse(Number.isNaN(data[i]), `${label}[${i}] is NaN`);
+    if (!Number.isFinite(data[i])) {
+      bad = i;
+      break;
+    }
   }
+  assert.equal(bad, -1, `${label}[${bad}] is not a finite number`);
 }
 
 function assertBounded(data: Float32Array, peak: number, label: string): void {
+  // Same fast-scan approach as assertFinite; report the worst sample.
+  let worst = 0;
+  let worstAt = 0;
   for (let i = 0; i < data.length; i += 1) {
-    assert.isAtMost(Math.abs(data[i]), peak, `${label}[${i}] exceeds ±${peak}`);
+    const value = Math.abs(data[i]);
+    if (value > worst) {
+      worst = value;
+      worstAt = i;
+    }
   }
+  assert.isAtMost(
+    worst,
+    peak,
+    `${label}[${worstAt}] exceeds ±${peak} (worst ${worst})`,
+  );
 }
 
 describe("sound synthesis (FR-3/FR-4, spike #4)", function () {
@@ -143,10 +162,21 @@ describe("sound synthesis (FR-3/FR-4, spike #4)", function () {
     it("bump envelope stays within [1-depth, 1]", function () {
       const env = bumpEnvelope(SR * 10, SR, 3, 7, 2, 0.5, mulberry32(3));
       assertFinite(env, "envelope");
-      for (const value of env) {
-        assert.isAtLeast(value, 0.5 - 1e-6);
-        assert.isAtMost(value, 1 + 1e-6);
+      // Range check in one plain pass (see assertFinite for why not
+      // per-sample assertions).
+      let lowest = Infinity;
+      let highest = -Infinity;
+      for (let i = 0; i < env.length; i += 1) {
+        const value = env[i];
+        if (value < lowest) {
+          lowest = value;
+        }
+        if (value > highest) {
+          highest = value;
+        }
       }
+      assert.isAtLeast(lowest, 0.5 - 1e-6);
+      assert.isAtMost(highest, 1 + 1e-6);
     });
 
     it("mixInto adds scaled signal", function () {
