@@ -62,6 +62,7 @@ export function dashOffset(circumference: number, progress: number): number {
 const HTML_TAGS = {
   div: "div",
   span: "span",
+  strong: "strong",
   button: "button",
   input: "input",
   label: "label",
@@ -73,13 +74,15 @@ type HtmlElementFor<T extends HtmlTag> = T extends "div"
   ? HTMLDivElement
   : T extends "span"
     ? HTMLSpanElement
-    : T extends "button"
-      ? HTMLButtonElement
-      : T extends "input"
-        ? HTMLInputElement
-        : T extends "label"
-          ? HTMLLabelElement
-          : HTMLParagraphElement;
+    : T extends "strong"
+      ? HTMLElement
+      : T extends "button"
+        ? HTMLButtonElement
+        : T extends "input"
+          ? HTMLInputElement
+          : T extends "label"
+            ? HTMLLabelElement
+            : HTMLParagraphElement;
 
 export function htmlEl<T extends HtmlTag>(
   doc: Document,

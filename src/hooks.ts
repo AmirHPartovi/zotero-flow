@@ -1,11 +1,13 @@
 import { getString, initLocale } from "./utils/locale";
 import { registerPreferencePane } from "./ui/preferences";
+import { createNotifier } from "./ui/notifications";
 import {
   registerTimerUI,
   unregisterAllTimerUI,
   unregisterTimerUI,
 } from "./ui/toolbar";
 import { createTimer, restoreTimer } from "./store/timer-service";
+import { createSoundService } from "./sound/sound-service";
 
 async function onStartup() {
   await Promise.all([
@@ -26,6 +28,12 @@ async function onStartup() {
   const timer = createTimer();
   addon.api.timer = timer;
   await restoreTimer(timer);
+
+  // FR-3 alarm wiring: the shared engine drives the chimes, the
+  // metronome and the remembered soundscape mixes; the notifier fires
+  // the interval-end toast + system notification.
+  addon.api.sound = createSoundService(timer);
+  addon.api.notifier = createNotifier(timer);
 
   // Register UI in every already-open main window (multi-window safe).
   await Promise.all(
@@ -53,6 +61,8 @@ function onShutdown(): void {
   // plugin shutdown entirely (addon/bootstrap.js) — the engine's per-tick
   // checkpoints are what make quit/kill safe, this is for disable/update.
   unregisterAllTimerUI();
+  addon.api.notifier?.dispose();
+  addon.api.sound?.dispose();
   addon.api.timer?.dispose();
   addon.api.timer = undefined;
   ztoolkit.unregisterAll();

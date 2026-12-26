@@ -25,3 +25,16 @@ control-stop = Stop
 control-close = Close
 control-preferences = Preferences
 dots-label = { $filled } of { $total } focus sessions completed
+
+# Interval-end notifications (FR-3) — toast + system notification
+toast-title-focus-end = Focus complete
+toast-body-focus-end = Nice work. Take a break.
+toast-action-take-break = Take a break
+toast-title-break-end = Break over
+toast-body-break-end = Ready to focus?
+toast-action-start-focus = Start focus
+toast-close = Dismiss
+notification-title-focus-end = Focus session complete
+notification-body-focus-end = Nice work — time for a break.
+notification-title-break-end = Break finished
+notification-body-break-end = Ready for the next focus session?

@@ -1,6 +1,8 @@
 import { config } from "../package.json";
 import hooks from "./hooks";
 import type { PomodoroTimer } from "./core/timer";
+import type { SoundService } from "./sound/sound-service";
+import type { Notifier } from "./ui/notifications";
 import { createZToolkit } from "./utils/ztoolkit";
 
 class Addon {
@@ -21,6 +23,10 @@ class Addon {
   public api: {
     /** The pomodoro engine (FR-1 / #5). */
     timer?: PomodoroTimer;
+    /** Chimes, metronome & mixes wired to the engine (FR-3/FR-4 / #7). */
+    sound?: SoundService;
+    /** Interval-end toast + system notifications (FR-3 / #7). */
+    notifier?: Notifier;
   };
 
   constructor() {
