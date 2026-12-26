@@ -1,3 +1,4 @@
+import { config } from "../../package.json";
 import { SystemClock } from "../core/clock";
 import { type TimerConfig, PomodoroTimer } from "../core/timer";
 import { getPref } from "./prefs";
@@ -37,8 +38,7 @@ export function timerConfigFromPrefs(): TimerConfig {
   };
 }
 
-/**
- * Restore the persisted interval after a restart, honoring the
+/** Restore the persisted interval after a restart, honoring the
  * `resumeOnRestart` preference ("pause on quit" when false).
  */
 export async function restoreTimer(timer: PomodoroTimer): Promise<void> {
@@ -46,4 +46,36 @@ export async function restoreTimer(timer: PomodoroTimer): Promise<void> {
   if (state) {
     timer.restore(state, { autoResume: getPref("resumeOnRestart") });
   }
+}
+
+/** Prefs whose change reconfigures the live engine (#9 live apply). */
+const TIMER_CONFIG_PREFS = [
+  "focusMinutes",
+  "shortBreakMinutes",
+  "longBreakMinutes",
+  "cycleLength",
+  "autoStartBreaks",
+  "autoStartFocus",
+] as const;
+
+/**
+ * Reconfigure the engine the moment a timer pref changes (#9
+ * acceptance: edits in the preference pane take effect immediately, no
+ * restart). Per FR-1 the engine clamps everything to the documented
+ * ranges, and new durations apply from the NEXT interval — the running
+ * one keeps its plan. Returns the disposer for onShutdown.
+ */
+export function watchTimerPrefs(timer: PomodoroTimer): () => void {
+  const symbols = TIMER_CONFIG_PREFS.map((pref) =>
+    Zotero.Prefs.registerObserver(
+      `${config.prefsPrefix}.${pref}`,
+      () => timer.reconfigure(timerConfigFromPrefs()),
+      true,
+    ),
+  );
+  return () => {
+    for (const symbol of symbols) {
+      Zotero.Prefs.unregisterObserver(symbol);
+    }
+  };
 }

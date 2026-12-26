@@ -104,21 +104,38 @@ export function setMixPref(kind: MixKind, volumes: VolumeMap): void {
   setVolumeMapPref(kind === "focus" ? "mixFocus" : "mixBreak", volumes);
 }
 
-/** Parsed form of a shortcut pref like `"accel shift F"` or `"none"`. */
+/** The three shortcut prefs (docs/ARCHITECTURE.md §4). */
+export type ShortcutPrefKey =
+  "shortcutStartPause" | "shortcutSkip" | "shortcutPopover";
+
+/** The shortcut prefs in display order (the pane's rows, #9). */
+export const SHORTCUT_PREFS: readonly ShortcutPrefKey[] = [
+  "shortcutStartPause",
+  "shortcutSkip",
+  "shortcutPopover",
+];
+
+/**
+ * Parsed form of a shortcut pref like `"accel shift F"`, `"accel
+ * VK_SPACE"` or `"none"` (disabled). Exactly one of `key` / `keycode`
+ * is set — it names the XUL `<key>` attribute to use.
+ */
 export interface ShortcutSpec {
   modifiers: string;
-  key: string;
+  /** Single-character key (uppercased), when the shortcut uses `key`. */
+  key?: string;
+  /** XUL keycode token (`VK_SPACE`, `VK_F5`, …), when it uses `keycode`. */
+  keycode?: string;
 }
 
 /**
  * Parse a shortcut pref into XUL `<key>` attributes. The last token is
- * the key; everything before it is the modifiers list. `"none"` (or any
- * unparseable value) disables the shortcut.
+ * the key (`F`) or a keycode token (`VK_SPACE`); everything before it
+ * is the modifiers list. `"none"` (or any unparseable value) disables
+ * the shortcut.
  */
-export function parseShortcutPref(
-  key: "shortcutStartPause" | "shortcutSkip" | "shortcutPopover",
-): ShortcutSpec | null {
-  const raw = getPref(key).trim();
+export function parseShortcutPref(pref: ShortcutPrefKey): ShortcutSpec | null {
+  const raw = getPref(pref).trim();
   if (!raw || raw.toLowerCase() === "none") {
     return null;
   }
@@ -127,13 +144,139 @@ export function parseShortcutPref(
     return null;
   }
   const keyToken = tokens.pop() as string;
-  if (keyToken.length !== 1) {
-    // Only single-character keys are supported (XUL `key` attribute);
-    // named keys (`keycode`) can be added when the shortcuts UI lands.
+  const modifiers = tokens.join(" ");
+  if (/^VK_[A-Z0-9_]+$/.test(keyToken)) {
+    return { modifiers, keycode: keyToken };
+  }
+  if (keyToken.length === 1) {
+    return { modifiers, key: keyToken.toUpperCase() };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------
+// Shortcut recording & display (preference pane, #9)
+// ---------------------------------------------------------------------
+
+/** The keyboard facts the recorder needs — a KeyboardEvent subset. */
+export interface ShortcutKeyInput {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}
+
+/** event.key values that only modify the next press — keep waiting. */
+const MODIFIER_EVENT_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
+
+/** event.key → the XUL token for the pressed key (`F`, `VK_SPACE`, …). */
+function shortcutKeyToken(key: string): string | null {
+  if (key === " ") {
+    // A literal space would vanish in the space-separated pref format.
+    return "VK_SPACE";
+  }
+  if (key.length === 1) {
+    return key.toUpperCase();
+  }
+  const named: Record<string, string> = {
+    ArrowDown: "VK_DOWN",
+    ArrowLeft: "VK_LEFT",
+    ArrowRight: "VK_RIGHT",
+    ArrowUp: "VK_UP",
+    Backspace: "VK_BACK_SPACE",
+    Delete: "VK_DELETE",
+    End: "VK_END",
+    Enter: "VK_RETURN",
+    Home: "VK_HOME",
+    Insert: "VK_INSERT",
+    PageDown: "VK_PAGE_DOWN",
+    PageUp: "VK_PAGE_UP",
+  };
+  if (named[key]) {
+    return named[key];
+  }
+  if (/^F([1-9]|1[0-2])$/.test(key)) {
+    return `VK_${key}`;
+  }
+  return null;
+}
+
+/**
+ * Convert a key press into its pref string (`"accel shift F"`,
+ * `"accel VK_SPACE"`, …) — the recorder's pure core. `null` means "not
+ * a complete shortcut": a modifier-only press (the user is still
+ * composing) or a combination without Ctrl/⌘ (plain typing must never
+ * trigger anything, so accel is required).
+ */
+export function eventToShortcutPref(input: ShortcutKeyInput): string | null {
+  if (MODIFIER_EVENT_KEYS.has(input.key)) {
     return null;
   }
-  return {
-    modifiers: tokens.join(" "),
-    key: keyToken.toUpperCase(),
-  };
+  if (!input.ctrlKey && !input.metaKey) {
+    return null;
+  }
+  const token = shortcutKeyToken(input.key);
+  if (!token) {
+    return null;
+  }
+  const modifiers = ["accel"];
+  if (input.altKey) {
+    modifiers.push("alt");
+  }
+  if (input.shiftKey) {
+    modifiers.push("shift");
+  }
+  return [...modifiers, token].join(" ");
+}
+
+/** Human labels for the XUL keycode tokens the recorder can produce. */
+const KEYCODE_LABELS: Record<string, string> = {
+  VK_BACK_SPACE: "Backspace",
+  VK_DELETE: "Delete",
+  VK_DOWN: "Down",
+  VK_END: "End",
+  VK_HOME: "Home",
+  VK_INSERT: "Insert",
+  VK_LEFT: "Left",
+  VK_PAGE_DOWN: "Page Down",
+  VK_PAGE_UP: "Page Up",
+  VK_RETURN: "Enter",
+  VK_RIGHT: "Right",
+  VK_SPACE: "Space",
+  VK_UP: "Up",
+};
+
+/**
+ * The human-readable form for the pane's shortcut rows and cheatsheet:
+ * `Ctrl+Shift+F` on Windows/Linux, `Cmd+Shift+F` on macOS.
+ */
+export function formatShortcutDisplay(
+  spec: ShortcutSpec,
+  isMac = false,
+): string {
+  const parts: string[] = [];
+  for (const token of spec.modifiers.split(/\s+/).filter(Boolean)) {
+    const t = token.toLowerCase();
+    if (t === "accel") {
+      parts.push(isMac ? "Cmd" : "Ctrl");
+    } else if (t === "alt" || t === "option") {
+      parts.push("Alt");
+    } else if (t === "shift") {
+      parts.push("Shift");
+    } else if (t === "control" || t === "ctrl") {
+      parts.push("Ctrl");
+    } else if (t === "meta" || t === "cmd" || t === "command") {
+      parts.push("Cmd");
+    }
+  }
+  if (spec.key) {
+    parts.push(spec.key);
+  }
+  if (spec.keycode) {
+    parts.push(
+      KEYCODE_LABELS[spec.keycode] ?? spec.keycode.replace(/^VK_/, ""),
+    );
+  }
+  return parts.join("+");
 }
