@@ -1,6 +1,7 @@
 import { config } from "../../package.json";
 import type { PomodoroTimer } from "../core/timer";
 import { getString } from "../utils/locale";
+import { type MixerHost } from "./mixer";
 import { createTimerPopover, type TimerPopover } from "./popover";
 import { WindowTitleCountdown } from "./title-countdown";
 import {
@@ -50,7 +51,15 @@ export function registerTimerUI(win: _ZoteroTypes.MainWindow): void {
     return;
   }
 
-  const popover = createTimerPopover({ win, timer });
+  const popover = createTimerPopover({
+    win,
+    timer,
+    // The soundscape strip & mixer (FR-4) drive the shared engine.
+    // The service types its engine as the narrower AlarmEngine; the
+    // production instance is a SoundEngine, which satisfies the
+    // MixerHost surface structurally (tests inject recorders).
+    engine: (addon.api.sound?.engine ?? null) as MixerHost | null,
+  });
   let chipButton: Element | null = null;
   const chip = createTimerChip({
     doc: win.document,

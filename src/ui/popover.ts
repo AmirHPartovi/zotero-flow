@@ -1,6 +1,7 @@
 import { config } from "../../package.json";
 import { type PomodoroTimer, type TimerPhase } from "../core/timer";
 import { getString } from "../utils/locale";
+import { createSoundscapeUI, type MixerHost, type SoundscapeUI } from "./mixer";
 import {
   dashOffset,
   flowStateOf,
@@ -21,6 +22,11 @@ import {
  * One popover per window; built lazily on first open, appended to the
  * window document, removed on close. Keyboard: Space pause/resume,
  * ArrowRight skip, Esc close, Tab trapped inside (focus trap).
+ *
+ * The popover has two pages (§2.4 "popover tab from the soundscape
+ * strip"): the timer view and the mixer view — exactly one is attached
+ * to the panel at a time, so the focus trap and tab order always
+ * match what is on screen.
  */
 
 const RING_SIZE = 120;
@@ -29,6 +35,8 @@ const RING_STROKE = 8;
 export interface TimerPopoverOptions {
   win: _ZoteroTypes.MainWindow;
   timer: PomodoroTimer;
+  /** The sound engine driving the soundscape strip & mixer (FR-4). */
+  engine?: MixerHost | null;
 }
 
 export interface TimerPopover {
@@ -50,7 +58,7 @@ const PHASE_LABEL_KEY = {
 } as const;
 
 export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
-  const { win, timer } = options;
+  const { win, timer, engine = null } = options;
   const doc = win.document;
   const { radius: ringRadius, circumference: ringLength } = ringGeometry(
     RING_SIZE,
@@ -60,6 +68,8 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let panel: HTMLElement | null = null;
   let anchor: Element | null = null;
   let previouslyFocused: Element | null = null;
+  let timerView: HTMLElement;
+  let soundscapeUI: SoundscapeUI;
 
   // ------------------------------------------------------------------
   // DOM (built lazily on first open)
@@ -81,6 +91,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       role: "dialog",
       "aria-modal": "false",
       tabindex: "-1",
+      "data-flow-view": "timer",
     });
 
     title = htmlEl(doc, "div", { class: "flow-popover-title" });
@@ -230,7 +241,24 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       stopButton,
     );
 
-    root.append(header, taskRow, ringBlock, dotsRow, switcher, controls);
+    // The soundscape strip (§2.2 item 7) closes the timer view; the
+    // mixer view it opens is the popover's second page (§2.4).
+    soundscapeUI = createSoundscapeUI({ doc, engine });
+
+    timerView = htmlEl(
+      doc,
+      "div",
+      { class: "flow-view flow-view-timer" },
+      header,
+      taskRow,
+      ringBlock,
+      dotsRow,
+      switcher,
+      controls,
+      soundscapeUI.strip,
+    );
+
+    root.append(timerView);
     root.addEventListener("click", onCommand);
     root.addEventListener("keydown", onKeyDown);
     return root;
@@ -264,9 +292,44 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       case "close":
         close();
         break;
+      case "mixer":
+        showView("mixer");
+        break;
+      case "back":
+        showView("timer");
+        break;
       default:
         break;
     }
+  }
+
+  // ------------------------------------------------------------------
+  // Views (§2.4): the timer page and the mixer page — exactly one
+  // attached at a time, so tab order and the focus trap always match
+  // the visible page.
+  // ------------------------------------------------------------------
+
+  function showView(name: "timer" | "mixer"): void {
+    if (!panel) {
+      return;
+    }
+    panel.setAttribute("data-flow-view", name);
+    if (name === "mixer") {
+      panel.replaceChildren(soundscapeUI.view);
+      panel.setAttribute("aria-label", getString("mixer-title"));
+      soundscapeUI.sync();
+      (
+        soundscapeUI.view.querySelector(
+          '[data-flow-action="back"]',
+        ) as HTMLElement | null
+      )?.focus();
+      return;
+    }
+    panel.replaceChildren(timerView);
+    applyState(); // restores the timer aria-label too
+    (
+      timerView.querySelector(".flow-strip-mixer") as HTMLElement | null
+    )?.focus();
   }
 
   function toggleRun(): void {
@@ -325,8 +388,10 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     if (!panel) {
       return [];
     }
+    // Exactly one view is attached (showView) — scope the trap to it.
+    const scope = (panel.querySelector(".flow-view") as HTMLElement) ?? panel;
     return [
-      ...panel.querySelectorAll<HTMLElement>(
+      ...scope.querySelectorAll<HTMLElement>(
         "button:not([disabled]), input, [tabindex]:not([tabindex='-1'])",
       ),
     ];
@@ -374,7 +439,11 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
             ? "popover-title-short-break"
             : "popover-title-long-break",
     );
-    panel.setAttribute("aria-label", title.textContent);
+    // While the mixer page is attached, the panel carries the mixer's
+    // label (set by showView) — engine events must not rewrite it.
+    if (panel.getAttribute("data-flow-view") !== "mixer") {
+      panel.setAttribute("aria-label", title.textContent);
+    }
 
     // Ring + countdown
     const previewMs = idle ? cfg.focusMinutes * 60_000 : snapshot.remainingMs;
@@ -428,6 +497,10 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       mainButton.title = getString("control-resume");
       mainButton.replaceChildren(icon(doc, "play", 22));
     }
+
+    // Soundscape surfaces (FR-4): reflect the live mixer state —
+    // interval switches apply remembered mixes between ticks.
+    soundscapeUI.sync();
   }
 
   function renderDots(dots: {
