@@ -1,3 +1,4 @@
+import "./globals";
 import { assert } from "chai";
 import { ManualClock } from "../src/core/clock";
 import {
