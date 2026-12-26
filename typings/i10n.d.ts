@@ -2,7 +2,29 @@
 /* prettier-ignore */
 /* eslint-disable */
 // @ts-nocheck
+
+// prettier-ignore
 export type FluentMessageId =
+  | 'chip-aria-break'
+  | 'chip-aria-focus'
+  | 'chip-aria-idle'
+  | 'chip-idle-label'
+  | 'chip-paused-tooltip'
+  | 'control-close'
+  | 'control-pause'
+  | 'control-preferences'
+  | 'control-resume'
+  | 'control-skip'
+  | 'control-start'
+  | 'control-stop'
+  | 'dots-label'
+  | 'interval-focus'
+  | 'interval-long-break'
+  | 'interval-short-break'
+  | 'popover-title-focus'
+  | 'popover-title-idle'
+  | 'popover-title-long-break'
+  | 'popover-title-short-break'
   | 'prefpane-help'
   | 'prefpane-intro'
   | 'prefpane-placeholder-autoscroll'
@@ -16,5 +38,10 @@ export type FluentMessageId =
   | 'prefpane-section-sounds'
   | 'prefpane-section-timer'
   | 'prefpane-title'
+  | 'ring-label'
+  | 'ring-label-paused'
   | 'startup-ready'
-  | 'toolbar-tooltip';
+  | 'switcher-label'
+  | 'task-label'
+  | 'task-placeholder'
+  | 'toolbar-tooltip'
