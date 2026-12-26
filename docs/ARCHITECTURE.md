@@ -61,7 +61,18 @@ zotero-flow/
 
 ## 4. Data model
 
-**Preferences** (`extensions.zotero.flow.*`): `focusMinutes=25`, `shortBreakMinutes=5`, `longBreakMinutes=15`, `cycleLength=4`, `autoStartBreaks=true`, `autoStartFocus=false`, `resumeOnRestart=true`, `commitmentMode=false`, `goalMode=minutes`, `goalMinutes=120`, `goalSessions=8`, `dayStartHour=0`, `chimeFocus="bell"`, `chimeBreak="chime"`, `metronome=false`, `scrollDefaultSpeed=45`, `scrollPresets=[20,45,80]`, `autopilot=false`, `titleCountdown=false`, `accent="ember"`, `reducedMotion="system"`.
+**Preferences** (`extensions.zotero.flow.*`, defaults in `addon/prefs.js` — the single source of truth, mirrored by `test/prefs-model.test.ts`):
+
+- *Timer (FR-1)*: `focusMinutes=25`, `shortBreakMinutes=5`, `longBreakMinutes=15`, `cycleLength=4`, `autoStartBreaks=true`, `autoStartFocus=false`, `resumeOnRestart=true`
+- *Sound engine (FR-3)*: `chimeFocus="bell"`, `chimeBreak="chime"` (ids: `bell | digital | woodblock | chime | none`), `chimeVolume=70`, `metronome=false`, `metronomeVolume=40`, `muteAll=false`
+- *Notifications (FR-3)*: `toastNotifications=true`, `systemNotifications=true`
+- *Soundscape mixer (FR-4)*: `masterVolume=70`, `soundVolumes="{}"`, `mixFocus="{}"`, `mixBreak="{}"` (JSON maps `{"rain":40}` — a sound is on when its volume is > 0), `duckingEnabled=true`
+- *Shortcuts (#9)*: `shortcutStartPause="accel shift F"`, `shortcutSkip="accel shift N"`, `shortcutPopover="accel shift D"` (space-separated XUL tokens, last token = key, `"none"` disables)
+- *Behavior*: `commitmentMode=false`, `goalMode=minutes`, `goalMinutes=120`, `goalSessions=8`, `dayStartHour=0`, `titleCountdown=false`
+- *Auto-scroll (FR-10)*: `scrollDefaultSpeed=45`, `scrollPresets=[20,45,80]` (comma string), `autopilot=false`
+- *Appearance (FR-15)*: `accent="ember"`, `reducedMotion="system"`
+
+Zotero's `preference=` pane binding writes element values verbatim (a number pref can transiently hold a string); all read paths go through the typed helpers in `src/store/prefs.ts`, which parse, clamp and fall back to documented defaults.
 
 **Session record** (one JSONL line):
 
