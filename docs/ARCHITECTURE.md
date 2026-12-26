@@ -10,7 +10,7 @@ Technical plan for Zotero Flow. Companion to [FEATURES.md](FEATURES.md) (what) �
 - **UI:** no framework — plain DOM + SVG (progress ring), CSS custom properties for theming. Keeps the XPI small and startup instant
 - **i18n:** Fluent (`.ftl`), Zotero's native plugin localization
 - **Tests:** Vitest for pure logic (engine, stats, streaks); Playwright-free manual smoke checklist per release
-- **Audio:** bundled CC0 `.ogg`; decoded once, played through WebAudio or HTMLAudioElement (decided by the P1 spike, see §7)
+- **Audio:** fully synthesized at runtime (WebAudio `AudioContext`; pure-DSP generators in `src/sound/synthesis.ts`) — the issue #4 spike verified the chrome-context path, so no audio files are bundled at all. See [SOUNDS.md](../SOUNDS.md)
 
 ## 2. Repository layout
 
@@ -23,15 +23,17 @@ zotero-flow/
 │   │   └── clock.ts          # injectable clock (testability)
 │   ├── store/
 │   │   ├── prefs.ts          # typed access to extensions.zotero.flow.*
-│   │   └── session-store.ts  # monthly JSONL append/edit, schema versioning
+│   │   ├── session-store.ts  # monthly JSONL append/edit, schema versioning
+│   │   └── session-service.ts # timer events -> session records, today stats
 │   ├── link/
 │   │   └── item-link.ts      # item/collection detection & resolution
 │   ├── stats/
 │   │   ├── aggregate.ts      # pure: sessions -> KPIs, charts, streaks
 │   │   └── export.ts         # CSV + JSON backup/restore
 │   ├── sound/
-│   │   ├── engine.ts         # chimes, metronome, ducking
-│   │   └── soundscapes.ts    # mixer, loop points, per-interval mixes
+│   │   ├── synthesis.ts      # pure DSP: noise, filters, chimes, loop math
+│   │   ├── engine.ts         # chimes, metronome, ducking, master volume
+│   │   └── soundscapes.ts    # 10 procedural loops + mixer (FR-4)
 │   ├── scroller/
 │   │   ├── controller.ts     # per-reader scroll controller (rAF loop)
 │   │   ├── containers.ts     # per-type container detection
@@ -44,7 +46,7 @@ zotero-flow/
 │   ├── manifest.json         # applications.zotero block
 │   ├── prefs.js              # default prefs
 │   ├── preferences.xhtml     # pref pane
-│   └── content/sounds/*.ogg  # bundled CC0 audio
+│   └── content/             # icons, styles (audio is synthesized, see src/sound/)
 ├── locale/{en-US,fa-IR}/*.ftl
 └── zotero-plugin.config.ts
 ```
@@ -118,7 +120,7 @@ Titles/names are frozen into the record so the log survives item deletion. Aggre
 
 | # | Risk / spike | When | Fallback |
 |---|---|---|---|
-| 1 | **Audio playback in chrome context** — verify `HTMLAudioElement` with a blob URL built from `IOUtils.read` of the bundled `.ogg`; else `AudioContext.decodeAudioData` | P1, day 1 | Chimes delayed to a patch release; notifications still fire (sound-less). Soundscapes (looping, mixing) require WebAudio — if impossible, ship metronome/chimes only and re-scope FR-4 openly |
+| 1 | ~~**Audio playback in chrome context**~~ **RESOLVED (P1)**: WebAudio `AudioContext` works in the plugin sandbox; every sound is synthesized at runtime (no bundled assets, seamless loops by construction). Proven by `test/sound-engine.test.ts` on every CI smoke run; documented in [SOUNDS.md](../SOUNDS.md). Fallback if a future Zotero drops it: engine degrades to a silent no-op, notifications still fire | P1, day 1 | — |
 | 2 | **Reader tab lifecycle detection** — find the cleanest hook for tab open/select/close | P3, day 1 | 250 ms polling fallback (cheap, safe) |
 | 3 | **PDF.js container selectors across reader versions** | P3 spike | Ordered candidate list + generic "scrollable ancestor" algorithm; graceful "not available" state |
 | 4 | Zotero 9 breaking changes | ongoing | Adapter isolation (§5) + pre-release channel |
