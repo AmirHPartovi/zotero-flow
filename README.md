@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-FF5A36.svg)](LICENSE)
 [![Zotero](https://img.shields.io/badge/Zotero-7%20%E2%80%93%2011-CC4A22)](#compatibility)
 [![CI](https://github.com/AmirHPartovi/zotero-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/AmirHPartovi/zotero-flow/actions/workflows/ci.yml)
-[![Status](https://img.shields.io/badge/Status-In%20development%20(Phase%200)-FFB84D)](ROADMAP.md)
+[![Status](https://img.shields.io/badge/Status-In%20development%20(Phase%201)-FFB84D)](ROADMAP.md)
 
 ## Why this plugin exists
 
@@ -83,7 +83,7 @@ Zotero 7 through 11 — Windows, macOS, Linux. Zotero now ships major versions o
 
 ## Status
 
-**In development — Phase 0 (foundations).** The scaffold builds, installs and passes CI; the preference pane and localization skeletons are in place. Next: Phase 1, the core pomodoro engine ([issues labeled `phase-1`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-1)). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+**In development — Phase 1 (core pomodoro + sound engine).** Landed: the pure timer engine with restart persistence (#5), the toolbar countdown chip and timer popover (#6), and the fully-synthesized sound engine — chimes, metronome and ten ambient soundscape loops (#7/#8). Next: the preference pane with real controls, keyboard shortcuts and notifications ([issues labeled `phase-1`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-1)). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Development
 

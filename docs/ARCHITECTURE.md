@@ -39,14 +39,18 @@ zotero-flow/
 │   │   ├── containers.ts     # per-type container detection
 │   │   └── autopilot.ts      # timer <-> scroller integration
 │   ├── ui/
-│   │   ├── chip.ts  popover.ts  pill.ts  hud.ts  stats-view.ts  toast.ts
-│   │   └── styles.css        # tokens + components (light/dark/RTL)
-│   └── bootstrap.ts          # lifecycle wiring, Zotero.Flow namespace
+│   │   ├── toolbar.ts        # countdown chip (FR-2) + per-window registration
+│   │   ├── popover.ts        # timer popover (FR-2)
+│   │   ├── title-countdown.ts # optional window-title countdown (FR-2)
+│   │   ├── preferences.ts    # pref-pane registration
+│   │   └── dom.ts            # XHTML/SVG helpers, formatters, icons
+│   └── hooks.ts              # lifecycle wiring, Zotero.Flow namespace
 ├── addon/
 │   ├── manifest.json         # applications.zotero block
 │   ├── prefs.js              # default prefs
-│   ├── preferences.xhtml     # pref pane
-│   └── content/             # icons, styles (audio is synthesized, see src/sound/)
+│   ├── locale/               # Fluent strings
+│   └── content/              # preferences.xhtml, icons, styles.css (design
+│                             # tokens — audio is synthesized, see src/sound/)
 ├── locale/{en-US,fa-IR}/*.ftl
 └── zotero-plugin.config.ts
 ```
@@ -55,7 +59,7 @@ zotero-flow/
 
 - `bootstrap.ts` implements `install / startup / shutdown / uninstall` + `onMainWindowLoad / onMainWindowUnload` (the bootstrapped plugin contract for Zotero 7+)
 - All services live on a singleton `Zotero.Flow`; UI registers itself per main window (multi-window safe: every window gets a chip; the popover binds to its window's document)
-- **TimerService** — pure state machine (`idle → focusing ⇄ paused → shortBreak → … → longBreak → idle`), driven by an injectable clock; emits `tick`, `phaseChange`, `complete`. No DOM, no timers leak into shutdown
+- **TimerService** — pure state machine (`idle → focusing ⇄ paused → shortBreak → … → longBreak → idle`), driven by an injectable clock; emits `tick`, `phaseChange`, `complete`, `statusChange`. No DOM, no timers leak into shutdown
 - **SessionStore** — appends session records to `[profile]/zotero-flow/sessions-YYYY-MM.json`; atomic writes (temp file + rename); `schemaVersion` field with migration pass on startup; corrupted files are quarantined, never deleted
 - **SoundEngine / Soundscapes** — see §7 spike; audio graph: master gain → ducking gain → per-sound gains
 - **ScrollerService** — map of `tabID → ScrollController`; see [AUTO-SCROLL.md §3](AUTO-SCROLL.md#3-engine-specification)
@@ -111,7 +115,7 @@ Titles/names are frozen into the record so the log survives item deletion. Aggre
 
 ## 6. Testing, CI & release
 
-- **Unit (Mocha inside a live Zotero — `npm test` / `zotero-plugin test`, files in `test/`):** startup & registration smoke, prefs data-model guard; later: timer state machine (phase transitions, persistence serialization), streak/aggregate math, CSV serialization, container-detection logic
+- **Unit (Mocha inside a live Zotero — `npm test` / `zotero-plugin test`, files in `test/`):** startup & registration smoke, prefs data-model guard, timer state machine (phase transitions, persistence, `startPhase`/`statusChange`), sound DSP + engine acceptance, session store round-trips, and the FR-2 surfaces (chip, popover, title countdown) driving ManualClock engines against scratch DOM in the main window; later: streak/aggregate math, CSV serialization, container-detection logic
 - **Smoke checklist:** per-phase manual pass on Win/macOS/Linux (full FR acceptance criteria)
 - **CI (GitHub Actions, `.github/workflows/`):** `ci.yml` on push/PR → lint + typecheck + build XPI (artifact) + privacy guard (zero-network grep) + live smoke matrix (Zotero 7 + latest stable); `release.yml` on `tag v*` → XPI + SHA-256 checksum + conventional-commit changelog on the GitHub Release, and `update.json`/`update-beta.json` (with SHA-512 hash) published to `gh-pages` for Zotero's update feed
 - **Release cadence:** follows the roadmap milestones (v0.1.0-alpha → v1.0.0); semver once v1.0 ships

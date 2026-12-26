@@ -44,16 +44,17 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 **Goal:** the daily driver — the complete pomodoro loop with Flow-grade look and feel, including the full soundscape library (v1 commitment).
 
 **Scope**
-- [ ] Timer engine: focus / short break / long break; configurable durations (focus 1–180 min, short 1–30, long 1–60), long-break interval (every 2–8 focus sessions), separate auto-start toggles for breaks and focus, pause/resume/skip/reset; state persists across Zotero restarts
-- [ ] Session dots — Flow's signature cycle indicator
-- [ ] Toolbar countdown chip (idle / running / break states)
-- [ ] Timer popover: 120 px progress ring, session dots, interval switcher, controls, task row, streak & daily-goal footer
+- [x] Timer engine: focus / short break / long break; configurable durations (focus 1–180 min, short 1–30, long 1–60), long-break interval (every 2–8 focus sessions), separate auto-start toggles for breaks and focus, pause/resume/skip/reset; state persists across Zotero restarts (#5)
+- [x] Session dots — Flow's signature cycle indicator
+- [x] Toolbar countdown chip (idle / running / break states) (#6)
+- [x] Timer popover: 120 px progress ring, session dots, interval switcher, controls, task row (#6; streak & daily-goal footer lands with #11)
 - [ ] Preference pane: durations, cycle, auto-start, sounds, behavior
-- [ ] Sound engine: end-of-interval chimes (separately configurable per interval type), optional metronome tick
-- [ ] **Ambient soundscape library & mixer**: 8–10 bundled CC0 loops (rain, brown noise, café, fireplace, forest, waves…), per-sound volume, master volume, mixes of up to 3 sounds, ducking during notifications
+- [x] Sound engine: end-of-interval chimes (separately configurable per interval type), optional metronome tick (FR-3 core; notification actions pending)
+- [x] **Ambient soundscape library & mixer**: 10 procedural loops (rain, brown noise, café, fireplace, forest, waves, wind, crickets, pink noise, keyboard), per-sound volume, master volume, mixes of up to 3 sounds, ducking during notifications — fully synthesized, nothing bundled (spike #4)
 - [ ] Notifications: in-app toast + system notification with actions
-- [ ] Keyboard shortcuts (start/pause, skip, open popover); optional window-title countdown
-- [ ] Audio spike: verify & document the working audio playback path in Zotero's chrome context (see [architecture — known risks](docs/ARCHITECTURE.md#7-known-risks--spikes))
+- [ ] Keyboard shortcuts (start/pause, skip, open popover) — #9
+- [x] Optional window-title countdown behind `titleCountdown` (default off)
+- [x] Audio spike: verified & documented — WebAudio works in Zotero's chrome context ([architecture — known risks](docs/ARCHITECTURE.md#7-known-risks--spikes))
 
 **Exit criteria:** complete a full pomodoro cycle without leaving Zotero; timer survives restart; sounds, soundscapes and preferences behave after restart.
 
