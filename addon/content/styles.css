@@ -678,6 +678,358 @@ toolbarbutton.flow-tb-button:focus-visible {
 }
 
 /* ------------------------------------------------------------------ */
+/* 4c. Popover pages & the soundscape surfaces (FR-4 / #8, §2.2+§2.4)  */
+/* ------------------------------------------------------------------ */
+
+/* Exactly one view (timer or mixer) is attached to the panel at a
+   time (popover.ts showView); the view carries the column layout the
+   panel used to apply to its direct children. */
+.flow-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The quick-toggle strip (§2.2 item 7): 4 mini icons + chevron. */
+.flow-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--flow-border);
+}
+
+.flow-strip[data-flow-audio="off"] {
+  display: none;
+}
+
+.flow-strip-toggle,
+.flow-strip-mixer {
+  -moz-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--flow-border);
+  border-radius: 8px;
+  background: var(--flow-surface);
+  color: var(--flow-text-3);
+  cursor: default;
+  transition:
+    background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-strip-toggle:hover,
+.flow-strip-mixer:hover {
+  background: var(--flow-surface-2);
+  color: var(--flow-text);
+}
+
+.flow-strip-toggle[aria-pressed="true"] {
+  border-color: var(--flow-accent-current);
+  color: var(--flow-accent-current);
+}
+
+.flow-strip-toggle:focus-visible,
+.flow-strip-mixer:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+.flow-strip-mixer {
+  border-color: transparent;
+  margin-inline-start: auto;
+}
+
+/* Sound-card grid (§2.4): 48 px tile + name + slider per card. */
+.flow-mixer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.flow-mixer-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--flow-border);
+  border-radius: 8px;
+  background: var(--flow-surface);
+  transition: border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-mixer-card[data-flow-playing="true"] {
+  border-color: var(--flow-accent-current);
+}
+
+.flow-mixer-tile {
+  -moz-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  flex: none;
+  border: 1px solid var(--flow-border);
+  border-radius: 8px;
+  background: var(--flow-surface-2);
+  color: var(--flow-text-2);
+  cursor: default;
+  transition:
+    color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-mixer-tile:hover {
+  color: var(--flow-text);
+}
+
+.flow-mixer-tile[aria-pressed="true"] {
+  border-color: var(--flow-accent-current);
+  color: var(--flow-accent-current);
+}
+
+.flow-mixer-tile:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.flow-mixer-tile:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+.flow-mixer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.flow-mixer-name {
+  font:
+    500 12px/1.3 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 3-bar equalizer on playing sounds (§2.4) — static in reduced
+   motion (see §5 below). */
+.flow-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.flow-eq > span {
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--flow-text-3);
+}
+
+.flow-mixer-card[data-flow-playing="true"] .flow-eq > span {
+  background: var(--flow-accent-current);
+  animation: flow-eq-bounce 0.9s ease-in-out infinite;
+}
+
+.flow-mixer-card[data-flow-playing="true"] .flow-eq > span:nth-child(2) {
+  animation-duration: 1.15s;
+  animation-delay: -0.25s;
+}
+
+.flow-mixer-card[data-flow-playing="true"] .flow-eq > span:nth-child(3) {
+  animation-duration: 1.35s;
+  animation-delay: -0.55s;
+}
+
+@keyframes flow-eq-bounce {
+  0%,
+  100% {
+    height: 3px;
+  }
+  50% {
+    height: 12px;
+  }
+}
+
+/* Volume sliders (cards & master) — Firefox pseudo-elements. */
+.flow-mixer-volume,
+.flow-mixer-master-range {
+  -moz-appearance: none;
+  appearance: none;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.flow-mixer-volume {
+  box-sizing: border-box;
+  flex-basis: 100%;
+}
+
+.flow-mixer-master-range {
+  width: 110px;
+  flex: none;
+}
+
+.flow-mixer-volume::-moz-range-track,
+.flow-mixer-master-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--flow-border);
+}
+
+.flow-mixer-volume::-moz-range-progress,
+.flow-mixer-master-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--flow-accent-current);
+}
+
+.flow-mixer-volume::-moz-range-thumb,
+.flow-mixer-master-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--flow-text);
+}
+
+.flow-mixer-volume:disabled {
+  opacity: 0.35;
+}
+
+.flow-mixer-volume:focus-visible,
+.flow-mixer-master-range:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+/* The 3-sound cap hint (FR-4). */
+.flow-mixer-cap-hint {
+  display: none;
+  font:
+    500 11px/1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text-3);
+  text-align: center;
+}
+
+.flow-mixer-cap-hint[data-flow-visible="true"] {
+  display: block;
+}
+
+/* "Save mix for focus/break" chips (§2.4) — lit while the remembered
+   mix equals the live one. */
+.flow-mixer-chips {
+  display: flex;
+  gap: 8px;
+}
+
+.flow-mixer-chip {
+  -moz-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  background: var(--flow-surface-2);
+  color: var(--flow-text-2);
+  font:
+    500 12px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+  transition:
+    color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-mixer-chip:hover {
+  color: var(--flow-text);
+  border-color: var(--flow-text-3);
+}
+
+.flow-mixer-chip[data-flow-saved="true"] {
+  border-color: var(--flow-accent-current);
+  color: var(--flow-accent-current);
+}
+
+.flow-mixer-chip:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Master volume, pinned at the bottom (§2.4). */
+.flow-mixer-master {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 10px;
+  border: 1px solid var(--flow-border);
+  border-radius: 8px;
+  background: var(--flow-surface);
+  color: var(--flow-text-3);
+  transition: opacity 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-mixer-master[data-flow-muted="true"] {
+  opacity: 0.55;
+}
+
+.flow-mixer-master-label {
+  flex: 1;
+  font:
+    500 12.5px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text-2);
+}
+
+.flow-mixer-master-value {
+  min-width: 38px;
+  text-align: end;
+  font:
+    500 12px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--flow-text-3);
+}
+/* ------------------------------------------------------------------ */
 /* 5. Reduced motion (§1.3)                                            */
 /* ------------------------------------------------------------------ */
 
@@ -691,7 +1043,13 @@ toolbarbutton.flow-tb-button:focus-visible {
   .flow-switcher-btn,
   .flow-toast,
   .flow-toast-action,
-  .flow-toast-close {
+  .flow-toast-close,
+  .flow-strip-toggle,
+  .flow-strip-mixer,
+  .flow-mixer-tile,
+  .flow-mixer-card,
+  .flow-mixer-chip,
+  .flow-mixer-master {
     transition: none;
   }
   .flow-btn-main:hover,
@@ -704,5 +1062,15 @@ toolbarbutton.flow-tb-button:focus-visible {
   .flow-dot[data-flow-dot="current"] {
     animation: none;
     border-color: var(--flow-accent-current);
+  }
+  /* The equalizer stands still at staggered heights (§2.4). */
+  .flow-mixer-card[data-flow-playing="true"] .flow-eq > span {
+    animation: none;
+  }
+  .flow-mixer-card[data-flow-playing="true"] .flow-eq > span:nth-child(2) {
+    height: 8px;
+  }
+  .flow-mixer-card[data-flow-playing="true"] .flow-eq > span:nth-child(3) {
+    height: 12px;
   }
 }

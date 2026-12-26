@@ -255,8 +255,13 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       dotsRow,
       switcher,
       controls,
-      soundscapeUI.strip,
     );
+    // No mixer (no AudioContext — the spike #4 fallback) → no strip:
+    // the popover stays exactly the FR-2 surface, focus trap included,
+    // and the mixer page is unreachable.
+    if (engine?.mixer) {
+      timerView.append(soundscapeUI.strip);
+    }
 
     root.append(timerView);
     root.addEventListener("click", onCommand);
@@ -349,7 +354,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         openPreferences?: (paneID: string) => void;
       }
     ).openPreferences;
-    if (typeof open === "function") {
+    if typeof open === "function" {
       open.call(Zotero.Utilities.Internal, config.addonID);
     }
   }
