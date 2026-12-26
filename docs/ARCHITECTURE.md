@@ -45,6 +45,9 @@ zotero-flow/
 │   │   ├── title-countdown.ts # optional window-title countdown (FR-2)
 │   │   ├── toast.ts          # actionable interval-end toast (FR-3)
 │   │   ├── notifications.ts  # interval-end toast + system notification (FR-3)
+│   │   ├── shortcuts.ts      # global XUL keysets per main window (#9)
+│   │   ├── shortcut-helpers.ts # conflict scan against Zotero's own keys (#9)
+│   │   ├── prefs-pane.ts     # preference-pane binding & recorder (#9)
 │   │   ├── preferences.ts    # pref-pane registration
 │   │   └── dom.ts            # XHTML/SVG helpers, formatters, icons
 │   └── hooks.ts              # lifecycle wiring, Zotero.Flow namespace
@@ -52,8 +55,9 @@ zotero-flow/
 │   ├── manifest.json         # applications.zotero block
 │   ├── prefs.js              # default prefs
 │   ├── locale/               # Fluent strings
-│   └── content/              # preferences.xhtml, icons, styles.css (design
-│                             # tokens — audio is synthesized, see src/sound/)
+│   └── content/              # preferences.xhtml + preferences.css (pane),
+│                             # icons, styles.css (design tokens — audio is
+│                             # synthesized, see src/sound/)
 ├── locale/{en-US,fa-IR}/*.ftl
 └── zotero-plugin.config.ts
 ```
@@ -66,7 +70,8 @@ zotero-flow/
 - **SessionStore** — appends session records to `[profile]/zotero-flow/sessions-YYYY-MM.json`; atomic writes (temp file + rename); `schemaVersion` field with migration pass on startup; corrupted files are quarantined, never deleted
 - **SoundEngine / Soundscapes** — see §7 spike; audio graph: master gain → ducking gain → per-sound gains
 - **ScrollerService** — map of `tabID → ScrollController`; see [AUTO-SCROLL.md §3](AUTO-SCROLL.md#3-engine-specification)
-- **Shortcuts** — main-window key listeners with conflict checking against Zotero's own keys; all shortcuts user-configurable
+- **Shortcuts (#9)** — a dedicated XUL `<keyset>` per main window (`src/ui/shortcuts.ts`), rebuilt the moment a shortcut pref changes; values are recorded in the preference pane (Ctrl/⌘ required, so plain typing never triggers anything) and checked for conflicts against Zotero's own `<key>` elements (`src/ui/shortcut-helpers.ts`) — a conflict is warned about in the pane, since Zotero resolves duplicate keys by document order
+- **Preference pane (#9)** — the markup's `onload` calls back into `hooks.onPrefsEvent` with the pane window; `src/ui/prefs-pane.ts` binds every control manually (reads `getPref`, writes `setPref` — never Zotero's verbatim `preference=` binding) and every write is live: timer prefs reconfigure the engine through `watchTimerPrefs`, sound prefs ride the sound service's observers, behavior prefs are read where they matter
 
 ## 4. Data model
 
@@ -76,12 +81,12 @@ zotero-flow/
 - *Sound engine (FR-3)*: `chimeFocus="bell"`, `chimeBreak="chime"` (ids: `bell | digital | woodblock | chime | none`), `chimeVolume=70`, `metronome=false`, `metronomeVolume=40`, `muteAll=false`
 - *Notifications (FR-3)*: `toastNotifications=true`, `systemNotifications=true`
 - *Soundscape mixer (FR-4)*: `masterVolume=70`, `soundVolumes="{}"`, `mixFocus="{}"`, `mixBreak="{}"` (JSON maps `{"rain":40}` — a sound is on when its volume is > 0), `duckingEnabled=true`
-- *Shortcuts (#9)*: `shortcutStartPause="accel shift F"`, `shortcutSkip="accel shift N"`, `shortcutPopover="accel shift D"` (space-separated XUL tokens, last token = key, `"none"` disables)
+- *Shortcuts (#9)*: `shortcutStartPause="accel shift F"`, `shortcutSkip="accel shift N"`, `shortcutPopover="accel shift D"` (space-separated XUL tokens, last token = the key `F` or a keycode `VK_F5`/`VK_SPACE`, `"none"` disables)
 - *Behavior*: `commitmentMode=false`, `goalMode=minutes`, `goalMinutes=120`, `goalSessions=8`, `dayStartHour=0`, `titleCountdown=false`
 - *Auto-scroll (FR-10)*: `scrollDefaultSpeed=45`, `scrollPresets=[20,45,80]` (comma string), `autopilot=false`
 - *Appearance (FR-15)*: `accent="ember"`, `reducedMotion="system"`
 
-Zotero's `preference=` pane binding writes element values verbatim (a number pref can transiently hold a string); all read paths go through the typed helpers in `src/store/prefs.ts`, which parse, clamp and fall back to documented defaults.
+Foreign writes (about:config, or contexts still using Zotero's `preference=` binding) can land verbatim strings; all read paths go through the typed helpers in `src/store/prefs.ts`, which parse, clamp and fall back to documented defaults.
 
 **Session record** (one JSONL line):
 
@@ -118,7 +123,7 @@ Titles/names are frozen into the record so the log survives item deletion. Aggre
 
 ## 6. Testing, CI & release
 
-- **Unit (Mocha inside a live Zotero — `npm test` / `zotero-plugin test`, files in `test/`):** startup & registration smoke, prefs data-model guard, timer state machine (phase transitions, persistence, `startPhase`/`statusChange`), sound DSP + engine acceptance, session store round-trips, the FR-2 surfaces (chip, popover, title countdown), and the FR-3 alarm wiring (chimes at interval end, metronome mirroring, remembered mixes, toast + system notification actions) driving ManualClock engines and a recorder engine against the real main window; later: streak/aggregate math, CSV serialization, container-detection logic
+- **Unit (Mocha inside a live Zotero — `npm test` / `zotero-plugin test`, files in `test/`):** startup & registration smoke, prefs data-model guard, timer state machine (phase transitions, persistence, `startPhase`/`statusChange`), sound DSP + engine acceptance, session store round-trips, the FR-2 surfaces (chip, popover, title countdown), and the FR-3 alarm wiring (chimes at interval end, metronome mirroring, remembered mixes, toast + system notification actions) driving ManualClock engines and a recorder engine against the real main window, and the #9 suite (shortcut parsing & the recorder core, conflict detection against the live keysets, the per-window keyset with its pref-driven rebuilds, the timer-pref watcher, and the real pane markup — read from `chrome://` — mounted into the main window and driven end-to-end: clamped edits, chime previews through a swapped engine, recording, conflict warnings and clearing); later: streak/aggregate math, CSV serialization, container-detection logic
 - **Smoke checklist:** per-phase manual pass on Win/macOS/Linux (full FR acceptance criteria)
 - **CI (GitHub Actions, `.github/workflows/`):** `ci.yml` on push/PR → lint + typecheck + build XPI (artifact) + privacy guard (zero-network grep) + live smoke matrix (Zotero 7 + latest stable); `release.yml` on `tag v*` → XPI + SHA-256 checksum + conventional-commit changelog on the GitHub Release, and `update.json`/`update-beta.json` (with SHA-512 hash) published to `gh-pages` for Zotero's update feed
 - **Release cadence:** follows the roadmap milestones (v0.1.0-alpha → v1.0.0); semver once v1.0 ships

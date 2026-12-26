@@ -83,7 +83,7 @@ Zotero 7 through 11 — Windows, macOS, Linux. Zotero now ships major versions o
 
 ## Status
 
-**In development — Phase 1 (core pomodoro + sound engine).** Landed: the pure timer engine with restart persistence (#5), the toolbar countdown chip and timer popover (#6), the fully-synthesized sound engine — chimes, metronome and ten ambient soundscape loops (#7/#8) — and the interval-end alarm wiring: chimes at interval end, a metronome that mirrors focus, remembered mixes on interval switch, and the actionable in-app toast + system notification (#7). Next: the preference pane with real controls and keyboard shortcuts ([issues labeled `phase-1`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-1)). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+**In development — Phase 1 (core pomodoro + sound engine).** Landed: the pure timer engine with restart persistence (#5), the toolbar countdown chip and timer popover (#6), the fully-synthesized sound engine — chimes, metronome and ten ambient soundscape loops (#7/#8) — the interval-end alarm wiring: chimes at interval end, a metronome that mirrors focus, remembered mixes on interval switch, and the actionable in-app toast + system notification (#7), and the preference pane with live-applying controls plus global, conflict-checked keyboard shortcuts (#9). Next: the soundscape mixer UI and the popover quick-toggle strip — the last Phase 1 item ([issues labeled `phase-1`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-1)). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Development
 
