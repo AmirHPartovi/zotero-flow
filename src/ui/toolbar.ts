@@ -1,57 +1,163 @@
 import { config } from "../../package.json";
+import type { PomodoroTimer } from "../core/timer";
 import { getString } from "../utils/locale";
+import { createTimerPopover, type TimerPopover } from "./popover";
+import { WindowTitleCountdown } from "./title-countdown";
+import {
+  dashOffset,
+  flowStateOf,
+  formatCountdown,
+  htmlEl,
+  ringGeometry,
+  svgEl,
+} from "./dom";
 
 const BUTTON_ID = `${config.addonRef}-toolbar-button`;
+const STYLESHEET_HREF = `chrome://${config.addonRef}/content/styles.css`;
 
-/** Track injected buttons per window so we can clean them up on shutdown */
-const _buttons = new Map<Window, Element>();
+/** Per-window record so every surface cleans up on unload/shutdown. */
+interface WindowUI {
+  win: _ZoteroTypes.MainWindow;
+  chip: TimerChipController;
+  popover: TimerPopover;
+  titleCountdown: WindowTitleCountdown;
+  stylesheet: ProcessingInstruction;
+}
+
+const _windows = new Map<Window, WindowUI>();
 
 /**
- * Register the placeholder toolbar button in a main window (P0).
- * Idle state only — the countdown chip & timer popover land with #6 (FR-2).
+ * Register the FR-2 surfaces in a main window: the countdown chip, its
+ * popover and the optional window-title countdown. Multi-window safe —
+ * every window gets its own chip bound to the shared engine
+ * (`addon.api.timer`).
  */
-export function registerToolbarButton(win: _ZoteroTypes.MainWindow): void {
+export function registerTimerUI(win: _ZoteroTypes.MainWindow): void {
+  if (_windows.has(win)) {
+    return;
+  }
+  const timer = addon.api.timer;
+  if (!timer) {
+    ztoolkit.log("Timer engine missing; skipping timer UI registration.");
+    return;
+  }
+  // Heal the pathological reload case (module state lost, DOM kept): a
+  // chip whose controller no longer exists must not survive.
+  win.document.getElementById(BUTTON_ID)?.remove();
+  const stylesheet = injectStylesheet(win);
+  if (!stylesheet) {
+    ztoolkit.log("Stylesheet injection failed; skipping timer UI.");
+    return;
+  }
+
+  const popover = createTimerPopover({ win, timer });
+  let chipButton: Element | null = null;
+  const chip = createTimerChip({
+    doc: win.document,
+    timer,
+    onCommand: () => {
+      if (chipButton) {
+        popover.toggle(chipButton);
+      }
+    },
+  });
+  if (!chip) {
+    ztoolkit.log("createXULElement unavailable; skipping timer UI.");
+    stylesheet.remove();
+    popover.destroy();
+    return;
+  }
+  chipButton = chip.button;
+  _windows.set(win, {
+    win,
+    chip,
+    popover,
+    titleCountdown: new WindowTitleCountdown(win, timer),
+    stylesheet,
+  });
+}
+
+/** Remove one window's surfaces (onMainWindowUnload). */
+export function unregisterTimerUI(win: Window): void {
+  const ui = _windows.get(win);
+  if (!ui) {
+    return;
+  }
+  ui.titleCountdown.destroy();
+  ui.popover.destroy();
+  ui.chip.destroy();
+  ui.stylesheet.remove();
+  _windows.delete(win);
+}
+
+/** Remove every window's surfaces (onShutdown). */
+export function unregisterAllTimerUI(): void {
+  for (const [win] of _windows) {
+    unregisterTimerUI(win);
+  }
+}
+
+/**
+ * Inject the design-system stylesheet as an `xml-stylesheet`
+ * processing instruction — the bootstrap-safe way to style chrome
+ * documents. Returns the PI, or the existing one if already present.
+ */
+function injectStylesheet(
+  win: _ZoteroTypes.MainWindow,
+): ProcessingInstruction | null {
   const doc = win.document;
-
-  // Don't inject twice
-  if (doc.getElementById(BUTTON_ID)) {
-    return;
+  // Zotero ships its own leading PIs — scan all of them up to the
+  // root element before deciding ours is missing.
+  let node = doc.firstChild;
+  while (node && node !== doc.documentElement) {
+    if (
+      node.nodeType === 7 /* Node.PROCESSING_INSTRUCTION_NODE */ &&
+      node.nodeValue?.includes(STYLESHEET_HREF)
+    ) {
+      return node as ProcessingInstruction;
+    }
+    node = node.nextSibling;
   }
-
-  const host =
-    doc.getElementById("zotero-pq-buttons") ||
-    doc.getElementById("zotero-tabs-toolbar");
-  if (!host) {
-    ztoolkit.log("Main window toolbar not found; skipping toolbar button.");
-    return;
-  }
-
-  const button = createToolbarButton(doc);
-  if (!button) {
-    ztoolkit.log("createXULElement unavailable; skipping toolbar button.");
-    return;
-  }
-  host.appendChild(button);
-  _buttons.set(win, button);
+  const pi = doc.createProcessingInstruction(
+    "xml-stylesheet",
+    `href="${STYLESHEET_HREF}" type="text/css"`,
+  );
+  doc.insertBefore(pi, doc.documentElement);
+  return pi;
 }
 
-/** Remove the button from one window (onMainWindowUnload) */
-export function unregisterToolbarButton(win: Window): void {
-  const button = _buttons.get(win);
-  if (button) {
-    button.remove();
-    _buttons.delete(win);
-  }
+// ----------------------------------------------------------------------
+// The chip
+// ----------------------------------------------------------------------
+
+export interface TimerChipOptions {
+  doc: Document;
+  timer: PomodoroTimer;
+  /** Host element; defaults to the main-window toolbar containers. */
+  host?: Element;
+  /** `command` handler — popover toggle in production. */
+  onCommand?: () => void;
 }
 
-/** Remove buttons from all windows (onShutdown) */
-export function unregisterAllToolbarButtons(): void {
-  for (const [win] of _buttons) {
-    unregisterToolbarButton(win);
-  }
+export interface TimerChipController {
+  /** The injected toolbarbutton (the popover's anchor). */
+  readonly button: Element;
+  /** Recompute from the engine snapshot (also driven by events). */
+  sync: () => void;
+  /** Drop listeners and remove the element. */
+  destroy: () => void;
 }
 
-function createToolbarButton(doc: Document): Element | null {
+/**
+ * The toolbar countdown chip (FR-2 / UI-UX-DESIGN.md §2.1): a 76 × 28
+ * pill showing idle ("• Flow"), a live `mm:ss` with a 24 px micro arc
+ * while focusing, the break accents, and 50 % opacity while paused.
+ * Updates ride the engine's 1 Hz tick — no extra timers.
+ */
+export function createTimerChip(
+  options: TimerChipOptions,
+): TimerChipController | null {
+  const { doc, timer, host, onCommand } = options;
   const createXULElement = (
     doc as Document & {
       createXULElement?: (name: string) => Element;
@@ -61,26 +167,125 @@ function createToolbarButton(doc: Document): Element | null {
     return null;
   }
 
-  const button = createXULElement.call(doc, "toolbarbutton");
-  button.id = BUTTON_ID;
-  button.classList.add("zotero-tb-button");
-  button.setAttribute("tooltiptext", getString("toolbar-tooltip"));
-  button.setAttribute("aria-label", getString("toolbar-tooltip"));
-  button.setAttribute("tabindex", "-1");
-  button.setAttribute(
-    "style",
-    [
-      "-moz-context-properties: fill, stroke;",
-      "fill: currentColor;",
-      "stroke: currentColor;",
-      `list-style-image: url("chrome://${config.addonRef}/content/icons/icon.svg");`,
-    ].join(" "),
+  const arcSize = 24;
+  const arcStroke = 2.5;
+  const { radius: arcRadius, circumference: arcLength } = ringGeometry(
+    arcSize,
+    arcStroke,
   );
 
-  // Placeholder only (P0): no timer logic yet.
-  button.addEventListener("command", () => {
-    ztoolkit.log("Toolbar button clicked — timer arrives in Phase 1 (#5, #6).");
-  });
+  const button = createXULElement.call(doc, "toolbarbutton");
+  button.id = BUTTON_ID;
+  button.className = "zotero-tb-button flow-tb-button";
+  button.setAttribute("tooltiptext", getString("toolbar-tooltip"));
+  button.setAttribute("aria-label", getString("chip-aria-idle"));
 
-  return button;
+  const dot = htmlEl(doc, "span", { class: "flow-chip-dot" });
+  const arc = svgEl(
+    doc,
+    "svg",
+    {
+      class: "flow-chip-arc",
+      width: arcSize,
+      height: arcSize,
+      viewBox: `0 0 ${arcSize} ${arcSize}`,
+    },
+    svgEl(doc, "circle", {
+      class: "flow-arc-track",
+      cx: arcSize / 2,
+      cy: arcSize / 2,
+      r: arcRadius,
+      fill: "none",
+      "stroke-width": arcStroke,
+    }),
+    svgEl(doc, "circle", {
+      class: "flow-arc-progress",
+      cx: arcSize / 2,
+      cy: arcSize / 2,
+      r: arcRadius,
+      fill: "none",
+      "stroke-width": arcStroke,
+      "stroke-linecap": "round",
+      "stroke-dasharray": arcLength,
+      "stroke-dashoffset": arcLength,
+    }),
+  );
+  arc.style.transform = "rotate(-90deg)";
+  const time = htmlEl(doc, "span", { class: "flow-chip-time" }, "Flow");
+  button.append(dot, arc, time);
+
+  if (onCommand) {
+    button.addEventListener("command", onCommand);
+  }
+
+  const applyState = (): void => {
+    const snapshot = timer.getSnapshot();
+    const flowState = flowStateOf(snapshot.phase, snapshot.status);
+    const running = snapshot.status !== "idle" && snapshot.phase !== null;
+    const paused = snapshot.status === "paused";
+    button.setAttribute("data-flow-state", flowState);
+    if (paused) {
+      button.setAttribute("data-flow-paused", "true");
+    } else {
+      button.removeAttribute("data-flow-paused");
+    }
+    dot.style.display = running ? "none" : "";
+    arc.style.display = running ? "" : "none";
+    time.textContent = running
+      ? formatCountdown(snapshot.remainingMs)
+      : getString("chip-idle-label");
+    button.setAttribute(
+      "aria-label",
+      running
+        ? getString(
+            snapshot.phase === "focus" ? "chip-aria-focus" : "chip-aria-break",
+            { args: { time: formatCountdown(snapshot.remainingMs) } },
+          )
+        : getString("chip-aria-idle"),
+    );
+    button.setAttribute(
+      "tooltiptext",
+      paused ? getString("chip-paused-tooltip") : getString("toolbar-tooltip"),
+    );
+    const progress =
+      snapshot.plannedMs > 0 ? snapshot.elapsedMs / snapshot.plannedMs : 0;
+    arc.lastElementChild?.setAttribute(
+      "stroke-dashoffset",
+      String(dashOffset(arcLength, progress)),
+    );
+  };
+
+  const onTick = applyState;
+  const onPhaseChange = applyState;
+  const onStatusChange = applyState;
+  timer.on("tick", onTick);
+  timer.on("phaseChange", onPhaseChange);
+  timer.on("statusChange", onStatusChange);
+
+  const mountHost =
+    host ??
+    doc.getElementById("zotero-pq-buttons") ??
+    doc.getElementById("zotero-tabs-toolbar");
+  if (!mountHost) {
+    ztoolkit.log("Main window toolbar not found; skipping toolbar button.");
+    timer.off("tick", onTick);
+    timer.off("phaseChange", onPhaseChange);
+    timer.off("statusChange", onStatusChange);
+    return null;
+  }
+  mountHost.appendChild(button);
+  applyState();
+
+  return {
+    button,
+    sync: applyState,
+    destroy: () => {
+      timer.off("tick", onTick);
+      timer.off("phaseChange", onPhaseChange);
+      timer.off("statusChange", onStatusChange);
+      button.remove();
+    },
+  };
 }
+
+export { BUTTON_ID };

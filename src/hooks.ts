@@ -1,9 +1,9 @@
 import { getString, initLocale } from "./utils/locale";
 import { registerPreferencePane } from "./ui/preferences";
 import {
-  registerToolbarButton,
-  unregisterAllToolbarButtons,
-  unregisterToolbarButton,
+  registerTimerUI,
+  unregisterAllTimerUI,
+  unregisterTimerUI,
 } from "./ui/toolbar";
 import { createTimer, restoreTimer } from "./store/timer-service";
 
@@ -40,20 +40,21 @@ async function onStartup() {
 }
 
 function onMainWindowLoad(win: _ZoteroTypes.MainWindow): void {
-  registerToolbarButton(win);
+  // FR-2 surfaces: countdown chip + popover + window-title countdown.
+  registerTimerUI(win);
 }
 
 function onMainWindowUnload(win: Window): void {
-  unregisterToolbarButton(win);
+  unregisterTimerUI(win);
 }
 
 function onShutdown(): void {
   // Checkpoint & stop the engine's timers. On APP_SHUTDOWN Zotero skips
   // plugin shutdown entirely (addon/bootstrap.js) — the engine's per-tick
   // checkpoints are what make quit/kill safe, this is for disable/update.
+  unregisterAllTimerUI();
   addon.api.timer?.dispose();
   addon.api.timer = undefined;
-  unregisterAllToolbarButtons();
   ztoolkit.unregisterAll();
   addon.data.alive = false;
   // Remove addon object
