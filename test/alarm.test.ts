@@ -113,6 +113,9 @@ describe("interval alarm (FR-3 / #7)", function () {
     }
     setVolumeMapPref("mixFocus", {});
     setVolumeMapPref("mixBreak", {});
+    // The service now mirrors an applied remembered mix into the live
+    // record (sound-service keeps it in lockstep for the mixer UI).
+    setVolumeMapPref("soundVolumes", {});
     // Toast leftovers from failed assertions must not leak into the
     // document (or later UI suites).
     for (const mainWindow of Zotero.getMainWindows()) {
@@ -458,7 +461,7 @@ describe("interval alarm (FR-3 / #7)", function () {
       });
       // One live toast per window — the first is already closing.
       assert.isTrue(first.element.hasAttribute("data-flow-closing"));
-      const live = [...doc.querySelectorAll(".flow-toast")].filter(
+      const live = [...document_.querySelectorAll(".flow-toast")].filter(
         (element) => !element.hasAttribute("data-flow-closing"),
       );
       assert.lengthOf(live, 1);

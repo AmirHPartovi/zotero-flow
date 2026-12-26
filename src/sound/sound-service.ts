@@ -5,7 +5,12 @@ import type {
   TimerPhaseChangeEvent,
   TimerStatusChangeEvent,
 } from "../core/timer";
-import { getMixPref, getPref, type VolumeMap } from "../store/prefs";
+import {
+  getMixPref,
+  getPref,
+  setVolumeMapPref,
+  type VolumeMap,
+} from "../store/prefs";
 import { SoundEngine } from "./engine";
 import type { ChimeKind } from "./synthesis";
 
@@ -109,6 +114,9 @@ export function createSoundService(
       const mix = getMixPref(event.to === "focus" ? "focus" : "break");
       if (Object.keys(mix).length > 0) {
         engine.mixer?.applyMix(mix);
+        // Keep the live-mix record in lockstep so the mixer UI's
+        // sliders reflect what is actually audible (#8).
+        setVolumeMapPref("soundVolumes", mix);
       }
     }
     syncMetronome();
