@@ -1,5 +1,6 @@
 import { config } from "../package.json";
 import hooks from "./hooks";
+import type { PomodoroTimer } from "./core/timer";
 import { createZToolkit } from "./utils/ztoolkit";
 
 class Addon {
@@ -16,8 +17,11 @@ class Addon {
   };
   // Lifecycle hooks
   public hooks: typeof hooks;
-  // Public APIs exposed on Zotero.Flow
-  public api: object;
+  // Public APIs exposed on Zotero.Flow (created during onStartup)
+  public api: {
+    /** The pomodoro engine (FR-1 / #5). */
+    timer?: PomodoroTimer;
+  };
 
   constructor() {
     this.data = {

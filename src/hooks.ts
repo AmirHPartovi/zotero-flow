@@ -5,6 +5,7 @@ import {
   unregisterAllToolbarButtons,
   unregisterToolbarButton,
 } from "./ui/toolbar";
+import { createTimer, restoreTimer } from "./store/timer-service";
 
 async function onStartup() {
   await Promise.all([
@@ -18,6 +19,13 @@ async function onStartup() {
   // Preference pane (Phase 0 skeleton — issue #3). Registered once;
   // Zotero loads content/preferences.xhtml when the pane is opened.
   registerPreferencePane();
+
+  // Pomodoro engine (FR-1 / #5): pure state machine + file persistence.
+  // Restores the interval saved before the last quit (or kill), resuming
+  // per the resumeOnRestart preference.
+  const timer = createTimer();
+  addon.api.timer = timer;
+  await restoreTimer(timer);
 
   // Register UI in every already-open main window (multi-window safe).
   await Promise.all(
@@ -40,6 +48,11 @@ function onMainWindowUnload(win: Window): void {
 }
 
 function onShutdown(): void {
+  // Checkpoint & stop the engine's timers. On APP_SHUTDOWN Zotero skips
+  // plugin shutdown entirely (addon/bootstrap.js) — the engine's per-tick
+  // checkpoints are what make quit/kill safe, this is for disable/update.
+  addon.api.timer?.dispose();
+  addon.api.timer = undefined;
   unregisterAllToolbarButtons();
   ztoolkit.unregisterAll();
   addon.data.alive = false;
