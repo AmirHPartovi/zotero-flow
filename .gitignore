@@ -14,3 +14,7 @@ tsconfig.tsbuildinfo
 .scaffold
 build
 logs
+
+# Local Zotero runtimes & archives for smoke-test reproduction
+Zotero*_linux-x86_64/
+zotero*.tar*

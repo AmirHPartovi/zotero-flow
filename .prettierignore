@@ -7,3 +7,5 @@ yarn.lock
 pnpm-lock.yaml
 # Markdown is prose documentation; keep it hand-formatted
 *.md
+# Local Zotero runtimes downloaded for smoke-test reproduction
+Zotero*_linux-x86_64/

@@ -2,8 +2,6 @@
 /* prettier-ignore */
 /* eslint-disable */
 // @ts-nocheck
-
-// prettier-ignore
 export type FluentMessageId =
   | 'chip-aria-break'
   | 'chip-aria-focus'
@@ -44,4 +42,4 @@ export type FluentMessageId =
   | 'switcher-label'
   | 'task-label'
   | 'task-placeholder'
-  | 'toolbar-tooltip'
+  | 'toolbar-tooltip';
