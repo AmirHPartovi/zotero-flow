@@ -292,7 +292,52 @@ describe("timer engine (FR-1 / #5)", function () {
         to: "focus",
         reason: "skipped",
         autoStarted: false,
+        fromElapsedMs: 0,
+        fromPlannedMs: 5 * MIN,
       });
+    });
+
+    it("reports the elapsed time of the interval being left (session logging)", function () {
+      const clock = new ManualClock();
+      const timer = createTimer(clock);
+      const changes: TimerPhaseChangeEvent[] = [];
+      timer.on("phaseChange", (event) => {
+        changes.push(event);
+      });
+
+      // Skip mid-focus after 10 minutes → 10 min of engine time reported.
+      timer.start();
+      run(clock, 10);
+      assert.isTrue(timer.skip());
+      let last = changes[changes.length - 1] as TimerPhaseChangeEvent;
+      assert.equal(last.from, "focus");
+      assert.equal(last.reason, "skipped");
+      assert.equal(last.fromPlannedMs, 25 * MIN);
+      assert.equal(last.fromElapsedMs, 10 * MIN);
+
+      // A completed interval reports exactly its plan.
+      run(clock, 5);
+      last = changes[changes.length - 1] as TimerPhaseChangeEvent;
+      assert.equal(last.from, "shortBreak");
+      assert.equal(last.reason, "completed");
+      assert.equal(last.fromPlannedMs, 5 * MIN);
+      assert.equal(last.fromElapsedMs, 5 * MIN);
+
+      // Reset mid-focus reports the partial elapsed time.
+      assert.isTrue(timer.resume(), "focus waits paused after the break");
+      run(clock, 7);
+      assert.isTrue(timer.reset());
+      last = changes[changes.length - 1] as TimerPhaseChangeEvent;
+      assert.equal(last.from, "focus");
+      assert.equal(last.reason, "reset");
+      assert.equal(last.fromElapsedMs, 7 * MIN);
+
+      // Starting fresh from idle carries no leaving interval.
+      assert.isTrue(timer.start());
+      last = changes[changes.length - 1] as TimerPhaseChangeEvent;
+      assert.equal(last.from, null);
+      assert.isUndefined(last.fromElapsedMs);
+      assert.isUndefined(last.fromPlannedMs);
     });
 
     it("skipping the long break starts a fresh cycle", function () {
@@ -343,6 +388,8 @@ describe("timer engine (FR-1 / #5)", function () {
         to: null,
         reason: "reset",
         autoStarted: false,
+        fromElapsedMs: 0,
+        fromPlannedMs: 5 * MIN,
       });
       assert.isTrue(timer.start(), "a fresh cycle can start again");
     });

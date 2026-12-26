@@ -111,6 +111,15 @@ export interface TimerPhaseChangeEvent {
   reason: "started" | "completed" | "skipped" | "restored" | "reset";
   /** Whether the new interval began running on its own (auto-start). */
   autoStarted: boolean;
+  /**
+   * Engine run time of the interval being left (pause excluded), when one
+   * is being left. Session logging (FR-1) reads this — it is the honest
+   * "actually spent" figure, unlike wall-clock time which keeps running
+   * while the engine is paused.
+   */
+  fromElapsedMs?: number;
+  /** Planned duration of the interval being left, when one is being left. */
+  fromPlannedMs?: number;
 }
 
 export interface TimerCompleteEvent {
@@ -262,13 +271,14 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
     if (this.disposed || this.status === "idle") {
       return false;
     }
+    const leaving = this.captureLeaving();
     const next: TimerPhase =
       this.phase === "focus" ? this.nextBreakPhase() : "focus";
     const autoStart =
       next === "focus"
         ? this.config.autoStartFocus
         : this.config.autoStartBreaks;
-    this.enterPhase(next, "skipped", autoStart);
+    this.enterPhase(next, "skipped", autoStart, leaving);
     return true;
   }
 
@@ -278,6 +288,7 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
       return false;
     }
     const from = this.phase;
+    const leaving = this.captureLeaving();
     this.cancelTick();
     this.status = "idle";
     this.phase = null;
@@ -290,6 +301,7 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
       to: null,
       reason: "reset",
       autoStarted: false,
+      ...(leaving ?? {}),
     });
     this.onPersistHook(null);
     return true;
@@ -452,6 +464,7 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
     phase: TimerPhase,
     reason: TimerPhaseChangeEvent["reason"],
     autoStarted: boolean,
+    leaving?: { elapsedMs: number; plannedMs: number },
   ): void {
     const from = this.phase;
     // A focus interval after the long break starts a fresh cycle.
@@ -472,8 +485,25 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
     } else {
       this.cancelTick();
     }
-    this.emitEvent("phaseChange", { from, to: phase, reason, autoStarted });
+    this.emitEvent("phaseChange", {
+      from,
+      to: phase,
+      reason,
+      autoStarted,
+      ...(leaving
+        ? { fromElapsedMs: leaving.elapsedMs, fromPlannedMs: leaving.plannedMs }
+        : {}),
+    });
     this.persist();
+  }
+
+  /** Snapshot of the current interval's elapsed/planned time, if any. */
+  private captureLeaving():
+    { elapsedMs: number; plannedMs: number } | undefined {
+    if (this.phase === null) {
+      return undefined;
+    }
+    return { elapsedMs: this.elapsedMs(), plannedMs: this.plannedMs };
   }
 
   private completeCurrentPhase(): void {
@@ -501,7 +531,12 @@ export class PomodoroTimer extends EventEmitter<TimerEvents> {
       finished === "focus"
         ? this.config.autoStartBreaks
         : this.config.autoStartFocus;
-    this.enterPhase(next, "completed", autoStart);
+    // A completed interval spent exactly its plan (the tick that fires
+    // the completion guarantees elapsed === planned).
+    this.enterPhase(next, "completed", autoStart, {
+      elapsedMs: planned,
+      plannedMs: planned,
+    });
   }
 
   private scheduleTick(): void {
