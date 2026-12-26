@@ -226,11 +226,7 @@ function bindChimePreview(
 }
 
 /** A 0–100 volume slider with its live percentage label. */
-function bindVolumeSlider(
-  root: Element,
-  el: Element,
-  pref: VolumePref,
-): void {
+function bindVolumeSlider(root: Element, el: Element, pref: VolumePref): void {
   const input = el as unknown as HTMLInputElement;
   const label = root.querySelector(`[data-flow-value-for="${pref}"]`);
   const fallback = pref === "chimeVolume" ? 70 : 40;
