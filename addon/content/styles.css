@@ -547,6 +547,137 @@ toolbarbutton.flow-tb-button:focus-visible {
 }
 
 /* ------------------------------------------------------------------ */
+/* 4b. Interval-end toast (FR-3, UI-UX-DESIGN §3)                      */
+/* ------------------------------------------------------------------ */
+
+/* Slides in 8 px from the bottom-right; one live toast per window. */
+.flow-toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 380px;
+  padding: 12px 14px;
+  border: 1px solid var(--flow-border);
+  border-radius: 12px;
+  background: var(--flow-surface);
+  color: var(--flow-text);
+  box-shadow: var(--flow-shadow);
+  font:
+    13px/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  animation: flow-toast-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-toast[data-flow-closing="true"] {
+  animation: flow-toast-out 180ms ease-in forwards;
+  pointer-events: none;
+}
+
+@keyframes flow-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes flow-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.flow-toast-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.flow-toast-title {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.flow-toast-body {
+  color: var(--flow-text-2);
+  font-size: 12.5px;
+}
+
+/* The action: a filled accent pill (the toast's one primary action). */
+.flow-toast-action {
+  -moz-appearance: none;
+  appearance: none;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--flow-accent-current);
+  color: #fff;
+  font:
+    600 12.5px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  cursor: pointer;
+  transition: filter 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-toast-action:hover {
+  filter: brightness(1.12);
+}
+
+.flow-toast-action:active {
+  filter: brightness(0.94);
+}
+
+.flow-toast-action:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 24 px round ghost close button. */
+.flow-toast-close {
+  -moz-appearance: none;
+  appearance: none;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--flow-text-3);
+  cursor: pointer;
+  transition: color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-toast-close:hover {
+  color: var(--flow-text);
+}
+
+.flow-toast-close:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------------ */
 /* 5. Reduced motion (§1.3)                                            */
 /* ------------------------------------------------------------------ */
 
@@ -557,12 +688,18 @@ toolbarbutton.flow-tb-button:focus-visible {
   .flow-btn-ghost,
   .flow-btn-sec,
   .flow-btn-main,
-  .flow-switcher-btn {
+  .flow-switcher-btn,
+  .flow-toast,
+  .flow-toast-action,
+  .flow-toast-close {
     transition: none;
   }
   .flow-btn-main:hover,
   .flow-btn-main:active {
     transform: none;
+  }
+  .flow-toast {
+    animation: none;
   }
   .flow-dot[data-flow-dot="current"] {
     animation: none;
