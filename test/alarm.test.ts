@@ -461,7 +461,7 @@ describe("interval alarm (FR-3 / #7)", function () {
       });
       // One live toast per window — the first is already closing.
       assert.isTrue(first.element.hasAttribute("data-flow-closing"));
-      const live = [...document_.querySelectorAll(".flow-toast")].filter(
+      const live = [...doc.querySelectorAll(".flow-toast")].filter(
         (element) => !element.hasAttribute("data-flow-closing"),
       );
       assert.lengthOf(live, 1);
