@@ -18,6 +18,7 @@ import {
   restoreTimer,
   watchTimerPrefs,
 } from "./store/timer-service";
+import { sessionService } from "./store/session-service";
 import { createSoundService } from "./sound/sound-service";
 
 /** Disposer for the timer-pref observer (see onStartup). */
@@ -42,6 +43,15 @@ async function onStartup() {
   // per the resumeOnRestart preference.
   const timer = createTimer();
   addon.api.timer = timer;
+
+  // FR-1 session logging (#13 item 1): every interval the engine
+  // leaves becomes a record in [profile]/zotero-flow/sessions-*.jsonl
+  // — completed ones always, abandoned after at least a minute of
+  // engine time. Attached *before* restoreTimer: the "restored"
+  // phaseChange is what stamps the resumed interval's wall-clock
+  // start. Exposed as Zotero.Flow.api.session; the popover's task row
+  // feeds each record's note through the singleton.
+  addon.api.session = sessionService.attach(timer);
   await restoreTimer(timer);
 
   // #9 live apply: preference-pane edits reconfigure the engine the
@@ -105,6 +115,8 @@ function onShutdown(): void {
   unregisterAllTimerUI();
   addon.api.notifier?.dispose();
   addon.api.sound?.dispose();
+  addon.api.session?.dispose();
+  addon.api.session = undefined;
   addon.api.timer?.dispose();
   addon.api.timer = undefined;
   ztoolkit.unregisterAll();

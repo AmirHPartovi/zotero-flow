@@ -37,6 +37,8 @@ export interface TimerPopoverOptions {
   timer: PomodoroTimer;
   /** The sound engine driving the soundscape strip & mixer (FR-4). */
   engine?: MixerHost | null;
+  /** The session-log sink fed by the task row (FR-1 / #13). */
+  session?: TaskRowSink | null;
 }
 
 export interface TimerPopover {
@@ -48,7 +50,19 @@ export interface TimerPopover {
   destroy: () => void;
 }
 
-/** Free-text task label; survives close/reopen. P2 links real items. */
+/**
+ * The minimal surface the task row feeds: the session service's
+ * `currentTask`, recorded as each logged session's note.
+ */
+export interface TaskRowSink {
+  currentTask: string;
+}
+
+/**
+ * Free-text task label; survives close/reopen (P2 links real items).
+ * The input mirrors it into the session sink — the text becomes each
+ * logged session's note (FR-1 / #13).
+ */
 let taskText = "";
 
 const PHASE_LABEL_KEY = {
@@ -58,7 +72,7 @@ const PHASE_LABEL_KEY = {
 } as const;
 
 export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
-  const { win, timer, engine = null } = options;
+  const { win, timer, engine = null, session = null } = options;
   const doc = win.document;
   const { radius: ringRadius, circumference: ringLength } = ringGeometry(
     RING_SIZE,
@@ -127,8 +141,14 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       "aria-label": getString("task-label"),
     }) as HTMLInputElement;
     taskInput.value = taskText;
+    if (session) {
+      session.currentTask = taskText;
+    }
     taskInput.addEventListener("input", () => {
       taskText = taskInput.value;
+      if (session) {
+        session.currentTask = taskText;
+      }
     });
     const taskRow = htmlEl(doc, "div", { class: "flow-task-row" }, taskInput);
 
