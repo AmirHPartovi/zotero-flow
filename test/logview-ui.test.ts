@@ -109,10 +109,7 @@ class RecorderSource implements SessionLogSource {
       this.months.set(from, list);
     } else {
       this.months.set(from, list);
-      this.months.set(to, [
-        ...(this.months.get(to) ?? []),
-        next,
-      ]);
+      this.months.set(to, [...(this.months.get(to) ?? []), next]);
     }
     return true;
   }
@@ -139,9 +136,7 @@ class RecorderSource implements SessionLogSource {
   }
 }
 
-function createEngine(
-  clock: ManualClock,
-): PomodoroTimer {
+function createEngine(clock: ManualClock): PomodoroTimer {
   return new PomodoroTimer(
     { ...DEFAULT_TIMER_CONFIG },
     { clock, onPersist: () => {}, persistIntervalMs: 0 },
@@ -232,8 +227,8 @@ describe("session log view (FR-8 / #13 item 4)", function () {
         "breaks are listed but never counted",
       );
       // Rows newest first.
-      const ids = [...view.view.querySelectorAll(".flow-log-row")].map(
-        (row) => row.getAttribute("data-flow-id"),
+      const ids = [...view.view.querySelectorAll(".flow-log-row")].map((row) =>
+        row.getAttribute("data-flow-id"),
       );
       assert.deepEqual(ids, ["t_break", "t_focus2", "t_focus"]);
     });
@@ -263,7 +258,10 @@ describe("session log view (FR-8 / #13 item 4)", function () {
       const view = createLogView({ doc, source });
       await view.sync();
       const row = rowOf(view.view, "t_row");
-      assert.include(row.querySelector(".flow-log-row-title")?.textContent, "Deep work");
+      assert.include(
+        row.querySelector(".flow-log-row-title")?.textContent,
+        "Deep work",
+      );
       assert.equal(
         row.querySelector(".flow-log-row-time")?.textContent,
         "14:05–14:30",
@@ -313,7 +311,10 @@ describe("session log view (FR-8 / #13 item 4)", function () {
       const detail = view.view.querySelector(".flow-log-detail");
       assert.isOk(detail, "the detail expanded");
       const meta = detail?.querySelector(".flow-log-meta");
-      assert.include(meta?.textContent, getString("log-detail-planned", {args: { minutes: 30 }}));
+      assert.include(
+        meta?.textContent,
+        getString("log-detail-planned", { args: { minutes: 30 } }),
+      );
       assert.include(
         meta?.textContent,
         getString("log-detail-interrupted", { args: { minutes: 4.2 } }),
@@ -338,9 +339,7 @@ describe("session log view (FR-8 / #13 item 4)", function () {
       const view = createLogView({ doc, source });
       await view.sync();
       rowOf(view.view, "t_edit").click();
-      view.view
-        .querySelector('[data-flow-action="log-edit"]')!
-        .click();
+      view.view.querySelector('[data-flow-action="log-edit"]')!.click();
       const form = view.view.querySelector('[data-flow-form="edit"]');
       assert.isOk(form, "the edit form");
       const field = (name: string): HTMLInputElement =>
@@ -351,9 +350,7 @@ describe("session log view (FR-8 / #13 item 4)", function () {
       assert.equal(field("minutes").value, "25");
       field("task").value = "corrected";
       field("minutes").value = "40";
-      view.view
-        .querySelector('[data-flow-action="log-save"]')!
-        .click();
+      view.view.querySelector('[data-flow-action="log-save"]')!.click();
       await settle();
       assert.lengthOf(source.updates, 1);
       const next = source.updates[0]!.next;
@@ -379,15 +376,12 @@ describe("session log view (FR-8 / #13 item 4)", function () {
       const view = createLogView({ doc, source });
       await view.sync();
       rowOf(view.view, "t_bad").click();
-      view.view
-        .querySelector('[data-flow-action="log-edit"]')!
-        .click();
+      view.view.querySelector('[data-flow-action="log-edit"]')!.click();
       const form = view.view.querySelector('[data-flow-form="edit"]')!;
-      (form.querySelector('[data-flow-field="minutes"]') as HTMLInputElement).value =
-        "0";
-      view.view
-        .querySelector('[data-flow-action="log-save"]')!
-        .click();
+      (
+        form.querySelector('[data-flow-field="minutes"]') as HTMLInputElement
+      ).value = "0";
+      view.view.querySelector('[data-flow-action="log-save"]')!.click();
       await settle();
       assert.isEmpty(source.updates);
       assert.isOk(
@@ -403,12 +397,8 @@ describe("session log view (FR-8 / #13 item 4)", function () {
       const view = createLogView({ doc, source });
       await view.sync();
       rowOf(view.view, "t_stale").click();
-      view.view
-        .querySelector('[data-flow-action="log-edit"]')!
-        .click();
-      view.view
-        .querySelector('[data-flow-action="log-save"]')!
-        .click();
+      view.view.querySelector('[data-flow-action="log-edit"]')!.click();
+      view.view.querySelector('[data-flow-action="log-save"]')!.click();
       await settle();
       assert.isOk(rowOf(view.view, "t_stale"), "the row is still there");
     });
@@ -434,7 +424,7 @@ describe("session log view (FR-8 / #13 item 4)", function () {
       );
       (
         view.view.querySelector(
-          '[data-flow-action="log-delete"]",
+          '[data-flow-action="log-delete"]',
         ) as HTMLButtonElement
       ).click(); // commits
       await settle();
@@ -447,29 +437,25 @@ describe("session log view (FR-8 / #13 item 4)", function () {
       source.seed(monthKeyOf(new Date()), []);
       const view = createLogView({ doc, source });
       await view.sync();
-      view.view
-        .querySelector('[data-flow-action="log-add"]')!
-        .click();
+      view.view.querySelector('[data-flow-action="log-add"]')!.click();
       const form = view.view.querySelector('[data-flow-form="add"]');
       assert.isOk(form, "the add form");
-      const date = (form!.querySelector(
-        '[data-flow-field="date"]',
-      ) as HTMLInputElement).value;
+      const date = (
+        form!.querySelector('[data-flow-field="date"]') as HTMLInputElement
+      ).value;
       const now = new Date();
       assert.equal(
         date,
         `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
         "defaults to today",
       );
-      (form!.querySelector(
-        '[data-flow-field="task"]',
-      ) as HTMLInputElement).value = "read at the library";
-      (form!.querySelector(
-        '[data-flow-field="minutes"]',
-      ) as HTMLInputElement).value = "30";
-      view.view
-        .querySelector('[data-flow-action="log-save"]')!
-        .click();
+      (
+        form!.querySelector('[data-flow-field="task"]') as HTMLInputElement
+      ).value = "read at the library";
+      (
+        form!.querySelector('[data-flow-field="minutes"]') as HTMLInputElement
+      ).value = "30";
+      view.view.querySelector('[data-flow-action="log-save"]')!.click();
       await settle();
       assert.lengthOf(source.adds, 1);
       const added = source.adds[0]!;
@@ -490,9 +476,7 @@ describe("session log view (FR-8 / #13 item 4)", function () {
   describe("month navigation & empty states", function () {
     it("pages through months; next is disabled on the current month", async function () {
       const source = new RecorderSource();
-      source.seed(monthKeyOf(new Date()), [
-        recordAt("t_this", at(0, 9, 0)),
-      ]);
+      source.seed(monthKeyOf(new Date()), [recordAt("t_this", at(0, 9, 0))]);
       source.seed(monthKeyOf(monthAt(-1)), [
         recordAt("t_prev", new Date(monthAt(-1).getTime() + 9 * 3_600_000)),
       ]);
@@ -503,11 +487,12 @@ describe("session log view (FR-8 / #13 item 4)", function () {
         '[data-flow-action="log-next"]',
       ) as HTMLButtonElement;
       assert.isTrue(nextButton.disabled, "no paging into the future");
-      view.view
-        .querySelector('[data-flow-action="log-prev"]')!
-        .click();
+      view.view.querySelector('[data-flow-action="log-prev"]')!.click();
       await settle();
-      assert.equal(source.reads[source.reads.length - 1], monthKeyOf(monthAt(-1)));
+      assert.equal(
+        source.reads[source.reads.length - 1],
+        monthKeyOf(monthAt(-1)),
+      );
       assert.isOk(rowOf(view.view, "t_prev"), "the previous month shows");
       assert.isFalse(nextButton.disabled);
       nextButton.click();
@@ -533,12 +518,8 @@ describe("session log view (FR-8 / #13 item 4)", function () {
         view.view.querySelector(".flow-log-empty")?.textContent,
         getString("log-empty"),
       );
-      view.view
-        .querySelector('[data-flow-action="log-add"]')!
-        .click();
-      view.view
-        .querySelector('[data-flow-action="log-save"]')!
-        .click();
+      view.view.querySelector('[data-flow-action="log-add"]')!.click();
+      view.view.querySelector('[data-flow-action="log-save"]')!.click();
       await settle();
       assert.isNotOk(
         view.view.querySelector(".flow-log-row"),
@@ -572,9 +553,7 @@ describe("session log view (FR-8 / #13 item 4)", function () {
     }
 
     function openLogPage(panel: HTMLElement): void {
-      (
-        panel.querySelector('[data-flow-action="log"]') as HTMLElement
-      ).click();
+      (panel.querySelector('[data-flow-action="log"]') as HTMLElement).click();
       assert.equal(panel.getAttribute("data-flow-view"), "log");
     }
 
