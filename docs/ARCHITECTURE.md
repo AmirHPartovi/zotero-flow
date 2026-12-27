@@ -41,7 +41,8 @@ zotero-flow/
 │   │   └── autopilot.ts      # timer <-> scroller integration
 │   ├── ui/
 │   │   ├── toolbar.ts        # countdown chip (FR-2) + per-window registration
-│   │   ├── popover.ts        # timer popover (FR-2)
+│   │   ├── popover.ts        # timer popover (FR-2) and its two pages (FR-4)
+│   │   ├── mixer.ts          # soundscape strip + mixer view (FR-4 / #8)
 │   │   ├── title-countdown.ts # optional window-title countdown (FR-2)
 │   │   ├── toast.ts          # actionable interval-end toast (FR-3)
 │   │   ├── notifications.ts  # interval-end toast + system notification (FR-3)
@@ -72,6 +73,7 @@ zotero-flow/
 - **ScrollerService** — map of `tabID → ScrollController`; see [AUTO-SCROLL.md §3](AUTO-SCROLL.md#3-engine-specification)
 - **Shortcuts (#9)** — a dedicated XUL `<keyset>` per main window (`src/ui/shortcuts.ts`), rebuilt the moment a shortcut pref changes; values are recorded in the preference pane (Ctrl/⌘ required, so plain typing never triggers anything) and checked for conflicts against Zotero's own `<key>` elements (`src/ui/shortcut-helpers.ts`) — a conflict is warned about in the pane, since Zotero resolves duplicate keys by document order
 - **Preference pane (#9)** — the markup's `onload` calls back into `hooks.onPrefsEvent` with the pane window; `src/ui/prefs-pane.ts` binds every control manually (reads `getPref`, writes `setPref` — never Zotero's verbatim `preference=` binding) and every write is live: timer prefs reconfigure the engine through `watchTimerPrefs`, sound prefs ride the sound service's observers, behavior prefs are read where they matter
+- **Soundscape UI (FR-4 / #8)** — the popover's second page. `src/ui/popover.ts` swaps exactly one view (timer or mixer) into the panel, so tab order and the focus trap always match the visible page; `src/ui/mixer.ts` builds the quick-toggle strip and the mixer — the sound-card grid, the 3-bar equalizer, the 3-sound cap, master volume and the save-mix chips — against an injected `MixerHost` (the production `SoundEngine` satisfies it structurally; the acceptance suite drives a recorder). The `soundVolumes` pref is the single record of the live mix: every UI action and every interval-switch `applyMix` (sound-service.ts) writes it back, so the strip, the sliders and the chips can never disagree with what is audible. Without an AudioContext the strip is not mounted at all and the mixer page is unreachable (the spike #4 fallback)
 
 ## 4. Data model
 
@@ -80,7 +82,7 @@ zotero-flow/
 - *Timer (FR-1)*: `focusMinutes=25`, `shortBreakMinutes=5`, `longBreakMinutes=15`, `cycleLength=4`, `autoStartBreaks=true`, `autoStartFocus=false`, `resumeOnRestart=true`
 - *Sound engine (FR-3)*: `chimeFocus="bell"`, `chimeBreak="chime"` (ids: `bell | digital | woodblock | chime | none`), `chimeVolume=70`, `metronome=false`, `metronomeVolume=40`, `muteAll=false`
 - *Notifications (FR-3)*: `toastNotifications=true`, `systemNotifications=true`
-- *Soundscape mixer (FR-4)*: `masterVolume=70`, `soundVolumes="{}"`, `mixFocus="{}"`, `mixBreak="{}"` (JSON maps `{"rain":40}` — a sound is on when its volume is > 0), `duckingEnabled=true`
+- *Soundscape mixer (FR-4)*: `masterVolume=70`, `soundVolumes="{}"` (the live-mix record — kept in lockstep by the mixer UI and by the service's `applyMix`), `mixFocus="{}"`, `mixBreak="{}"` (JSON maps `{"rain":40}` — a sound is on when its volume is > 0), `duckingEnabled=true`
 - *Shortcuts (#9)*: `shortcutStartPause="accel shift F"`, `shortcutSkip="accel shift N"`, `shortcutPopover="accel shift D"` (space-separated XUL tokens, last token = the key `F` or a keycode `VK_F5`/`VK_SPACE`, `"none"` disables)
 - *Behavior*: `commitmentMode=false`, `goalMode=minutes`, `goalMinutes=120`, `goalSessions=8`, `dayStartHour=0`, `titleCountdown=false`
 - *Auto-scroll (FR-10)*: `scrollDefaultSpeed=45`, `scrollPresets=[20,45,80]` (comma string), `autopilot=false`
@@ -123,7 +125,7 @@ Titles/names are frozen into the record so the log survives item deletion. Aggre
 
 ## 6. Testing, CI & release
 
-- **Unit (Mocha inside a live Zotero — `npm test` / `zotero-plugin test`, files in `test/`):** startup & registration smoke, prefs data-model guard, timer state machine (phase transitions, persistence, `startPhase`/`statusChange`), sound DSP + engine acceptance, session store round-trips, the FR-2 surfaces (chip, popover, title countdown), and the FR-3 alarm wiring (chimes at interval end, metronome mirroring, remembered mixes, toast + system notification actions) driving ManualClock engines and a recorder engine against the real main window, and the #9 suite (shortcut parsing & the recorder core, conflict detection against the live keysets, the per-window keyset with its pref-driven rebuilds, the timer-pref watcher, and the real pane markup — read from `chrome://` — mounted into the main window and driven end-to-end: clamped edits, chime previews through a swapped engine, recording, conflict warnings and clearing); later: streak/aggregate math, CSV serialization, container-detection logic
+- **Unit (Mocha inside a live Zotero — `npm test` / `zotero-plugin test`, files in `test/`):** startup & registration smoke, prefs data-model guard, timer state machine (phase transitions, persistence, `startPhase`/`statusChange`), sound DSP + engine acceptance, session store round-trips, the FR-2 surfaces (chip, popover, title countdown), and the FR-3 alarm wiring (chimes at interval end, metronome mirroring, remembered mixes, toast + system notification actions) driving ManualClock engines and a recorder engine against the real main window, and the #9 suite (shortcut parsing & the recorder core, conflict detection against the live keysets, the per-window keyset with its pref-driven rebuilds, the timer-pref watcher, and the real pane markup — read from `chrome://` — mounted into the main window and driven end-to-end: clamped edits, chime previews through a swapped engine, recording, conflict warnings and clearing), and the FR-4 mixer suite (the strip's toggles and their pref persistence, the mixer page's card grid and volume sliders, the 3-sound cap, master volume with live apply, the save-mix chips, and the service+popover integration — one recorder driving both wirings so an interval switch is seen applying the remembered mix everywhere); later: streak/aggregate math, CSV serialization, container-detection logic
 - **Smoke checklist:** per-phase manual pass on Win/macOS/Linux (full FR acceptance criteria)
 - **CI (GitHub Actions, `.github/workflows/`):** `ci.yml` on push/PR → lint + typecheck + build XPI (artifact) + privacy guard (zero-network grep) + live smoke matrix (Zotero 7 + latest stable); `release.yml` on `tag v*` → XPI + SHA-256 checksum + conventional-commit changelog on the GitHub Release, and `update.json`/`update-beta.json` (with SHA-512 hash) published to `gh-pages` for Zotero's update feed
 - **Release cadence:** follows the roadmap milestones (v0.1.0-alpha → v1.0.0); semver once v1.0 ships

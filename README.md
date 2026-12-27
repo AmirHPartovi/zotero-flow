@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-FF5A36.svg)](LICENSE)
 [![Zotero](https://img.shields.io/badge/Zotero-7%20%E2%80%93%2011-CC4A22)](#compatibility)
 [![CI](https://github.com/AmirHPartovi/zotero-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/AmirHPartovi/zotero-flow/actions/workflows/ci.yml)
-[![Status](https://img.shields.io/badge/Status-In%20development%20(Phase%201)-FFB84D)](ROADMAP.md)
+[![Status](https://img.shields.io/badge/Status-Phase%201%20complete-2FB8A8)](ROADMAP.md)
 
 ## Why this plugin exists
 
@@ -83,7 +83,7 @@ Zotero 7 through 11 — Windows, macOS, Linux. Zotero now ships major versions o
 
 ## Status
 
-**In development — Phase 1 (core pomodoro + sound engine).** Landed: the pure timer engine with restart persistence (#5), the toolbar countdown chip and timer popover (#6), the fully-synthesized sound engine — chimes, metronome and ten ambient soundscape loops (#7/#8) — the interval-end alarm wiring: chimes at interval end, a metronome that mirrors focus, remembered mixes on interval switch, and the actionable in-app toast + system notification (#7), and the preference pane with live-applying controls plus global, conflict-checked keyboard shortcuts (#9). Next: the soundscape mixer UI and the popover quick-toggle strip — the last Phase 1 item ([issues labeled `phase-1`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-1)). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+**In development — Phase 1 complete.** Landed: the pure timer engine with restart persistence (#5), the toolbar countdown chip and timer popover (#6), the fully-synthesized sound engine — chimes, metronome and ten ambient soundscape loops (#7/#8) — the interval-end alarm wiring: chimes at interval end, a metronome that mirrors focus, remembered mixes on interval switch, and the actionable in-app toast + system notification (#7), the preference pane with live-applying controls plus global, conflict-checked keyboard shortcuts (#9), and the soundscape mixer UI (#8) — the popover quick-toggle strip and the mixer panel with the sound-card grid, equalizer, 3-sound cap, master volume and save-mix chips. Next up: Phase 2 — commitment mode, daily goals, streaks, item/collection linking and the session log ([issues labeled `phase-2`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-2)). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Development
 
