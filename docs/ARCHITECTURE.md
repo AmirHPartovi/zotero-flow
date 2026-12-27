@@ -9,7 +9,7 @@ Technical plan for Zotero Flow. Companion to [FEATURES.md](FEATURES.md) (what) �
 - **Runtime helpers:** [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) (reader access, UI helpers, preferences)
 - **UI:** no framework — plain DOM + SVG (progress ring), CSS custom properties for theming. Keeps the XPI small and startup instant
 - **i18n:** Fluent (`.ftl`), Zotero's native plugin localization
-- **Tests:** Vitest for pure logic (engine, stats, streaks); Playwright-free manual smoke checklist per release
+- **Tests:** Mocha inside a live Zotero (`zotero-plugin test` — see §6); pure logic is driven through injectable ManualClock and recorder engines; Playwright-free manual smoke checklist per release
 - **Audio:** fully synthesized at runtime (WebAudio `AudioContext`; pure-DSP generators in `src/sound/synthesis.ts`) — the issue #4 spike verified the chrome-context path, so no audio files are bundled at all. See [SOUNDS.md](../SOUNDS.md)
 
 ## 2. Repository layout
@@ -57,8 +57,8 @@ zotero-flow/
 │   ├── prefs.js              # default prefs
 │   ├── locale/               # Fluent strings
 │   └── content/              # preferences.xhtml + preferences.css (pane),
-│                             # icons, styles.css (design tokens — audio is
-│                             # synthesized, see src/sound/)
+                             # icons, styles.css (design tokens — audio is
+                             # synthesized, see src/sound/)
 ├── locale/{en-US,fa-IR}/*.ftl
 └── zotero-plugin.config.ts
 ```
@@ -68,7 +68,7 @@ zotero-flow/
 - `bootstrap.ts` implements `install / startup / shutdown / uninstall` + `onMainWindowLoad / onMainWindowUnload` (the bootstrapped plugin contract for Zotero 7+)
 - All services live on a singleton `Zotero.Flow`; UI registers itself per main window (multi-window safe: every window gets a chip; the popover binds to its window's document)
 - **TimerService** — pure state machine (`idle → focusing ⇄ paused → shortBreak → … → longBreak → idle`), driven by an injectable clock; emits `tick`, `phaseChange`, `complete`, `statusChange`. No DOM, no timers leak into shutdown
-- **SessionStore** — appends session records to `[profile]/zotero-flow/sessions-YYYY-MM.json`; atomic writes (temp file + rename); `schemaVersion` field with migration pass on startup; corrupted files are quarantined, never deleted
+- **SessionStore** — appends session records to `[profile]/zotero-flow/sessions-YYYY-MM.jsonl`; crash-safe line appends as shipped, atomic rewrites (temp file + rename) for the #13 edit/delete path; `schemaVersion` field with migration pass on startup; corrupted files are quarantined, never deleted
 - **SoundEngine / Soundscapes** — see §7 spike; audio graph: master gain → ducking gain → per-sound gains
 - **ScrollerService** — map of `tabID → ScrollController`; see [AUTO-SCROLL.md §3](AUTO-SCROLL.md#3-engine-specification)
 - **Shortcuts (#9)** — a dedicated XUL `<keyset>` per main window (`src/ui/shortcuts.ts`), rebuilt the moment a shortcut pref changes; values are recorded in the preference pane (Ctrl/⌘ required, so plain typing never triggers anything) and checked for conflicts against Zotero's own `<key>` elements (`src/ui/shortcut-helpers.ts`) — a conflict is warned about in the pane, since Zotero resolves duplicate keys by document order
