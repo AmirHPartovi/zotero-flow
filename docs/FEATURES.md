@@ -37,7 +37,7 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 - End-of-focus chime and end-of-break chime selectable **separately** (Bell / Digital / Wood block / Chime / None), each with preview button
 - **Metronome tick** during focus (default off) with volume control
 - Toast in-app (bottom-right, auto-dismiss 6 s, clickable actions) and a **system notification** (title/body per interval type) with actions: *Start focus* / *Take a break*
-- All sounds bundled as CC0 `.ogg` (Firefox-based Zotero decodes OGG on all platforms)
+- All sounds are synthesized at runtime via WebAudio — nothing bundled, nothing to license (see [SOUNDS.md](../SOUNDS.md) for the technique behind every sound)
 
 **Acceptance:** chimes play with no perceptible delay at interval end; notification actions start the correct next interval; mute-all pref respected.
 
@@ -45,10 +45,10 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 
 **Flow parity:** soundscapes are a paid feature in Flow — here they ship free in v1.
 
-- Bundled CC0 loops (~8–10): Rain, Brown noise, Pink noise, Café, Fireplace, Forest, Waves, Wind, Night crickets, Keyboard café — each ≤ 1 MB `.ogg`, seamless loop points
+- Ten procedural loops synthesized at runtime: Rain, Brown noise, Pink noise, Café, Fireplace, Forest, Waves, Wind, Night crickets, Keyboard café — seamless loop points by construction (equal-power crossfade at the loop point)
 - **Mixer:** play up to 3 sounds simultaneously; per-sound volume 0–100 %; master volume; last mix remembered per interval type (e.g., rain while focusing, silence on breaks — configurable)
 - Auto-duck (−12 dB) while a chime/notification plays; crossfade 300 ms on start/stop
-- Per-sound attribution file (`SOUNDS.md`) documenting license and source for every loop
+- Per-sound documentation (`SOUNDS.md`): the synthesis technique for every loop — zero bundled assets, zero licensing surface
 
 **Acceptance:** 3-sound mix loops seamlessly for 25 min without clicks; volume changes apply live; switching intervals applies the remembered mix.
 
@@ -164,5 +164,5 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 **Flow parity:** 19 languages — we start with en-US + fa-IR and a community framework.
 
 - Fluent (`.ftl`) locale files; en-US is the source locale; fa-IR ships in v1; locale contributions accepted via PR
-- **All data local:** preferences in `extensions.zotero.flow.*`; session log as monthly JSON files under `[profile]/zotero-flow/`. No network calls, no telemetry, no accounts — verified by CI test that greps for network APIs
+- **All data local:** preferences in `extensions.zotero.flow.*`; session log as monthly JSONL files under `[profile]/zotero-flow/`. No network calls, no telemetry, no accounts — verified by CI test that greps for network APIs
 - Data location documented in the README and in preferences ("Open data folder")
