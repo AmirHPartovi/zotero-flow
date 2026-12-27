@@ -71,8 +71,8 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 - [ ] Streaks: consecutive goal-met days, always recalculated from the session log
 - [ ] Session ↔ item/collection linking: auto-detect the item in the active reader tab; manual picker; free-text fallback — the record's item/collection snapshot fields exist from day one (#12)
 - [ ] Session tags (color-coded), suggested from item tags and recent use — the record's `tags` field exists from day one (#14)
-- [ ] Session log — the data layer has landed (#13 items 1–2): the store (monthly `sessions-YYYY-MM.jsonl`, crash-safe appends, corrupt-file quarantine) is complete and wired to the engine — completed intervals always log, abandoned ones after ≥ 1 min, the popover task row feeds each note, exposed as `Zotero.Flow.api.session`; remaining: the log view UI (grouped by date, edit/delete, manual add — needs the atomic-rewrite path in the store), interruption tracking and the `schemaVersion` migration (#13 items 3–5)
-- [ ] Interruption tracking: time spent outside the Zotero window during a focus interval is recorded per session — the record's `interruptionsMinutes` field exists from day one (#13 item 3)
+- [ ] Session log — the data layer has landed (#13 items 1–2): the store (monthly `sessions-YYYY-MM.jsonl`, crash-safe appends, corrupt-file quarantine) is complete and wired to the engine — completed intervals always log, abandoned ones after ≥ 1 min, the popover task row feeds each note, exposed as `Zotero.Flow.api.session`; remaining: the log view UI (grouped by date, edit/delete, manual add — needs the atomic-rewrite path in the store) and the `schemaVersion` migration (#13 items 4–5)
+- [x] Interruption tracking: time spent outside the Zotero window during a focus interval is recorded per session — landed (#13 item 3): per-window focus events plus a 1 Hz engagement sample riding the engine's own tick fill `interruptionsMinutes` (3 s grace period, pause-aware; breaks log zero)
 
 **Exit criteria:** a week of real reading produces correct stats, streaks, per-paper and per-collection totals, and interruption data.
 
@@ -104,7 +104,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 - [ ] Bar charts color-coded by session tag (Flow's categorized chart)
 - [ ] Reading heatmap (GitHub-style, 12 weeks)
 - [ ] Per-collection and per-item focus tables with spark bars
-- [ ] CSV export with Flow's column set (tags, total time, interruptions) + extended Zotero columns (item, collection)
+- [ ] CSV export with Flow's column set (tags, total time and interruptions) + extended Zotero columns (item, collection)
 - [ ] JSON backup / restore of all plugin data
 
 **Exit criteria:** export a month of sessions to CSV and reconcile the totals against the dashboard.
