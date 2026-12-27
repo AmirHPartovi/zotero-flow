@@ -8,7 +8,7 @@ import {
 } from "../src/core/timer";
 import { getPref, setPref } from "../src/store/prefs";
 import { dashOffset, formatCountdown } from "../src/ui/dom";
-import { createTimerPopover } from "../src/ui/popover";
+import { createTimerPopover, type TaskRowSink } from "../src/ui/popover";
 import { BUTTON_ID, createTimerChip } from "../src/ui/toolbar";
 import { WindowTitleCountdown } from "../src/ui/title-countdown";
 
@@ -464,6 +464,34 @@ describe("timer UI (FR-2 / #6)", function () {
             .value,
           "reading papers",
         );
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("the task row feeds the session sink it is given", function () {
+      const host = createScratchHost(doc);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      const sink: TaskRowSink = { currentTask: "" };
+      const popover = createTimerPopover({ win, timer, session: sink });
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        const input = panel.querySelector(
+          ".flow-task-input",
+        ) as HTMLInputElement;
+        input.value = "writing the review";
+        input.dispatchEvent(new win.Event("input", { bubbles: true }));
+        assert.equal(sink.currentTask, "writing the review");
+        // The remembered label re-sinks on reopen (fresh panel build).
+        popover.close();
+        popover.open(chip!.button);
+        assert.equal(sink.currentTask, "writing the review");
       } finally {
         popover.destroy();
         chip?.destroy();
