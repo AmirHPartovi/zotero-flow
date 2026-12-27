@@ -12,13 +12,13 @@ import type { TimerPhase } from "../core/timer";
  *   never corrupt earlier ones. JSONL is chosen over a single JSON file
  *   for exactly this reason.
  * - Edits and deletes (#13 items 4–5) run on the atomic rewrite path:
- *   the month is re-serialized and written through `IOUtils.writeAtomic`
- *   (a temp file next to the target, then an atomic rename), so a crash
- *   at the worst moment leaves either the old month or the new one —
- *   never a half-written file. Lines that cannot be adopted into the
- *   current schema (malformed JSON, future `schemaVersion`s) are carried
- *   through every rewrite verbatim: a rewrite must never be the thing
- *   that loses logged history.
+ *   the month is re-serialized, written to a temp file next to the
+ *   target and moved over it (a rename on the same filesystem), so a
+ *   crash at the worst moment leaves either the old month or the new
+ *   one — never a half-written file. Lines that cannot be adopted into
+ *   the current schema (malformed JSON, future `schemaVersion`s) are
+ *   carried through every rewrite verbatim: a rewrite must never be
+ *   the thing that loses logged history.
  * - A `schemaVersion` migration pass (`migrateSessions`, #13 item 5)
  *   runs on startup: every monthly file is examined, records stored
  *   against an older shape are adopted into the current schema, and
@@ -316,12 +316,15 @@ function serializeLines(lines: LogLine[]): string {
 }
 
 /**
- * Atomically replace one month's file with the given lines:
- * `IOUtils.writeAtomic` writes a temp file next to the target and
- * renames it into place, so a crash leaves the old month or the new
- * one — never a half-written file. A leftover temp (a crash between
- * write and rename) is inert: no read path looks at `*.tmp`, and the
- * migration's month-file match does not pick it up.
+ * Atomically replace one month's file with the given lines: the text is
+ * written to a temp file *next to the target* (same directory → same
+ * filesystem → the move is a rename), and `IOUtils.move` renames it into
+ * place — a crash leaves the old month or the new one, never a
+ * half-written file. A leftover temp (a crash between write and move)
+ * is inert: no read path looks at `*.tmp`, and the migration's
+ * month-file match does not pick it up. (Written against the plain
+ * `writeUTF8` + `move` pair — `IOUtils.writeAtomic` does not exist on
+ * Zotero 7 / Firefox 115, the oldest supported major.)
  */
 async function writeMonthLines(
   monthKey: string,
@@ -332,19 +335,11 @@ async function writeMonthLines(
   await IOUtils.makeDirectory(sessionDataDir(dir), {
     ignoreExisting: true,
   });
-  // `writeAtomic` is missing from zotero-types' generated IOUtils
-  // typing but is a core platform API (present in every supported
-  // Zotero) — cast to the shape this code actually uses.
-  const { writeAtomic } = IOUtils as typeof IOUtils & {
-    writeAtomic: (
-      path: string,
-      contents: string,
-      options: { tmpPath?: string },
-    ) => Promise<void>;
-  };
-  await writeAtomic(path, serializeLines(lines), {
-    tmpPath: `${path}.tmp`,
+  const tmpPath = `${path}.tmp`;
+  await IOUtils.writeUTF8(tmpPath, serializeLines(lines), {
+    mode: "overwrite",
   });
+  await IOUtils.move(tmpPath, path);
 }
 
 /**
