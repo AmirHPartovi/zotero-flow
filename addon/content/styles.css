@@ -681,8 +681,8 @@ toolbarbutton.flow-tb-button:focus-visible {
 /* 4c. Popover pages & the soundscape surfaces (FR-4 / #8, §2.2+§2.4)  */
 /* ------------------------------------------------------------------ */
 
-/* Exactly one view (timer or mixer) is attached to the panel at a
-   time (popover.ts showView); the view carries the column layout the
+/* Exactly one view (timer, mixer or log) is attached to the panel at
+   a time (popover.ts showView); the view carries the column layout the
    panel used to apply to its direct children. */
 .flow-view {
   display: flex;
@@ -1029,6 +1029,377 @@ toolbarbutton.flow-tb-button:focus-visible {
   font-variant-numeric: tabular-nums;
   color: var(--flow-text-3);
 }
+
+/* ------------------------------------------------------------------ */
+/* 4d. Session log view (FR-8 / #13 item 4, §2.5)                       */
+/* ------------------------------------------------------------------ */
+
+/* Month navigator: ghost arrows around the month label. */
+.flow-log-month {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.flow-log-month-label {
+  flex: 1;
+  text-align: center;
+  font:
+    600 13px/1.3 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Day groups: caption row, then the day's rows. */
+.flow-log-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 120px;
+}
+
+.flow-log-day {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: -6px;
+}
+
+.flow-log-day-date {
+  font:
+    600 11px/1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.flow-log-day-summary {
+  margin-inline-start: auto;
+  font:
+    500 11px/1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A session row: type dot + title/time + minutes (§2.5). */
+.flow-log-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.flow-log-row {
+  -moz-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--flow-border);
+  border-radius: 8px;
+  background: var(--flow-surface);
+  color: var(--flow-text);
+  font:
+    400 13px/1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  text-align: start;
+  cursor: default;
+  transition:
+    background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-log-row:hover {
+  background: var(--flow-surface-2);
+}
+
+.flow-log-row:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Type dot: coral focus / teal short / violet long; hollow when the
+   interval ended early; the danger border marks a broken session
+   (§1.1 — honest, never deleted). */
+.flow-log-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--flow-accent-current);
+  flex: none;
+  box-sizing: border-box;
+}
+
+.flow-log-row[data-flow-type="shortBreak"] .flow-log-dot {
+  background: var(--flow-break);
+}
+
+.flow-log-row[data-flow-type="longBreak"] .flow-log-dot {
+  background: var(--flow-break-long);
+}
+
+.flow-log-row[data-flow-completed="false"] .flow-log-dot {
+  background: transparent;
+  border: 1.5px solid var(--flow-text-3);
+}
+
+.flow-log-row[data-flow-broken="true"] {
+  border-color: var(--flow-danger);
+}
+
+.flow-log-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.flow-log-row-title {
+  font:
+    500 13px/1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flow-log-row[data-flow-completed="false"] .flow-log-row-title {
+  color: var(--flow-text-2);
+}
+
+.flow-log-row-time {
+  margin-inline-start: auto;
+  font:
+    500 11px/1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.flow-log-row-min {
+  flex: none;
+  min-width: 56px;
+  text-align: end;
+  font:
+    600 12.5px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--flow-text-2);
+}
+
+/* The expanded detail below a row (§2.5 item 5). */
+.flow-log-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: -8px;
+  padding: 10px;
+  border: 1px solid var(--flow-border);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  background: var(--flow-surface-2);
+}
+
+.flow-log-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font:
+    400 12px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-log-meta-interrupted {
+  color: var(--flow-text-2);
+}
+
+.flow-log-meta-broken {
+  color: var(--flow-danger);
+}
+
+.flow-log-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Small pill buttons: edit / delete / save / cancel. */
+.flow-log-btn {
+  -moz-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  background: var(--flow-surface);
+  color: var(--flow-text-2);
+  font:
+    500 12px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-log-btn:hover {
+  color: var(--flow-text);
+  border-color: var(--flow-text-3);
+}
+
+.flow-log-btn:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+.flow-log-btn-danger {
+  color: var(--flow-danger);
+}
+
+.flow-log-btn-danger:hover {
+  color: var(--flow-danger);
+  border-color: var(--flow-danger);
+}
+
+.flow-log-btn-save {
+  border-color: var(--flow-accent-current);
+  color: var(--flow-accent-current);
+}
+
+/* The edit / add form (§2.5 item 6). */
+.flow-log-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--flow-border);
+  border-radius: 8px;
+  background: var(--flow-surface-2);
+}
+
+.flow-log-input {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--flow-border);
+  border-radius: 8px;
+  background: var(--flow-surface);
+  color: var(--flow-text);
+  font:
+    400 12.5px/1.2 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+.flow-log-input::placeholder {
+  color: var(--flow-text-3);
+}
+
+.flow-log-input:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Start (date + time) and duration side by side. */
+.flow-log-fields {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 0.8fr;
+  gap: 6px;
+}
+
+.flow-log-form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* The add-session footer pill: dashed, quiet (§2.5 item 7). */
+.flow-log-add {
+  -moz-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px dashed var(--flow-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--flow-text-3);
+  font:
+    500 12.5px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  cursor: default;
+  transition:
+    color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-log-add:hover {
+  color: var(--flow-text);
+  border-color: var(--flow-text-3);
+}
+
+.flow-log-add:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+/* The empty month (§2.5): a single calm line. */
+.flow-log-empty {
+  padding: 24px 0;
+  text-align: center;
+  font:
+    400 12.5px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--flow-text-3);
+}
+
 /* ------------------------------------------------------------------ */
 /* 5. Reduced motion (§1.3)                                            */
 /* ------------------------------------------------------------------ */
@@ -1049,6 +1420,9 @@ toolbarbutton.flow-tb-button:focus-visible {
   .flow-mixer-tile,
   .flow-mixer-card,
   .flow-mixer-chip,
+  .flow-log-row,
+  .flow-log-btn,
+  .flow-log-add,
   .flow-mixer-master {
     transition: none;
   }
