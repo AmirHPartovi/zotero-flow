@@ -19,6 +19,7 @@ import {
   watchTimerPrefs,
 } from "./store/timer-service";
 import { sessionService } from "./store/session-service";
+import { migrateSessions } from "./store/session-store";
 import {
   registerFocusWatch,
   unregisterAllFocusWatch,
@@ -42,6 +43,17 @@ async function onStartup() {
   // loads content/preferences.xhtml when the pane is opened and the
   // markup's onload lands in onPrefsEvent below.
   registerPreferencePane();
+
+  // #13 item 5: bring every monthly session log up to the current
+  // schema before any read or write touches it — a near-trivial pass
+  // while v1 is the only version (canonical files stay untouched on
+  // disk); the hook is what makes a future schema bump a one-PR affair.
+  const migration = await migrateSessions();
+  if (migration.rewrittenFiles > 0) {
+    ztoolkit.log(
+      `Session log migration: ${migration.rewrittenFiles} file(s) rewritten, ${migration.migratedRecords} record(s) adopted`,
+    );
+  }
 
   // Pomodoro engine (FR-1 / #5): pure state machine + file persistence.
   // Restores the interval saved before the last quit (or kill), resuming
