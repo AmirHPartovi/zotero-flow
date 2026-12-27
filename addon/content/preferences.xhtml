@@ -191,6 +191,75 @@
       data-flow-pref="commitmentMode"
       data-l10n-id="prefpane-commitment"
     />
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-goal-mode"
+        data-l10n-id="prefpane-goal-mode"
+      />
+      <menulist id="zoteroflow-pref-goal-mode" data-flow-pref="goalMode">
+        <menupopup>
+          <menuitem value="minutes" data-l10n-id="prefpane-goal-mode-minutes" />
+          <menuitem
+            value="sessions"
+            data-l10n-id="prefpane-goal-mode-sessions"
+          />
+        </menupopup>
+      </menulist>
+    </hbox>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-goal-minutes"
+        data-l10n-id="prefpane-goal-minutes"
+      />
+      <html:input
+        id="zoteroflow-pref-goal-minutes"
+        class="flow-pref-number"
+        type="number"
+        min="15"
+        max="480"
+        step="1"
+        data-flow-pref="goalMinutes"
+      />
+      <html:span class="flow-pref-unit" data-l10n-id="prefpane-unit-minutes" />
+    </hbox>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-goal-sessions"
+        data-l10n-id="prefpane-goal-sessions"
+      />
+      <html:input
+        id="zoteroflow-pref-goal-sessions"
+        class="flow-pref-number"
+        type="number"
+        min="1"
+        max="16"
+        step="1"
+        data-flow-pref="goalSessions"
+      />
+      <html:span
+        class="flow-pref-unit"
+        data-l10n-id="prefpane-unit-sessions"
+      />
+    </hbox>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-day-start"
+        data-l10n-id="prefpane-day-start"
+      />
+      <html:input
+        id="zoteroflow-pref-day-start"
+        class="flow-pref-number"
+        type="number"
+        min="0"
+        max="6"
+        step="1"
+        data-flow-pref="dayStartHour"
+      />
+    </hbox>
     <checkbox
       data-flow-pref="titleCountdown"
       data-l10n-id="prefpane-title-countdown"
