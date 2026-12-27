@@ -28,7 +28,7 @@ import { findKeyConflict, SHORTCUT_KEYSET_ID } from "./shortcut-helpers";
  * prefs ride the sound service's pref observers, behavior prefs are
  * read where they matter.
  *
- * The markup contract: a control carrying `data-flow-pref="<key>">` is
+ * The markup contract: a control carrying `data-flow-pref="<key>"` is
  * bound to that pref; `[data-flow-preview]` is a chime preview button;
  * `[data-flow-shortcut]` is a shortcut row (combo display, record and
  * clear buttons, conflict status).
@@ -55,7 +55,8 @@ type BoolPref =
   | "muteAll"
   | "titleCountdown"
   | "toastNotifications"
-  | "systemNotifications";
+  | "systemNotifications"
+  | "commitmentMode";
 
 const BOOL_PREFS = new Set<string>([
   "autoStartBreaks",
@@ -66,6 +67,7 @@ const BOOL_PREFS = new Set<string>([
   "titleCountdown",
   "toastNotifications",
   "systemNotifications",
+  "commitmentMode",
 ]);
 
 function isChimeId(value: string): value is ChimeId {
