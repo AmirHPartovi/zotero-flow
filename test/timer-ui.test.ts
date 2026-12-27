@@ -477,7 +477,10 @@ describe("timer UI (FR-2 / #6)", function () {
       const clock = new ManualClock();
       const timer = createEngine(clock);
       const chip = createTimerChip({ doc, timer, host });
-      const sink: TaskRowSink = { currentTask: "" };
+      const sink: TaskRowSink = {
+        currentTask: "",
+        markNextSessionBroken: () => {},
+      };
       const popover = createTimerPopover({ win, timer, session: sink });
       try {
         popover.open(chip!.button);
