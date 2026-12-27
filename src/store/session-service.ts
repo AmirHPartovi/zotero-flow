@@ -344,9 +344,7 @@ export class SessionService {
   /**
    * Remove one stored record (the log view's two-step Delete).
    */
-  public async deleteSession(
-    record: SessionRecord,
-  ): Promise<boolean> {
+  public async deleteSession(record: SessionRecord): Promise<boolean> {
     return this.enqueueWrite(
       () => deleteStoredSession(record, this.dir),
       false,

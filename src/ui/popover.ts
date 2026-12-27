@@ -2,7 +2,11 @@ import { config } from "../../package.json";
 import { type PomodoroTimer, type TimerPhase } from "../core/timer";
 import { getString } from "../utils/locale";
 import { createSoundscapeUI, type MixerHost, type SoundscapeUI } from "./mixer";
-import { createLogView, type LogViewUI, type SessionLogSource } from "./logview";
+import {
+  createLogView,
+  type LogViewUI,
+  type SessionLogSource,
+} from "./logview";
 import {
   dashOffset,
   flowStateOf,
