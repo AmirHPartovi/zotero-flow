@@ -9,9 +9,14 @@ import {
 } from "./session-store";
 
 /**
- * Production wiring between the engine and the session log (FR-1's "at
- * each interval end: log the session"). One singleton, created in
- * `onStartup` and driven by the timer's `phaseChange` events:
+ * The engine → session-log link (FR-1's "at each interval end: log the
+ * session") — implemented but NOT yet wired (the #13 ground-truth
+ * audit): nothing subscribes this singleton to the production engine
+ * yet, so the running plugin writes no sessions-*.jsonl records.
+ * Wiring it is #13's item 1 — subscribe `onPhaseLeft`/`onPhaseStarted`
+ * to the timer's `phaseChange` in `onStartup`, expose the singleton on
+ * `Zotero.Flow.api`, and feed the popover's task row into
+ * `currentTask`. The contract, for when it is wired:
  *
  * - `onPhaseStarted` stamps the wall-clock start of the new interval
  *   (startedAt/endedAt are wall time; actualMinutes comes from the
