@@ -254,24 +254,26 @@ describe("session store (FR-1 session logging / FR-8 foundation)", function () {
     });
 
     it("moves a session across a month boundary without losing it", async function () {
-      const june = record({
+      // January → February: months no other case in this suite touches
+      // (June/July are taken by the corruption cases).
+      const january = record({
         id: "s_mover",
-        startedAt: new Date(2026, 5, 15, 10, 0).toISOString(),
-        endedAt: new Date(2026, 5, 15, 10, 25).toISOString(),
+        startedAt: new Date(2026, 0, 15, 10, 0).toISOString(),
+        endedAt: new Date(2026, 0, 15, 10, 25).toISOString(),
       });
-      await appendSession(june, TEST_DIR);
-      const july = {
-        ...june,
-        startedAt: new Date(2026, 6, 1, 9, 0).toISOString(),
-        endedAt: new Date(2026, 6, 1, 9, 25).toISOString(),
+      await appendSession(january, TEST_DIR);
+      const february = {
+        ...january,
+        startedAt: new Date(2026, 1, 1, 9, 0).toISOString(),
+        endedAt: new Date(2026, 1, 1, 9, 25).toISOString(),
       };
-      assert.isTrue(await updateSession(june, july, TEST_DIR));
+      assert.isTrue(await updateSession(january, february, TEST_DIR));
       assert.deepEqual(
-        (await readMonthSessions("2026-06", TEST_DIR)).map((r) => r.id),
+        (await readMonthSessions("2026-01", TEST_DIR)).map((r) => r.id),
         [],
       );
       assert.deepEqual(
-        (await readMonthSessions("2026-07", TEST_DIR)).map((r) => r.id),
+        (await readMonthSessions("2026-02", TEST_DIR)).map((r) => r.id),
         ["s_mover"],
       );
     });
@@ -395,6 +397,9 @@ describe("session store (FR-1 session logging / FR-8 foundation)", function () {
         monthKey,
         `${JSON.stringify(legacy)}\n${JSON.stringify(future)}\n`,
       );
+      // A stale temp at the rewrite path's own scratch slot: its old
+      // content must never leak into the month (the rewrite overwrites
+      // the scratch before moving it into place).
       await IOUtils.writeUTF8(`${path}.tmp`, "garbage\n", {
         mode: "appendOrCreate",
       });
@@ -412,14 +417,29 @@ describe("session store (FR-1 session logging / FR-8 foundation)", function () {
         "the future-version line is carried verbatim",
       );
       assert.notInclude(text, "garbage", "the temp never leaks in");
-      assert.isTrue(
-        await IOUtils.exists(`${path}.tmp`),
-        "the temp is left alone",
-      );
       assert.equal(
         (await readMonthSessions(monthKey, TEST_DIR)).length,
         1,
         "the future line is invisible to the strict reader",
+      );
+      // A leftover temp next to a month the pass does NOT rewrite is
+      // left exactly as it is — the pass never reads temp files.
+      const idleTemp = PathUtils.join(
+        sessionDataDir(TEST_DIR),
+        "sessions-2026-10.jsonl.tmp",
+      );
+      await IOUtils.writeUTF8(idleTemp, "idle garbage\n", {
+        mode: "appendOrCreate",
+      });
+      await migrateSessions(TEST_DIR);
+      assert.isTrue(
+        await IOUtils.exists(idleTemp),
+        "an untouched month's temp is left alone",
+      );
+      assert.equal(
+        await IOUtils.readUTF8(idleTemp),
+        "idle garbage\n",
+        "the pass never reads a temp as data",
       );
     });
 

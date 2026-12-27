@@ -3,7 +3,7 @@ import { assert } from "chai";
 import { ManualClock } from "../src/core/clock";
 import { DEFAULT_TIMER_CONFIG, PomodoroTimer } from "../src/core/timer";
 import { monthKeyOf, type SessionRecord } from "../src/store/session-store";
-import { getString } from "src/utils/locale";
+import { getString } from "../src/utils/locale";
 import { createLogView, type SessionLogSource } from "../src/ui/logview";
 import { createTimerPopover } from "../src/ui/popover";
 
@@ -621,13 +621,16 @@ describe("session log view (FR-8 / #13 item 4)", function () {
       }
     });
 
-    it("the focus trap wraps within the log page", function () {
+    it("the focus trap wraps within the log page", async function () {
       const source = new RecorderSource();
       source.seed(monthKeyOf(new Date()), [recordAt("t_trap", at(0, 9, 0))]);
       const timer = createEngine(new ManualClock());
       const { panel, done } = openPopover(source, timer);
       try {
         openLogPage(panel);
+        // The log page syncs its month asynchronously — let the row
+        // render before counting the page's focusables.
+        await settle();
         const focusables = [
           ...panel.querySelectorAll<HTMLElement>(
             "button:not([disabled]), input, [tabindex]:not([tabindex='-1'])",
