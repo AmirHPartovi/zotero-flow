@@ -32,10 +32,7 @@ export interface SessionLogSource {
   /** One month's records (`sessions-YYYY-MM`), as stored. */
   listMonth(monthKey: string): Promise<SessionRecord[]>;
   /** Edit one stored record — the atomic rewrite path. */
-  updateSession(
-    previous: SessionRecord,
-    next: SessionRecord,
-  ): Promise<boolean>;
+  updateSession(previous: SessionRecord, next: SessionRecord): Promise<boolean>;
   /** Remove one stored record. */
   deleteSession(record: SessionRecord): Promise<boolean>;
   /** Manually add a record (counts toward the day's totals). */
@@ -296,7 +293,10 @@ export function createLogView(options: {
     const action = target
       .closest("[data-flow-action]")
       ?.getAttribute("data-flow-action");
-    const id = target.closest("[data-flow-id]")?.getAttribute("data-flow-id");
+    // `?? null`: the optional chain leaves `undefined`; the open/edit
+    // state below is strictly `string | null`.
+    const id =
+      target.closest("[data-flow-id]")?.getAttribute("data-flow-id") ?? null;
     // Any interaction disarms a pending delete, except the delete arm
     // itself.
     if (action !== "log-delete") {
@@ -335,7 +335,7 @@ export function createLogView(options: {
         render();
         return;
       case "log-delete":
-        if (id && (armedId === id)) {
+        if (id && armedId === id) {
           void removeSession(id);
         } else {
           armedId = id ?? null;
@@ -391,8 +391,11 @@ export function createLogView(options: {
     }
 
     // Day groups, newest first; records inside a day newest first too.
-    const groups: Array<{ key: string; label: string; records: SessionRecord[] }> =
-      [];
+    const groups: Array<{
+      key: string;
+      label: string;
+      records: SessionRecord[];
+    }> = [];
     for (const record of sorted) {
       const started = new Date(record.startedAt);
       const key = dayKey(started);
@@ -468,9 +471,7 @@ export function createLogView(options: {
     const row = htmlEl(doc, "button", {
       class: "flow-log-row",
       type: "button",
-      "aria-expanded": String(
-        record.id === openId || record.id === editingId,
-      ),
+      "aria-expanded": String(record.id === openId || record.id === editingId),
       "aria-label": getString("log-row-aria", {
         args: {
           type: typeLabel,
@@ -506,12 +507,7 @@ export function createLogView(options: {
     const detail = htmlEl(doc, "div", { class: "flow-log-detail" });
     const meta = htmlEl(doc, "div", { class: "flow-log-meta" });
     meta.append(
-      htmlEl(
-        doc,
-        "span",
-        {},
-        getString(PHASE_LABEL_KEY[record.type]),
-      ),
+      htmlEl(doc, "span", {}, getString(PHASE_LABEL_KEY[record.type])),
       htmlEl(
         doc,
         "span",
@@ -536,17 +532,11 @@ export function createLogView(options: {
     if (record.broken) {
       // The commitment-mode exit marker (#10 sets it) — kept in the log,
       // honest but quiet (§3: no red flash).
-      meta.append(
-        htmlEl(doc, "span", { class: "flow-log-meta-broken" }, "⚠"),
-      );
+      meta.append(htmlEl(doc, "span", { class: "flow-log-meta-broken" }, "⚠"));
     } else if (record.completed) {
-      meta.append(
-        htmlEl(doc, "span", {}, getString("log-detail-completed")),
-      );
+      meta.append(htmlEl(doc, "span", {}, getString("log-detail-completed")));
     } else {
-      meta.append(
-        htmlEl(doc, "span", {}, getString("log-detail-ended-early")),
-      );
+      meta.append(htmlEl(doc, "span", {}, getString("log-detail-ended-early")));
     }
     detail.append(meta);
 
@@ -572,9 +562,7 @@ export function createLogView(options: {
           "data-flow-action": "log-delete",
           "data-flow-id": record.id,
         },
-        getString(
-          armedId === record.id ? "log-delete-confirm" : "log-delete",
-        ),
+        getString(armedId === record.id ? "log-delete-confirm" : "log-delete"),
       ),
     );
     detail.append(actions);

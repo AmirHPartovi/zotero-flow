@@ -332,7 +332,17 @@ async function writeMonthLines(
   await IOUtils.makeDirectory(sessionDataDir(dir), {
     ignoreExisting: true,
   });
-  await IOUtils.writeAtomic(path, serializeLines(lines), {
+  // `writeAtomic` is missing from zotero-types' generated IOUtils
+  // typing but is a core platform API (present in every supported
+  // Zotero) — cast to the shape this code actually uses.
+  const { writeAtomic } = IOUtils as typeof IOUtils & {
+    writeAtomic: (
+      path: string,
+      contents: string,
+      options: { tmpPath?: string },
+    ) => Promise<void>;
+  };
+  await writeAtomic(path, serializeLines(lines), {
     tmpPath: `${path}.tmp`,
   });
 }
@@ -371,7 +381,7 @@ export async function updateSession(
   if (!found) {
     return false;
   }
-  const updated = lines.map((line) =>
+  const updated: LogLine[] = lines.map((line): LogLine =>
     line.kind === "session" && line.record.id === previous.id
       ? { kind: "session", record: next, canonical: false, legacy: false }
       : line,
@@ -419,9 +429,7 @@ export async function deleteSession(
  * failed file is logged and skipped — and a missing data directory is
  * a no-op.
  */
-export async function migrateSessions(
-  dir?: string,
-): Promise<MigrationReport> {
+export async function migrateSessions(dir?: string): Promise<MigrationReport> {
   const report: MigrationReport = {
     scannedFiles: 0,
     rewrittenFiles: 0,
@@ -431,7 +439,8 @@ export async function migrateSessions(
   if (!(await IOUtils.exists(dataDir))) {
     return report;
   }
-  let children: string[] = [];
+  // Definite after the try/catch: the catch path returns above.
+  let children: string[];
   try {
     children = await IOUtils.getChildren(dataDir);
   } catch (error) {
