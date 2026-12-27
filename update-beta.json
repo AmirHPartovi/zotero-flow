@@ -1,0 +1,19 @@
+{
+  "addons": {
+    "zotero-flow@amirhpartovi.dev": {
+      "updates": [
+        {
+          "version": "0.1.0-alpha.0",
+          "update_link": "https://github.com/AmirHPartovi/zotero-flow/releases/download/v0.1.0-alpha.0/zotero-flow.xpi",
+          "update_hash": "sha512:5410693d9a81f07d603f61be8414336187b2dc53538ec11e03766ab9ce836824f4bb582f87aabe29a2b98e9a3511f691c2f84a52c12e57f45d433b12d1721502",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "7.0",
+              "strict_max_version": "11.*"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
