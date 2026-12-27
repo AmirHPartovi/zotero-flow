@@ -159,6 +159,11 @@ export const ICONS = {
     '<path d="M15 5.5L8.5 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />',
   check:
     '<path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />',
+  history:
+    '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" />' +
+    '<path d="M12 7.2v4.8l3.4 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  plus:
+    '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />',
   volume:
     '<path d="M11.5 4.5L6.5 9H3v6h3.5l5 4.5v-15z" fill="currentColor" stroke="none" />' +
     '<path d="M15 8.5a5.2 5.2 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',

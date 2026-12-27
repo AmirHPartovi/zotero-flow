@@ -9,8 +9,11 @@ import { InterruptionTracker } from "./interruptions";
 import {
   appendSession,
   createSessionId,
+  deleteSession as deleteStoredSession,
   getSessionsBetween,
+  readMonthSessions,
   toMinutes,
+  updateSession as updateStoredSession,
   type SessionRecord,
 } from "./session-store";
 
@@ -40,6 +43,11 @@ import {
  * with the ticks) plus the window focus events forwarded by
  * `focus-watch.ts`, and `onPhaseLeft` folds the away time into the
  * focus record's `interruptionsMinutes`.
+ *
+ * The log view's surface (#13 item 4) — `listMonth` / `updateSession` /
+ * `deleteSession` / `addSession` — rides the same serialized tail: an
+ * atomic rewrite and a line append to the same month can never
+ * interleave, and a read never races a queued write.
  */
 
 /** Below this, an abandoned interval is noise, not a session. */
@@ -303,6 +311,79 @@ export class SessionService {
       focusMinutes: Math.round(focusMinutes * 10) / 10,
       completedFocusSessions,
     };
+  }
+
+  // ------------------------------------------------------------------
+  // The log view's source surface (#13 item 4)
+  // ------------------------------------------------------------------
+
+  /**
+   * One month of the log, read after the write tail has flushed —
+   * the view never races its own (or the engine's) queued writes.
+   */
+  public async listMonth(monthKey: string): Promise<SessionRecord[]> {
+    await this.flush();
+    return readMonthSessions(monthKey, this.dir);
+  }
+
+  /**
+   * Edit one stored record (the log view's Save) — the atomic
+   * rewrite path, serialized behind the engine appends' tail so an
+   * edit and an append to the same month can never interleave.
+   */
+  public async updateSession(
+    previous: SessionRecord,
+    next: SessionRecord,
+  ): Promise<boolean> {
+    return this.enqueueWrite(
+      () => updateStoredSession(previous, next, this.dir),
+      false,
+    );
+  }
+
+  /**
+   * Remove one stored record (the log view's two-step Delete).
+   */
+  public async deleteSession(
+    record: SessionRecord,
+  ): Promise<boolean> {
+    return this.enqueueWrite(
+      () => deleteStoredSession(record, this.dir),
+      false,
+    );
+  }
+
+  /**
+   * Manually add a record (sessions completed away from Zotero) —
+   * it counts toward the day's totals like any logged focus
+   * (FR-8 acceptance).
+   */
+  public async addSession(record: SessionRecord): Promise<void> {
+    await this.enqueueWrite(() => appendSession(record, this.dir), undefined);
+  }
+
+  /**
+   * Serialize a log mutation behind the engine appends' own tail: a
+   * rewrite (edit/delete) and a line append to the same month must
+   * never interleave — the rewrite would swallow the append. A
+   * failed write is logged, never thrown — the caller sees the
+   * `fallback` and the tail stays open for the next write.
+   */
+  private enqueueWrite<T>(op: () => Promise<T>, fallback: T): Promise<T> {
+    const run = async (): Promise<T> => {
+      try {
+        return await op();
+      } catch (error) {
+        ztoolkit.log(`Session log write failed: ${String(error)}`);
+        return fallback;
+      }
+    };
+    const result = this.writes.then(run);
+    this.writes = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
   }
 }
 
