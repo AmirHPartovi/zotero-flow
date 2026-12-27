@@ -1,5 +1,6 @@
 import { config } from "../../package.json";
 import type { PomodoroTimer } from "../core/timer";
+import { isFocusLocked } from "../store/prefs";
 import { getString } from "../utils/locale";
 import { type MixerHost } from "./mixer";
 import { createTimerPopover, type TimerPopover } from "./popover";
@@ -9,6 +10,7 @@ import {
   flowStateOf,
   formatCountdown,
   htmlEl,
+  icon,
   ringGeometry,
   svgEl,
 } from "./dom";
@@ -237,7 +239,16 @@ export function createTimerChip(
   );
   arc.style.transform = "rotate(-90deg)";
   const time = htmlEl(doc, "span", { class: "flow-chip-time" }, "Flow");
-  button.append(dot, arc, time);
+  // The commitment lock glyph (FR-5 / §2.1 "small lock glyph appended"):
+  // display-managed by the chip's data-flow-commitment attribute, set
+  // in applyState while a focus interval is locked.
+  const lockGlyph = htmlEl(
+    doc,
+    "span",
+    { class: "flow-chip-lock", "aria-hidden": "true" },
+    icon(doc, "lock", 12),
+  );
+  button.append(dot, arc, time, lockGlyph);
 
   if (onCommand) {
     button.addEventListener("command", onCommand);
@@ -248,7 +259,13 @@ export function createTimerChip(
     const flowState = flowStateOf(snapshot.phase, snapshot.status);
     const running = snapshot.status !== "idle" && snapshot.phase !== null;
     const paused = snapshot.status === "paused";
+    const locked = isFocusLocked(timer);
     button.setAttribute("data-flow-state", flowState);
+    if (locked) {
+      button.setAttribute("data-flow-commitment", "true");
+    } else {
+      button.removeAttribute("data-flow-commitment");
+    }
     if (paused) {
       button.setAttribute("data-flow-paused", "true");
     } else {
@@ -270,7 +287,11 @@ export function createTimerChip(
     );
     button.setAttribute(
       "tooltiptext",
-      paused ? getString("chip-paused-tooltip") : getString("toolbar-tooltip"),
+      paused
+        ? getString("chip-paused-tooltip")
+        : locked
+          ? getString("commitment-lock")
+          : getString("toolbar-tooltip"),
     );
     const progress =
       snapshot.plannedMs > 0 ? snapshot.elapsedMs / snapshot.plannedMs : 0;

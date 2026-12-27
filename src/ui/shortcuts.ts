@@ -1,6 +1,7 @@
 import { config } from "../../package.json";
 import type { PomodoroTimer } from "../core/timer";
 import {
+  isFocusLocked,
   parseShortcutPref,
   SHORTCUT_PREFS,
   type ShortcutPrefKey,
@@ -69,6 +70,12 @@ export function createWindowShortcuts(
       }
     },
     shortcutSkip: () => {
+      // Commitment lock (FR-5 / #10): the skip shortcut is inert while
+      // a focus interval is locked — only the popover's 3-second hold
+      // ends it early. Pausing stays available (start/pause above).
+      if (isFocusLocked(timer)) {
+        return;
+      }
       timer.skip();
     },
     shortcutPopover: () => {

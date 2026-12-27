@@ -85,3 +85,10 @@ log-detail-planned = planned { $minutes } min
 log-detail-interrupted = { $minutes } min interrupted
 log-detail-completed = completed
 log-detail-ended-early = ended early
+
+# Commitment mode (FR-5 / #10) — the lock, the 3-second hold, the honest exit
+commitment-lock = Commitment lock on
+commitment-hold = End session early
+commitment-hold-hint = Hold for 3 seconds — the session logs as broken
+commitment-broken-toast-title = Session ended early
+commitment-broken-toast-body = { $minutes } min logged — kept, honestly

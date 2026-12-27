@@ -192,6 +192,15 @@ export const ICONS = {
   keyboard:
     '<rect x="2.5" y="6.5" width="19" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />' +
     '<path d="M6.5 10.5h.01M10.3 10.5h.01M14 10.5h.01M17.7 10.5h.01M6.5 14h.01M17.7 14h.01M9.5 14h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />',
+  // Commitment-mode glyphs (FR-5 / #10): the lock on the chip & popover
+  // header, and the exit door on the 3-second-hold emergency button.
+  lock:
+    '<rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />' +
+    '<path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  exit:
+    '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />' +
+    '<path d="M16 17l5-5-5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />' +
+    '<path d="M21 12H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
 } as const;
 
 export type IconName = keyof typeof ICONS;

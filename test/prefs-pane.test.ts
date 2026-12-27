@@ -51,6 +51,7 @@ const PANE_P1_PREFS = [
   "metronome",
   "metronomeVolume",
   "muteAll",
+  "commitmentMode",
   "titleCountdown",
   "toastNotifications",
   "systemNotifications",
@@ -586,6 +587,7 @@ describe("preference pane & shortcuts (FR-1–FR-3 / #9)", function () {
       setPref("chimeVolume", 70);
       setPref("chimeFocus", "bell");
       setPref("metronome", false);
+      setPref("commitmentMode", false);
       restoreShortcutPrefs();
     });
 
@@ -615,6 +617,16 @@ describe("preference pane & shortcuts (FR-1–FR-3 / #9)", function () {
       autoFocus.checked = true;
       autoFocus.dispatchEvent(new win.Event("command"));
       assert.isTrue(getPref("autoStartFocus"));
+
+      // The commitment-mode toggle (FR-5 / #10) behaves like every other
+      // checkbox: loaded from the pref, written on command.
+      const commitment = byPref("commitmentMode") as unknown as {
+        checked: boolean;
+      };
+      assert.isFalse(commitment.checked);
+      commitment.checked = true;
+      commitment.dispatchEvent(new win.Event("command"));
+      assert.isTrue(getPref("commitmentMode"));
 
       // Volume slider: live write + percentage label.
       const volume = byPref("chimeVolume") as unknown as HTMLInputElement;

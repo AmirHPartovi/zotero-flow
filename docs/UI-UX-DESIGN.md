@@ -63,11 +63,11 @@ Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→b
 2. **Task row**: 32 px input, auto-filled with the active item title ("A Survey on Flip Distance"), caret opens item picker; free-text allowed
 3. **Progress ring**: 120 px, 8 px stroke; track `--flow-border`; arc in the state accent; countdown centered (40 px tabular); label under the time ("focus · 3 of 4")
 4. **Session dots**: cycle-length dots, 8 px, 18 px apart; completed = filled accent; current = pulsing outline; future = border only
-5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment)
+5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment — replaced by the dimmed "End session early" hold button, which lights up on hover/focus and completes only a 3-second press-and-hold)
 6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link
 7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise) + mixer chevron
 
-Keyboard: `Space` pause/resume · `→` skip · `Esc` close. Focus trap inside the popover.
+Keyboard: `Space` pause/resume · `→` skip (inert while the commitment lock is on — item 5) · `Esc` close. Focus trap inside the popover.
 
 ### 2.3 Reader scroll pill
 
@@ -103,7 +103,7 @@ Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metron
 
 - Interval end: ring completes → popover (if open) cross-fades the accent color; chime plays; toast slides in (8 px) "Nice work. Take 5." with *Start now* / *+5 min*
 - Goal met: the daily-goal bar fills and the streak counter ticks up with a 300 ms count-up
-- Broken session (commitment exit): quiet, no red flash — a subdued "Session ended early · 14 min logged" toast
+- Broken session (commitment exit): the 3-second hold completes → quiet, no red flash — a subdued "Session ended early · 14 min logged" toast; the hold's danger-tinted pressure sweep is decoration only (frozen under reduced motion — the timer alone decides), and the hold is cancellable by any early release
 - Autopilot toggle: pill status line fades in; break start gently glides the page to a stop (200 ms ease-out)
 
 ## 4. RTL (fa-IR)

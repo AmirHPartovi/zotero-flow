@@ -55,7 +55,8 @@ type BoolPref =
   | "muteAll"
   | "titleCountdown"
   | "toastNotifications"
-  | "systemNotifications";
+  | "systemNotifications"
+  | "commitmentMode";
 
 const BOOL_PREFS = new Set<string>([
   "autoStartBreaks",
@@ -66,6 +67,7 @@ const BOOL_PREFS = new Set<string>([
   "titleCountdown",
   "toastNotifications",
   "systemNotifications",
+  "commitmentMode",
 ]);
 
 function isChimeId(value: string): value is ChimeId {

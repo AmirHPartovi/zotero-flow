@@ -1,4 +1,5 @@
 import { config } from "../../package.json";
+import type { PomodoroTimer } from "../core/timer";
 
 /**
  * Typed access to the plugin's preferences (`extensions.zotero.flow.*`).
@@ -152,6 +153,29 @@ export function parseShortcutPref(pref: ShortcutPrefKey): ShortcutSpec | null {
     return { modifiers, key: keyToken.toUpperCase() };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------
+// Commitment lock (FR-5 / #10)
+// ---------------------------------------------------------------------
+
+/**
+ * The commitment lock (FR-5): true iff the `commitmentMode` pref is on
+ * AND the engine is inside a focus interval that has started (running or
+ * paused — a paused focus still has work left to finish, so it stays
+ * locked). Everything that would end the focus interval early (skip,
+ * stop, phase switching, the skip shortcut) gates on this helper, so
+ * popover, chip and shortcuts share one definition. Breaks are never
+ * locked (Flow parity: commitment applies to focus intervals only),
+ * and idle is unlocked (the lock begins with the interval, not the
+ * session).
+ */
+export function isFocusLocked(timer: PomodoroTimer): boolean {
+  if (!getPref("commitmentMode")) {
+    return false;
+  }
+  const { phase, status } = timer.getSnapshot();
+  return phase === "focus" && status !== "idle";
 }
 
 // ---------------------------------------------------------------------

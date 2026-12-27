@@ -1,5 +1,6 @@
 import { config } from "../../package.json";
 import { type PomodoroTimer, type TimerPhase } from "../core/timer";
+import { getPref, isFocusLocked } from "../store/prefs";
 import { getString } from "../utils/locale";
 import { createSoundscapeUI, type MixerHost, type SoundscapeUI } from "./mixer";
 import {
@@ -7,6 +8,7 @@ import {
   type LogViewUI,
   type SessionLogSource,
 } from "./logview";
+import { showFlowToast } from "./toast";
 import {
   dashOffset,
   flowStateOf,
@@ -32,10 +34,20 @@ import {
  * strip" + §2.5): the timer view, the mixer view and the session log
  * view — exactly one is attached to the panel at a time, so the focus
  * trap and tab order always match what is on screen.
+ *
+ * Commitment mode (FR-5 / #10): while a focus interval is locked
+ * (`isFocusLocked` — pref on, interval running or paused), skip / stop /
+ * the switcher are disabled, the stop button hides (§2.2 item 5), the
+ * lock glyph rides the header, and the only exit is the deliberate
+ * 3-second hold on "End session early" — which honestly logs the
+ * session as broken.
  */
 
 const RING_SIZE = 120;
 const RING_STROKE = 8;
+
+/** The emergency-exit hold (FR-5): 3 seconds, deliberately slow. */
+export const COMMITMENT_HOLD_MS = 3000;
 
 export interface TimerPopoverOptions {
   win: _ZoteroTypes.MainWindow;
@@ -46,6 +58,12 @@ export interface TimerPopoverOptions {
   session?: TaskRowSink | null;
   /** The log view's data source (FR-8 / #13 item 4). */
   log?: SessionLogSource | null;
+  /**
+   * Emergency-exit hold duration (FR-5); the acceptance suite
+   * shortens it to drive the completion without waiting 3 real
+   * seconds.
+   */
+  holdMs?: number;
 }
 
 export interface TimerPopover {
@@ -59,10 +77,18 @@ export interface TimerPopover {
 
 /**
  * The minimal surface the task row feeds: the session service's
- * `currentTask`, recorded as each logged session's note.
+ * `currentTask`, recorded as each logged session's note, plus the
+ * commitment-exit marker (FR-5 / #10) the 3-second hold asks for right
+ * before ending the interval.
  */
 export interface TaskRowSink {
   currentTask: string;
+  /**
+   * Mark the current focus interval as the deliberate commitment exit
+   * (FR-5): the record written when it is next left gets `broken:
+   * true` and logs unconditionally (even below the 1-minute floor).
+   */
+  markNextSessionBroken(): void;
 }
 
 /**
@@ -79,7 +105,14 @@ const PHASE_LABEL_KEY = {
 } as const;
 
 export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
-  const { win, timer, engine = null, session = null, log = null } = options;
+  const {
+    win,
+    timer,
+    engine = null,
+    session = null,
+    log = null,
+    holdMs = COMMITMENT_HOLD_MS,
+  } = options;
   const doc = win.document;
   const { radius: ringRadius, circumference: ringLength } = ringGeometry(
     RING_SIZE,
@@ -106,6 +139,12 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let skipButton: HTMLButtonElement;
   let mainButton: HTMLButtonElement;
   let stopButton: HTMLButtonElement;
+  let holdButton: HTMLButtonElement;
+
+  /** The emergency hold's pending window timer (FR-5), if any. */
+  let holdHandle: number | null = null;
+  /** True between press and release while the 3 seconds run. */
+  let holdActive = false;
 
   function buildPanel(): HTMLElement {
     const root = htmlEl(doc, "div", {
@@ -117,6 +156,19 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     });
 
     title = htmlEl(doc, "div", { class: "flow-popover-title" });
+    // The commitment lock glyph (FR-5 / §2.1): hidden by default,
+    // revealed by the panel's data-flow-commitment attribute while a
+    // focus interval is locked.
+    const titleLock = htmlEl(
+      doc,
+      "span",
+      {
+        class: "flow-title-lock",
+        role: "img",
+        "aria-label": getString("commitment-lock"),
+      },
+      icon(doc, "lock", 14),
+    );
     const logButton = htmlEl(doc, "button", {
       class: "flow-btn-ghost",
       type: "button",
@@ -146,6 +198,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       "div",
       { class: "flow-popover-header" },
       title,
+      titleLock,
       logButton,
       prefsButton,
       closeButton,
@@ -269,6 +322,33 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       "data-flow-action": "stop",
     });
     stopButton.append(icon(doc, "stop", 18));
+    // The emergency exit (FR-5): visible only while a focus interval
+    // is locked, and completed only by holding it for the full 3 s —
+    // a click (or any early release) never ends a session.
+    holdButton = htmlEl(doc, "button", {
+      class: "flow-btn-hold",
+      type: "button",
+      title: getString("commitment-hold-hint"),
+      "aria-label": getString("commitment-hold"),
+      "data-flow-action": "hold",
+    });
+    holdButton.append(
+      icon(doc, "exit", 18),
+      htmlEl(doc, "span", { class: "flow-hold-fill" }),
+    );
+    holdButton.addEventListener("pointerdown", startHold);
+    holdButton.addEventListener("pointerup", cancelHold);
+    holdButton.addEventListener("pointerleave", cancelHold);
+    holdButton.addEventListener("pointercancel", cancelHold);
+    holdButton.addEventListener("keydown", (event: KeyboardEvent) => {
+      if (event.key === " " || event.key === "Enter") {
+        // No native click activation — the hold, not a press, ends it.
+        event.preventDefault();
+        startHold();
+      }
+    });
+    holdButton.addEventListener("keyup", cancelHold);
+    holdButton.addEventListener("blur", cancelHold);
     const controls = htmlEl(
       doc,
       "div",
@@ -276,6 +356,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       skipButton,
       mainButton,
       stopButton,
+      holdButton,
     );
 
     // The soundscape strip (§2.2 item 7) closes the timer view; the
@@ -317,8 +398,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     const phase = target
       .closest("[data-flow-phase]")
       ?.getAttribute("data-flow-phase");
+    // Defense in depth (FR-5): the locked state is also reflected on the
+    // controls themselves, but every path that could end a focus
+    // interval early re-checks the lock here.
+    const locked = isFocusLocked(timer);
     if (phase === "focus" || phase === "shortBreak" || phase === "longBreak") {
-      timer.startPhase(phase);
+      // Switching intervals mid-focus behaves exactly like skip — the
+      // commitment lock gates it the same way.
+      if (!locked) {
+        timer.startPhase(phase);
+      }
       return;
     }
     switch (action) {
@@ -326,10 +415,18 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         toggleRun();
         break;
       case "skip":
-        timer.skip();
+        if (!locked) {
+          timer.skip();
+        }
         break;
       case "stop":
-        timer.reset();
+        if (!locked) {
+          timer.reset();
+        }
+        break;
+      case "hold":
+        // Press-and-hold only (FR-5): the button's pointer/key handlers
+        // own the hold; a click is always an early release and cancels.
         break;
       case "preferences":
         openPreferences();
@@ -414,6 +511,70 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   }
 
   // ------------------------------------------------------------------
+  // The emergency hold (FR-5 / #10): 3 seconds, deliberately slow
+  // ------------------------------------------------------------------
+
+  /**
+   * Start the hold: press (pointer or Space/Enter) begins it, and the
+   * window timer alone decides when it completes — the fill animation
+   * is decoration, never the mechanism (prefers-reduced-motion keeps
+   * the hold working with the animation off). The button's title and
+   * aria-label carry the requirement up front.
+   */
+  function startHold(): void {
+    if (holdActive || !isFocusLocked(timer)) {
+      return;
+    }
+    holdActive = true;
+    holdButton.setAttribute("data-flow-hold", "active");
+    holdHandle = win.setTimeout(() => {
+      finishHold();
+    }, holdMs);
+  }
+
+  /** Let go early (release, leave, key up, focus loss, close, unlock). */
+  function cancelHold(): void {
+    if (!holdActive) {
+      return;
+    }
+    holdActive = false;
+    if (holdHandle !== null) {
+      win.clearTimeout(holdHandle);
+      holdHandle = null;
+    }
+    holdButton.removeAttribute("data-flow-hold");
+  }
+
+  /**
+   * The full 3 s elapsed: end the interval honestly. The record is
+   * marked broken *before* `reset()` — the marker rides the phaseChange
+   * the engine emits while leaving the interval — and the quiet toast
+   * reports what was actually logged. If the interval completed during
+   * the hold, it ended on its own: nothing to break, nothing to reset.
+   */
+  function finishHold(): void {
+    if (!holdActive) {
+      return;
+    }
+    cancelHold();
+    if (!isFocusLocked(timer)) {
+      return;
+    }
+    const { elapsedMs } = timer.getSnapshot();
+    session?.markNextSessionBroken();
+    timer.reset();
+    if (getPref("toastNotifications")) {
+      showFlowToast({
+        win,
+        title: getString("commitment-broken-toast-title"),
+        body: getString("commitment-broken-toast-body", {
+          args: { minutes: Math.round((elapsedMs / 60_000) * 10) / 10 },
+        }),
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------
   // Keyboard (§2.2): Space / ArrowRight / Esc / focus trap
   // ------------------------------------------------------------------
 
@@ -434,7 +595,12 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     const onTimerView = panel.getAttribute("data-flow-view") === "timer";
     if (event.key === "ArrowRight" && !interactive && onTimerView) {
       event.preventDefault();
-      timer.skip();
+      // Commitment lock (FR-5): the skip key is inert while focus is
+      // locked — swallowed, not merely ignored, so the key cannot drift
+      // focus out of the trap. Only the 3-second hold ends the interval.
+      if (!isFocusLocked(timer)) {
+        timer.skip();
+      }
       return;
     }
     if (
@@ -493,8 +659,20 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     const cfg = timer.getConfig();
     const flowState: FlowState = flowStateOf(snapshot.phase, snapshot.status);
     const idle = snapshot.status === "idle";
+    const locked = isFocusLocked(timer);
 
     panel.setAttribute("data-flow-state", flowState);
+    // One attribute carries the commitment lock (FR-5) for every surface
+    // CSS manages: the hidden stop, the revealed hold button, the header
+    // lock glyph. Any transition that unlocks also cancels an in-flight
+    // hold — the interval ended on its own, so there is nothing left to
+    // exit.
+    if (locked) {
+      panel.setAttribute("data-flow-commitment", "true");
+    } else {
+      panel.removeAttribute("data-flow-commitment");
+      cancelHold();
+    }
 
     // Header
     title.textContent = getString(
@@ -546,11 +724,17 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         "aria-pressed",
         String(!idle && snapshot.phase === phase),
       );
+      // Locked focus gates the switcher too (FR-5): switching intervals
+      // mid-focus ends the focus early — the same lock as skip / stop.
+      button.disabled = locked;
     }
 
     // Controls
-    skipButton.disabled = idle;
-    stopButton.disabled = idle;
+    skipButton.disabled = idle || locked;
+    stopButton.disabled = idle || locked;
+    // The hold exists only while locked — disabled otherwise so the
+    // focus trap (button:not([disabled])) never targets a hidden control.
+    holdButton.disabled = !locked;
     if (idle) {
       mainButton.setAttribute("aria-label", getString("control-start"));
       mainButton.title = getString("control-start");
@@ -646,6 +830,9 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     if (!panel) {
       return;
     }
+    // An in-flight hold dies with the popover (FR-5): closing is a
+    // release, not a held decision.
+    cancelHold();
     timer.off("tick", applyState);
     timer.off("phaseChange", applyState);
     timer.off("statusChange", applyState);
