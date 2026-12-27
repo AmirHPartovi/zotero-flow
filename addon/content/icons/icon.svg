@@ -1,10 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none">
-  <circle cx="8" cy="8" r="6.3" stroke="context-stroke" stroke-width="1.4" />
-  <path
-    d="M8 4.9V8l2.2 1.5"
-    stroke="context-stroke"
-    stroke-width="1.4"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <clipPath id="flow-disc">
+      <circle cx="128" cy="128" r="104" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#flow-disc)">
+    <!-- Layered flow bands, light (top) to dark (bottom). Band 1 floods the
+         whole disc; each lower band's crest is its upper boundary, so the
+         bands tile with no gaps (undulating, alternating crests). -->
+    <rect x="-4" y="-4" width="264" height="264" fill="#E4A9A3" />
+    <path d="M0 82 C 60 96 110 62 170 76 C 205 84 232 68 256 78 L 256 260 L 0 260 Z" fill="#DE8A85" />
+    <path d="M0 116 C 72 100 148 134 256 112 L 256 260 L 0 260 Z" fill="#D25850" />
+    <path d="M0 148 C 62 166 158 136 256 146 L 256 260 L 0 260 Z" fill="#CC2936" />
+    <path d="M0 186 C 80 168 168 204 256 182 L 256 260 L 0 260 Z" fill="#8E1D24" />
+    <!-- Soft separation under each band's crest. -->
+    <g fill="none" stroke="#5A1216" stroke-opacity="0.2" stroke-width="3">
+      <path d="M0 82 C 60 96 110 62 170 76 C 205 84 232 68 256 78" />
+      <path d="M0 116 C 72 100 148 134 256 112" />
+      <path d="M0 148 C 62 166 158 136 256 146" />
+      <path d="M0 186 C 80 168 168 204 256 182" />
+    </g>
+  </g>
+  <!-- The Z: hard offset shadow for depth (filter-free, renders identically
+       everywhere). Sits from band 2 down to band 5 for strong contrast. -->
+  <path d="M94 99 H 162 L 94 181 H 162" fill="none" stroke="#5A1216" stroke-opacity="0.45"
+    stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M94 94 H 162 L 94 176 H 162" fill="none" stroke="#FFFFFF"
+    stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
 </svg>
