@@ -58,3 +58,30 @@ sound-waves = Waves
 sound-wind = Wind
 sound-crickets = Night crickets
 sound-keyboard = Keyboard café
+
+# Session log view (FR-8 / #13 item 4)
+log-title = Session log
+log-month-prev = Previous month
+log-month-next = Next month
+log-empty = No sessions logged this month
+log-day-today = Today
+log-day-yesterday = Yesterday
+log-day-summary = { $minutes } min focus · { $count ->
+    [one] { $count } session
+   *[other] { $count } sessions
+  }
+log-row-aria = { $type } — { $time }, { $minutes } min
+log-edit = Edit
+log-delete = Delete
+log-delete-confirm = Delete for good?
+log-save = Save
+log-cancel = Cancel
+log-add = Add session
+log-field-start = Start
+log-field-minutes = Duration (minutes)
+log-field-tags = Tags
+log-tags-placeholder = tags, comma-separated
+log-detail-planned = planned { $minutes } min
+log-detail-interrupted = { $minutes } min interrupted
+log-detail-completed = completed
+log-detail-ended-early = ended early

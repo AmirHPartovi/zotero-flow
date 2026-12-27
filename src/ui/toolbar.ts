@@ -61,6 +61,8 @@ export function registerTimerUI(win: _ZoteroTypes.MainWindow): void {
     engine: (addon.api.sound?.engine ?? null) as MixerHost | null,
     // The task row feeds the session log's note (FR-1 / #13).
     session: addon.api.session ?? null,
+    // The log view reads and edits the same service (FR-8 / #13 item 4).
+    log: addon.api.session ?? null,
   });
   let chipButton: Element | null = null;
   const chip = createTimerChip({

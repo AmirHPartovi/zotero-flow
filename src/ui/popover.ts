@@ -3,6 +3,11 @@ import { type PomodoroTimer, type TimerPhase } from "../core/timer";
 import { getString } from "../utils/locale";
 import { createSoundscapeUI, type MixerHost, type SoundscapeUI } from "./mixer";
 import {
+  createLogView,
+  type LogViewUI,
+  type SessionLogSource,
+} from "./logview";
+import {
   dashOffset,
   flowStateOf,
   formatCountdown,
@@ -23,10 +28,10 @@ import {
  * window document, removed on close. Keyboard: Space pause/resume,
  * ArrowRight skip, Esc close, Tab trapped inside (focus trap).
  *
- * The popover has two pages (§2.4 "popover tab from the soundscape
- * strip"): the timer view and the mixer view — exactly one is attached
- * to the panel at a time, so the focus trap and tab order always
- * match what is on screen.
+ * The popover has three pages (§2.4 "popover tab from the soundscape
+ * strip" + §2.5): the timer view, the mixer view and the session log
+ * view — exactly one is attached to the panel at a time, so the focus
+ * trap and tab order always match what is on screen.
  */
 
 const RING_SIZE = 120;
@@ -39,6 +44,8 @@ export interface TimerPopoverOptions {
   engine?: MixerHost | null;
   /** The session-log sink fed by the task row (FR-1 / #13). */
   session?: TaskRowSink | null;
+  /** The log view's data source (FR-8 / #13 item 4). */
+  log?: SessionLogSource | null;
 }
 
 export interface TimerPopover {
@@ -72,7 +79,7 @@ const PHASE_LABEL_KEY = {
 } as const;
 
 export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
-  const { win, timer, engine = null, session = null } = options;
+  const { win, timer, engine = null, session = null, log = null } = options;
   const doc = win.document;
   const { radius: ringRadius, circumference: ringLength } = ringGeometry(
     RING_SIZE,
@@ -84,6 +91,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let previouslyFocused: Element | null = null;
   let timerView: HTMLElement;
   let soundscapeUI: SoundscapeUI;
+  let logView: LogViewUI;
 
   // ------------------------------------------------------------------
   // DOM (built lazily on first open)
@@ -109,6 +117,14 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     });
 
     title = htmlEl(doc, "div", { class: "flow-popover-title" });
+    const logButton = htmlEl(doc, "button", {
+      class: "flow-btn-ghost",
+      type: "button",
+      title: getString("log-title"),
+      "aria-label": getString("log-title"),
+      "data-flow-action": "log",
+    });
+    logButton.append(icon(doc, "history", 16));
     const prefsButton = htmlEl(doc, "button", {
       class: "flow-btn-ghost",
       type: "button",
@@ -130,6 +146,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       "div",
       { class: "flow-popover-header" },
       title,
+      logButton,
       prefsButton,
       closeButton,
     );
@@ -264,6 +281,9 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     // The soundscape strip (§2.2 item 7) closes the timer view; the
     // mixer view it opens is the popover's second page (§2.4).
     soundscapeUI = createSoundscapeUI({ doc, engine });
+    // The session log view (§2.5) is the third page; its source is the
+    // session service passed by the toolbar (FR-8 / #13 item 4).
+    logView = createLogView({ doc, source: log });
 
     timerView = htmlEl(
       doc,
@@ -320,6 +340,9 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       case "mixer":
         showView("mixer");
         break;
+      case "log":
+        showView("log");
+        break;
       case "back":
         showView("timer");
         break;
@@ -329,12 +352,12 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   }
 
   // ------------------------------------------------------------------
-  // Views (§2.4): the timer page and the mixer page — exactly one
-  // attached at a time, so tab order and the focus trap always match
-  // the visible page.
+  // Views (§2.4–§2.5): the timer page, the mixer page and the log
+  // page — exactly one attached at a time, so tab order and the focus
+  // trap always match the visible page.
   // ------------------------------------------------------------------
 
-  function showView(name: "timer" | "mixer"): void {
+  function showView(name: "timer" | "mixer" | "log"): void {
     if (!panel) {
       return;
     }
@@ -345,6 +368,17 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       soundscapeUI.sync();
       (
         soundscapeUI.view.querySelector(
+          '[data-flow-action="back"]',
+        ) as HTMLElement | null
+      )?.focus();
+      return;
+    }
+    if (name === "log") {
+      panel.replaceChildren(logView.view);
+      panel.setAttribute("aria-label", getString("log-title"));
+      logView.sync();
+      (
+        logView.view.querySelector(
           '[data-flow-action="back"]',
         ) as HTMLElement | null
       )?.focus();
@@ -394,12 +428,20 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     }
     const target = event.target as HTMLElement;
     const interactive = target.closest("button, input");
-    if (event.key === "ArrowRight" && !interactive) {
+    // Space and ArrowRight drive the engine only on the timer page —
+    // the page actually on screen owns its keys, the same parity rule
+    // the focus trap applies to tab order.
+    const onTimerView = panel.getAttribute("data-flow-view") === "timer";
+    if (event.key === "ArrowRight" && !interactive && onTimerView) {
       event.preventDefault();
       timer.skip();
       return;
     }
-    if ((event.key === " " || event.code === "Space") && !interactive) {
+    if (
+      (event.key === " " || event.code === "Space") &&
+      !interactive &&
+      onTimerView
+    ) {
       event.preventDefault();
       toggleRun();
       return;
@@ -464,9 +506,9 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
             ? "popover-title-short-break"
             : "popover-title-long-break",
     );
-    // While the mixer page is attached, the panel carries the mixer's
-    // label (set by showView) — engine events must not rewrite it.
-    if (panel.getAttribute("data-flow-view") !== "mixer") {
+    // While the mixer or log page is attached, the panel carries that
+    // page's label (set by showView) — engine events must not rewrite it.
+    if (panel.getAttribute("data-flow-view") === "timer") {
       panel.setAttribute("aria-label", title.textContent);
     }
 
