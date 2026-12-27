@@ -2,6 +2,7 @@ import { config } from "../package.json";
 import hooks from "./hooks";
 import type { PomodoroTimer } from "./core/timer";
 import type { SoundService } from "./sound/sound-service";
+import type { SessionService } from "./store/session-service";
 import type { Notifier } from "./ui/notifications";
 import { createZToolkit } from "./utils/ztoolkit";
 
@@ -27,6 +28,8 @@ class Addon {
     sound?: SoundService;
     /** Interval-end toast + system notifications (FR-3 / #7). */
     notifier?: Notifier;
+    /** Session logging wired to the engine (FR-1 / #13). */
+    session?: SessionService;
   };
 
   constructor() {

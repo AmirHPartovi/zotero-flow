@@ -1,4 +1,4 @@
-import type { TimerPhaseChangeEvent } from "../core/timer";
+import type { PomodoroTimer, TimerPhaseChangeEvent } from "../core/timer";
 import { getPref } from "./prefs";
 import {
   appendSession,
@@ -10,13 +10,12 @@ import {
 
 /**
  * The engine → session-log link (FR-1's "at each interval end: log the
- * session") — implemented but NOT yet wired (the #13 ground-truth
- * audit): nothing subscribes this singleton to the production engine
- * yet, so the running plugin writes no sessions-*.jsonl records.
- * Wiring it is #13's item 1 — subscribe `onPhaseLeft`/`onPhaseStarted`
- * to the timer's `phaseChange` in `onStartup`, expose the singleton on
- * `Zotero.Flow.api`, and feed the popover's task row into
- * `currentTask`. The contract, for when it is wired:
+ * session") — wired per the #13 audit's item 1: the singleton is
+ * attached to the production engine in `onStartup`
+ * (`sessionService.attach(timer)`, before `restoreTimer` so the
+ * "restored" event stamps the resumed interval's wall-clock start) and
+ * exposed as `Zotero.Flow.api.session`. The popover's task row feeds
+ * `currentTask` — recorded as each session's note.
  *
  * - `onPhaseStarted` stamps the wall-clock start of the new interval
  *   (startedAt/endedAt are wall time; actualMinutes comes from the
@@ -25,6 +24,9 @@ import {
  *   intervals always log; abandoned ones (skip / stop) log once they
  *   consumed at least a minute of engine time, so a stray click never
  *   pollutes the log.
+ * - Writes are serialized (line appends never interleave) and awaited
+ *   by `flush` — a failed append is logged, never thrown into the
+ *   engine.
  *
  * Phase 2 extends this with item/collection linking, tags and
  * interruption tracking; the record schema already has the fields.
@@ -63,21 +65,76 @@ export function computeDayWindow(now: Date, dayStartHour: number): DayWindow {
   return { start, end: new Date(start.getTime() + 24 * 3_600_000) };
 }
 
-class SessionService {
+/** Constructor options — production defaults cover the field. */
+export interface SessionServiceOptions {
+  /**
+   * Directory override for the log store — the acceptance tests point
+   * the service at a throwaway directory; production (and the
+   * singleton) use the default `[profile]/zotero-flow`.
+   */
+  dir?: string;
+}
+
+export class SessionService {
   /** The popover's task-row text — recorded as each focus session's note. */
   public currentTask = "";
 
   /** Wall-clock start of the current interval (null while idle). */
   private phaseStartedAt: number | null = null;
 
-  /** Call on every phaseChange: stamps the new interval's wall-clock start. */
+  /** The attached engine, while the subscription is live. */
+  private timer: PomodoroTimer | null = null;
+
+  /** Directory override (tests); undefined = `[profile]/zotero-flow`. */
+  private readonly dir?: string;
+
+  /** Serialized tail of queued log writes (see `flush`). */
+  private writes: Promise<void> = Promise.resolve();
+
+  /**
+   * The engine's phaseChange, in the order that keeps the stamp
+   * honest: the interval being left is logged *before* the new one's
+   * wall-clock start overwrites `phaseStartedAt`.
+   */
+  private readonly onPhaseChange = (event: TimerPhaseChangeEvent): void => {
+    this.onPhaseLeft(event);
+    this.onPhaseStarted(event);
+  };
+
+  constructor(options: SessionServiceOptions = {}) {
+    this.dir = options.dir;
+  }
+
+  /**
+   * Subscribe to the engine's `phaseChange` (#13 item 1). Returns
+   * `this`, so `onStartup` wires and exposes in one line:
+   * `addon.api.session = sessionService.attach(timer)`.
+   */
+  public attach(timer: PomodoroTimer): this {
+    this.dispose();
+    this.timer = timer;
+    timer.on("phaseChange", this.onPhaseChange);
+    return this;
+  }
+
+  /**
+   * Drop the engine subscription and stamp (shutdown path). Queued
+   * log writes are not cancelled — they finish on their own.
+   */
+  public dispose(): void {
+    this.timer?.off("phaseChange", this.onPhaseChange);
+    this.timer = null;
+    this.phaseStartedAt = null;
+  }
+
+  /** Stamps the new interval's wall-clock start (null = idle). */
   onPhaseStarted(event: TimerPhaseChangeEvent): void {
     this.phaseStartedAt = event.to === null ? null : Date.now();
   }
 
   /**
-   * Call on every phaseChange: converts the interval being left into a
-   * session record (when it qualifies) and appends it to the log.
+   * Converts the interval being left into a session record (when it
+   * qualifies) and queues its append to the log.
    */
   onPhaseLeft(event: TimerPhaseChangeEvent): void {
     if (
@@ -113,9 +170,21 @@ class SessionService {
       note: this.currentTask.trim(),
       commitmentMode: getPref("commitmentMode"),
     };
-    void appendSession(record).catch((error: unknown) => {
-      ztoolkit.log(`Failed to append session: ${String(error)}`);
-    });
+    // Serialized: appends to the same monthly file never interleave,
+    // and `flush` has a single tail to await.
+    const write = async (): Promise<void> => {
+      try {
+        await appendSession(record, this.dir);
+      } catch (error) {
+        ztoolkit.log(`Failed to append session: ${String(error)}`);
+      }
+    };
+    this.writes = this.writes.then(write);
+  }
+
+  /** Await every queued log write (the acceptance tests' determinism). */
+  public async flush(): Promise<void> {
+    await this.writes;
   }
 
   /** Today's focus totals for the popover footer (FR-2). */
@@ -124,7 +193,7 @@ class SessionService {
       new Date(),
       getPref("dayStartHour"),
     );
-    const sessions = await getSessionsBetween(start, end);
+    const sessions = await getSessionsBetween(start, end, this.dir);
     let focusMinutes = 0;
     let completedFocusSessions = 0;
     for (const session of sessions) {
@@ -143,4 +212,8 @@ class SessionService {
   }
 }
 
+/**
+ * The production singleton — attached to the engine in `onStartup`
+ * (`src/hooks.ts`) and exposed as `Zotero.Flow.api.session`.
+ */
 export const sessionService = new SessionService();
