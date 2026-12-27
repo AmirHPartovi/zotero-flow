@@ -45,6 +45,8 @@ prefpane-mute-all =
     .label = Mute all sounds
 
 prefpane-section-behavior = Behavior
+prefpane-commitment =
+    .label = Commitment mode — lock skip & stop during focus
 prefpane-title-countdown =
     .label = Show the countdown in the window title
 prefpane-toast-notifications =
@@ -52,8 +54,7 @@ prefpane-toast-notifications =
 prefpane-system-notifications =
     .label = System notification when an interval ends
 prefpane-placeholder-behavior-p2 =
-    Commitment default, daily goal and day start — arriving with
-    Phase 2.
+    Daily goal and day start — arriving with the rest of Phase 2.
 
 prefpane-section-shortcuts = Keyboard shortcuts
 prefpane-shortcuts-hint =
