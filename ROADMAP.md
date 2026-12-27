@@ -30,7 +30,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 - [x] Scaffold from [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) (TypeScript + esbuild via the `zotero-plugin` build tool)
 - [x] `manifest.json` with `applications.zotero` block: `strict_min_version: "7.0"`, `strict_max_version: "11.*"`, update URL
 - [x] CI (GitHub Actions): lint → typecheck → unit tests → build XPI; smoke-install job for Z7 + latest stable
-- [x] Release pipeline: tag → build → GitHub Release + JSON update manifest on `gh-pages`
+- [x] Release pipeline: tag → build → GitHub Release + JSON update manifest on `gh-pages` (the workflow is on main, but the first release is still untagged — exercising it is #2's remaining acceptance)
 - [x] Preferences skeleton (register a pane via `Zotero.PreferencePanes.register`)
 - [x] Fluent i18n skeleton (`locale/en-US/*.ftl`)
 - [x] Repo hygiene: issue templates, `CONTRIBUTING.md`, code of conduct
@@ -132,7 +132,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 ## Out of scope (and why)
 
 | Idea | Why not |
-|------|---------|
+|------|----------|
 | App / website blocking | An OS-level job, not something a Zotero plugin can or should do. We ship zen mode + interruption logging instead. |
 | Cloud sync (iCloud-style) | Local-first by principle; JSON backup/restore covers portability. |
 | Apple Watch / phone widgets | No Zotero there. The reader HUD and toolbar chip are our "always visible" surfaces. |
@@ -141,7 +141,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 ## Risks & mitigations
 
 | Risk | Mitigation |
-|------|------------|
+|------|----------|
 | Reader internals (`_iframe`, DOM selectors) are not a stable public API and may change in Zotero 9+ | Isolate all reader access behind `ScrollerService`; feature-detect selectors; degrade gracefully with a notice; watch the [zotero-dev](https://groups.google.com/g/zotero-dev) list |
 | Audio playback in a chrome-privileged window is undocumented | 1-day spike in P1 with a fallback chain (see [architecture](docs/ARCHITECTURE.md#7-known-risks--spikes)) |
 | Zotero's new faster major-release cadence (8 → 9 → 10 → …) | Wide compatibility range in manifest, CI smoke matrix per supported major, avoid internal APIs except behind feature-detected shims |
