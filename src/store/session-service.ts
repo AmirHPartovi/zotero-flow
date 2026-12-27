@@ -4,6 +4,13 @@ import type {
   TimerStatusChangeEvent,
   TimerTickEvent,
 } from "../core/timer";
+import {
+  computeDailyBuckets,
+  computeStreaks,
+  dayKey,
+  type GoalConfig,
+  type StreakInfo,
+} from "../stats/aggregate";
 import { getPref } from "./prefs";
 import { InterruptionTracker } from "./interruptions";
 import {
@@ -107,6 +114,42 @@ export interface SessionServiceOptions {
    * wall clock (`Date.now`) either way.
    */
   now?: () => number;
+}
+
+/**
+ * The goal/streak snapshot the popover footer and the chip tooltip
+ * render (FR-6 / #11): today's honest progress plus streaks derived
+ * from the log — never a stored counter.
+ */
+export interface GoalSnapshot {
+  /** Σ focus minutes today (one decimal, the record convention). */
+  readonly focusMinutes: number;
+  /** Completed focus sessions today (the "pomodoro" count). */
+  readonly completedFocusSessions: number;
+  readonly streak: StreakInfo;
+}
+
+/** The rolling window streaks are computed over (the honest horizon). */
+const STREAK_WINDOW_DAYS = 370;
+
+/** The goal as configured in prefs, clamped to sane values (FR-6). */
+function readGoalConfig(): GoalConfig {
+  const minutes = Number(getPref("goalMinutes"));
+  const sessions = Number(getPref("goalSessions"));
+  return {
+    mode: getPref("goalMode") === "sessions" ? "sessions" : "minutes",
+    minutes: Number.isFinite(minutes) && minutes >= 1 ? minutes : 120,
+    sessions: Number.isFinite(sessions) && sessions >= 1 ? sessions : 8,
+  };
+}
+
+/** `dayStartHour` clamped to the FR-6 range (00:00–06:00). */
+function readDayStartHour(): number {
+  const hour = Number(getPref("dayStartHour"));
+  if (Number.isFinite(hour)) {
+    return Math.min(6, Math.max(0, Math.round(hour)));
+  }
+  return 0;
 }
 
 export class SessionService {
@@ -317,7 +360,9 @@ export class SessionService {
     this.interruptions.noteWindowFocus(this.now());
   }
 
-  /** Today's focus totals for the popover footer (FR-2). */
+  /**
+   * Today's focus totals for the popover footer (FR-2).
+   */
   public async getTodayStats(): Promise<TodayStats> {
     const { start, end } = computeDayWindow(
       new Date(),
@@ -338,6 +383,37 @@ export class SessionService {
     return {
       focusMinutes: Math.round(focusMinutes * 10) / 10,
       completedFocusSessions,
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // The daily-goal snapshot (FR-6 / #11)
+  // ------------------------------------------------------------------
+
+  /**
+   * Today's goal progress and the streaks, derived from the log
+   * (FR-6): reads the rolling-year window (a year is the documented
+   * streak horizon), buckets focus records into local days at the
+   * configured `dayStartHour`, and counts. Any edit / delete / manual
+   * add is reflected on the next call — there is no stored counter to
+   * drift, and the moment today's goal is met, today joins the run.
+   */
+  public async getGoalSnapshot(): Promise<GoalSnapshot> {
+    const goal = readGoalConfig();
+    const dayStartHour = readDayStartHour();
+    const now = new Date();
+    const records = await getSessionsBetween(
+      new Date(now.getTime() - STREAK_WINDOW_DAYS * 86_400_000),
+      now,
+      this.dir,
+    );
+    const buckets = computeDailyBuckets(records, dayStartHour);
+    const streak = computeStreaks(buckets, goal, now, dayStartHour);
+    const today = buckets.get(dayKey(now, dayStartHour));
+    return {
+      focusMinutes: Math.round((today?.focusMinutes ?? 0) * 10) / 10,
+      completedFocusSessions: today?.completedFocusSessions ?? 0,
+      streak,
     };
   }
 
