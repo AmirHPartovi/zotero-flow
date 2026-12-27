@@ -1,5 +1,11 @@
-import type { PomodoroTimer, TimerPhaseChangeEvent } from "../core/timer";
+import type {
+  PomodoroTimer,
+  TimerPhaseChangeEvent,
+  TimerStatusChangeEvent,
+  TimerTickEvent,
+} from "../core/timer";
 import { getPref } from "./prefs";
+import { InterruptionTracker } from "./interruptions";
 import {
   appendSession,
   createSessionId,
@@ -28,8 +34,12 @@ import {
  *   by `flush` — a failed append is logged, never thrown into the
  *   engine.
  *
- * Phase 2 extends this with item/collection linking, tags and
- * interruption tracking; the record schema already has the fields.
+ * Interruption tracking (#13 item 3 / FR-8) rides along: the pure
+ * `InterruptionTracker` (`interruptions.ts`) absorbs an engagement
+ * sample on every engine tick (1 Hz — no extra timers; sampling stops
+ * with the ticks) plus the window focus events forwarded by
+ * `focus-watch.ts`, and `onPhaseLeft` folds the away time into the
+ * focus record's `interruptionsMinutes`.
  */
 
 /** Below this, an abandoned interval is noise, not a session. */
@@ -73,6 +83,22 @@ export interface SessionServiceOptions {
    * singleton) use the default `[profile]/zotero-flow`.
    */
   dir?: string;
+  /**
+   * Engagement sampler for interruption tracking (#13 item 3):
+   * `true` = a Zotero window is the application's active window,
+   * `false` = the user is elsewhere, `undefined` = no sample
+   * available (that tick is skipped; the window events keep the
+   * accounting alive). Defaults to the feature-detected
+   * `Services.focus.activeWindow != null` (`defaultSampleEngaged`).
+   * Tests inject a scripted sampler for determinism.
+   */
+  sampleEngaged?: () => boolean | undefined;
+  /**
+   * Injectable clock for the interruption accounting — the acceptance
+   * tests drive it on a ManualClock. Record timestamps stay on the
+   * wall clock (`Date.now`) either way.
+   */
+  now?: () => number;
 }
 
 export class SessionService {
@@ -88,6 +114,15 @@ export class SessionService {
   /** Directory override (tests); undefined = `[profile]/zotero-flow`. */
   private readonly dir?: string;
 
+  /** Away-time accounting for the current focus interval (FR-8). */
+  private readonly interruptions = new InterruptionTracker();
+
+  /** Engagement sampler (see `SessionServiceOptions.sampleEngaged`). */
+  private readonly sampleEngaged: () => boolean | undefined;
+
+  /** Clock for the interruption accounting (tests: ManualClock). */
+  private readonly now: () => number;
+
   /** Serialized tail of queued log writes (see `flush`). */
   private writes: Promise<void> = Promise.resolve();
 
@@ -101,35 +136,79 @@ export class SessionService {
     this.onPhaseStarted(event);
   };
 
+  /** 1 Hz engagement sample while a focus interval runs (FR-8). */
+  private readonly onTick = (event: TimerTickEvent): void => {
+    if (event.phase !== "focus" || event.status !== "running") {
+      return;
+    }
+    const engaged = this.sampleEngaged();
+    if (engaged !== undefined) {
+      this.interruptions.noteEngagementSample(this.now(), engaged);
+    }
+  };
+
+  /** Pause freezes / resume re-opens the interruption accounting. */
+  private readonly onStatusChange = (event: TimerStatusChangeEvent): void => {
+    if (event.phase !== "focus") {
+      return;
+    }
+    if (event.to === "paused") {
+      this.interruptions.freeze(this.now());
+    } else if (event.to === "running") {
+      this.interruptions.unfreeze(this.now());
+    }
+  };
+
   constructor(options: SessionServiceOptions = {}) {
     this.dir = options.dir;
+    this.sampleEngaged = options.sampleEngaged ?? defaultSampleEngaged;
+    this.now = options.now ?? Date.now;
   }
 
   /**
-   * Subscribe to the engine's `phaseChange` (#13 item 1). Returns
-   * `this`, so `onStartup` wires and exposes in one line:
+   * Subscribe to the engine's `phaseChange` (#13 item 1) and, for the
+   * interruption accounting, its `tick` and `statusChange` (#13 item
+   * 3). Returns `this`, so `onStartup` wires and exposes in one line:
    * `addon.api.session = sessionService.attach(timer)`.
    */
   public attach(timer: PomodoroTimer): this {
     this.dispose();
     this.timer = timer;
     timer.on("phaseChange", this.onPhaseChange);
+    timer.on("tick", this.onTick);
+    timer.on("statusChange", this.onStatusChange);
     return this;
   }
 
   /**
-   * Drop the engine subscription and stamp (shutdown path). Queued
+   * Drop the engine subscriptions and stamp (shutdown path). Queued
    * log writes are not cancelled — they finish on their own.
    */
   public dispose(): void {
     this.timer?.off("phaseChange", this.onPhaseChange);
+    this.timer?.off("tick", this.onTick);
+    this.timer?.off("statusChange", this.onStatusChange);
     this.timer = null;
     this.phaseStartedAt = null;
+    this.interruptions.stop(this.now());
   }
 
   /** Stamps the new interval's wall-clock start (null = idle). */
   onPhaseStarted(event: TimerPhaseChangeEvent): void {
     this.phaseStartedAt = event.to === null ? null : Date.now();
+    if (event.to === "focus") {
+      this.interruptions.start(this.now());
+      // An interval that begins paused (restored paused, or the
+      // popover's switcher against a disabled auto-start) freezes the
+      // accounting until it is actually resumed.
+      if (this.timer?.getSnapshot().status === "paused") {
+        this.interruptions.freeze(this.now());
+      }
+    } else {
+      // Breaks and idle are not tracked (FR-8: focus intervals only);
+      // this also resets a fresh tracker's state defensively.
+      this.interruptions.stop(this.now());
+    }
   }
 
   /**
@@ -161,7 +240,12 @@ export class SessionService {
       completed,
       // `broken` is the commitment-mode exit marker (FR-5, Phase 2).
       broken: false,
-      interruptionsMinutes: 0,
+      // Away time while this focus interval ran (#13 item 3 / FR-8) —
+      // window-unfocused time beyond the 3 s grace, pause-excluded.
+      interruptionsMinutes:
+        event.from === "focus"
+          ? toMinutes(this.interruptions.stop(this.now()))
+          : 0,
       itemId: "",
       itemTitle: "",
       collectionId: "",
@@ -185,6 +269,16 @@ export class SessionService {
   /** Await every queued log write (the acceptance tests' determinism). */
   public async flush(): Promise<void> {
     await this.writes;
+  }
+
+  /** A Zotero window lost focus — feeds the tracker (focus-watch.ts). */
+  public noteWindowBlur(): void {
+    this.interruptions.noteWindowBlur(this.now());
+  }
+
+  /** A Zotero window regained focus — feeds the tracker (focus-watch.ts). */
+  public noteWindowFocus(): void {
+    this.interruptions.noteWindowFocus(this.now());
   }
 
   /** Today's focus totals for the popover footer (FR-2). */
@@ -217,3 +311,24 @@ export class SessionService {
  * (`src/hooks.ts`) and exposed as `Zotero.Flow.api.session`.
  */
 export const sessionService = new SessionService();
+
+/**
+ * Production engagement sampler (#13 item 3): `Services.focus` reports
+ * the application-level active window — non-null whenever any Zotero
+ * window (main, reader popout, preferences) holds OS focus, and null
+ * while another app has it. Feature-detected: without `Services` the
+ * tracker relies on the window events alone, and `undefined` skips
+ * the sample entirely (a `false` would poison the accounting).
+ */
+function defaultSampleEngaged(): boolean | undefined {
+  const services = (
+    globalThis as typeof globalThis & {
+      Services?: { focus?: { activeWindow?: unknown } };
+    }
+  ).Services;
+  const focus = services?.focus;
+  if (!focus) {
+    return undefined;
+  }
+  return focus.activeWindow != null;
+}
