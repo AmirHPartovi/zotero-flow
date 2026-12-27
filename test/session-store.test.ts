@@ -52,10 +52,7 @@ function record(overrides: Partial<SessionRecord> = {}): SessionRecord {
 }
 
 /** Write a fixed month's file directly (bypassing the append path). */
-async function writeMonth(
-  monthKey: string,
-  text: string,
-): Promise<void> {
+async function writeMonth(monthKey: string, text: string): Promise<void> {
   const path = PathUtils.join(
     sessionDataDir(TEST_DIR),
     `sessions-${monthKey}.jsonl`,
@@ -286,7 +283,10 @@ describe("session store (FR-1 session logging / FR-8 foundation)", function () {
         startedAt: new Date(2026, 8, 20, 9, 0).toISOString(),
         endedAt: new Date(2026, 8, 20, 9, 25).toISOString(),
       });
-      await writeMonth(monthKey, `{{{garbage}}}\n\n${JSON.stringify(source)}\n`);
+      await writeMonth(
+        monthKey,
+        `{{{garbage}}}\n\n${JSON.stringify(source)}\n`,
+      );
       assert.isTrue(
         await updateSession(source, { ...source, note: "rewritten" }, TEST_DIR),
       );
