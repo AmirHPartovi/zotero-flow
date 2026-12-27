@@ -135,6 +135,13 @@ export class SessionService {
   private writes: Promise<void> = Promise.resolve();
 
   /**
+   * One-shot marker for the commitment exit (FR-5 / #10): the next
+   * focus interval that is left logs as broken — see
+   * `markNextSessionBroken`.
+   */
+  private nextSessionBroken = false;
+
+  /**
    * The engine's phaseChange, in the order that keeps the stamp
    * honest: the interval being left is logged *before* the new one's
    * wall-clock start overwrites `phaseStartedAt`.
@@ -201,6 +208,20 @@ export class SessionService {
     this.interruptions.stop(this.now());
   }
 
+  /**
+   * Mark the current focus interval as the deliberate commitment exit
+   * (FR-5 / #10): the record written when the interval is next left gets
+   * `broken: true` and logs *unconditionally* — a 3-second hold is a
+   * decision, so even 20 s of focus is an honest session, not noise (the
+   * MIN_LOGGED_MS floor exists to keep stray clicks out of the log, and
+   * a hold is the opposite of a stray click). One-shot by construction:
+   * `onPhaseLeft` consumes the flag the moment it fires, so a stale
+   * flag can never poison the session after the one it was meant for.
+   */
+  public markNextSessionBroken(): void {
+    this.nextSessionBroken = true;
+  }
+
   /** Stamps the new interval's wall-clock start (null = idle). */
   onPhaseStarted(event: TimerPhaseChangeEvent): void {
     this.phaseStartedAt = event.to === null ? null : Date.now();
@@ -232,7 +253,12 @@ export class SessionService {
       return;
     }
     const completed = event.reason === "completed";
-    if (!completed && event.fromElapsedMs < MIN_LOGGED_MS) {
+    // The commitment exit marker (FR-5): only a focus interval can carry
+    // it (the hold only exists while focus is locked), and the flag is
+    // consumed here regardless — one mark, one interval, never a leak.
+    const broken = this.nextSessionBroken && event.from === "focus";
+    this.nextSessionBroken = false;
+    if (!completed && !broken && event.fromElapsedMs < MIN_LOGGED_MS) {
       return;
     }
     const endedAt = Date.now();
@@ -246,8 +272,10 @@ export class SessionService {
       plannedMinutes: toMinutes(event.fromPlannedMs),
       actualMinutes: toMinutes(event.fromElapsedMs),
       completed,
-      // `broken` is the commitment-mode exit marker (FR-5, Phase 2).
-      broken: false,
+      // `broken` is the commitment-mode exit marker (FR-5): the honest
+      // record of the 3-second hold — the log view renders it with the
+      // danger border, keeps it, never deletes it.
+      broken,
       // Away time while this focus interval ran (#13 item 3 / FR-8) —
       // window-unfocused time beyond the 3 s grace, pause-excluded.
       interruptionsMinutes:
