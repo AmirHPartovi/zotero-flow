@@ -28,7 +28,8 @@ export function flowStateOf(
  * the chip's truncation rule applies — `h:mm` ("1:04:33" → "1:04").
  */
 export function formatCountdown(ms: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));n  const hours = Math.floor(totalSeconds / 3600);
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
   if (hours > 0) {
