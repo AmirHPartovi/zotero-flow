@@ -66,7 +66,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 **Goal:** everything that makes Flow sticky — commitment, goals, streaks and honest session tracking.
 
 **Scope**
-- [ ] Commitment mode: skip/stop locked during focus; emergency exit requires a 3-second hold and marks the session as broken — groundwork on `main`: the `commitmentMode` pref is seeded, every record already carries `commitmentMode` + `broken`, and the log view already renders broken sessions distinctly (danger border — kept, never deleted) (#10)
+- [x] Commitment mode: skip/stop locked during focus; emergency exit requires a 3-second hold and marks the session as broken — landed (#10): the pure `isFocusLocked` guard (pref on + a running-or-paused focus interval — breaks never lock, pausing stays free) gates the popover (skip disabled, stop hidden, switcher disabled), the skip shortcut and the ArrowRight key; the deliberate 3-second press-and-hold ends the interval, logs it `broken: true` unconditionally (even below the one-minute floor — a hold is a decision, not a stray click) with a quiet "ended early · N min logged" toast, and shows the lock glyph on chip + popover; the Behavior pane gains the toggle
 - [ ] Daily goal (minutes or sessions), configurable day start — groundwork on `main`: goal prefs seeded, the day-boundary helper `computeDayWindow` and `getTodayStats` implemented & tested (#11's data path)
 - [ ] Streaks: consecutive goal-met days, always recalculated from the session log
 - [ ] Session ↔ item/collection linking: auto-detect the item in the active reader tab; manual picker; free-text fallback — the record's item/collection snapshot fields exist from day one (#12)
