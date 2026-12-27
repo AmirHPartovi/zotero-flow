@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="addon/content/icons/icon.svg" width="120" alt="Zotero Flow logo" />
+</p>
+
 # Zotero Flow
 
 > A [Flow](https://www.flow.app)-inspired focus & reading companion for Zotero — a Pomodoro timer, streaks and statistics, ambient soundscapes, and auto-scroll — inside the reader where your papers already live.
