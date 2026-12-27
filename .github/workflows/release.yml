@@ -1,14 +1,31 @@
 name: Release
 
-# Issue #2 — publishing pipeline, triggered by pushing a `v*` tag
-# (either cut locally with `npm run release`, or manually:
-#  bump package.json → commit → `git tag vX.Y.Z` → `git push --tags`).
+# Issue #2 — publishing pipeline, triggered by pushing a `v*` tag.
+#
+# TAG/VERSION CONTRACT — the root cause of the broken alpha releases:
+# `zotero-plugin release` derives the release tag from package.json's
+# `version` (`v${version}`), NOT from the git tag that triggered this
+# workflow. When the two diverge, the scaffold silently targets the
+# previous release, sees its XPI already present, skips the upload and
+# exits 0 — leaving the pushed tag's release with nothing but the
+# checksum (exactly what happened to v0.1.0-alpha.1: package.json still
+# said 0.1.0-alpha.0, so the XPI never landed on the new tag).
+#
+# So: bump package.json BEFORE tagging, and push a tag equal to
+# `v${version}`. Cut a release locally with `npm run release`
+# (interactive bump + commit + tag + push), or manually:
+#   1. set "version" in package.json to the new version
+#   2. commit that change
+#   3. `git tag v<version>` → `git push origin v<version>`
+# The guard step below fails fast on any mismatch, and the verification
+# step after the release fails loudly if the XPI is not attached.
 #
 # 1. build the XPI
 # 2. `zotero-plugin release` creates the GitHub Release, attaches the XPI
 #    and a conventional-commit changelog
-# 3. attach a SHA-256 checksum next to the XPI
-# 4. publish update.json / update-beta.json to the `gh-pages` branch —
+# 3. verify the release actually carries the XPI (fail loudly otherwise)
+# 4. attach a SHA-256 checksum next to the XPI
+# 5. publish update.json / update-beta.json to the `gh-pages` branch —
 #    the update feed Zotero polls (see zotero-plugin.config.ts `updateURL`)
 
 on:
@@ -43,12 +60,47 @@ jobs:
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Verify the tag matches package.json's version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "pushed tag: ${TAG}  |  package.json version: ${VERSION}"
+          if [ "${TAG}" != "v${VERSION}" ]; then
+            echo "::error::The pushed tag ${TAG} does not match package.json's version ${VERSION}."
+            echo "::error::zotero-plugin release always publishes the release for v<package.json"
+            echo "::error::version>, not for the pushed tag, so the XPI would land on the wrong"
+            echo "::error::(previous) release. Bump package.json to ${TAG#v}, commit, delete this"
+            echo "::error::tag, then push the matching one — or just run npm run release locally."
+            exit 1
+          fi
+          echo "OK: tag and version match."
+
       - run: npm run build
 
       - name: Create GitHub Release with XPI + changelog
         run: npm run release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify the release carries the XPI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          ASSETS="$(gh release view "${TAG}" --json assets --jq '.assets[].name')"
+          echo "assets on release ${TAG}:"
+          echo "${ASSETS}"
+          if ! echo "${ASSETS}" | grep -qx "zotero-flow.xpi"; then
+            echo "::error::Release ${TAG} does not carry zotero-flow.xpi — the upload was skipped,"
+            echo "::error::most likely because the scaffold targeted a different (older) release."
+            echo "::error::This tag/version pair is inconsistent; delete this tag and re-cut it"
+            echo "::error::after bumping package.json to ${TAG#v}."
+            exit 1
+          fi
+          echo "OK: zotero-flow.xpi is attached to release ${TAG}."
 
       - name: Attach SHA-256 checksum
         env:
@@ -80,7 +132,9 @@ jobs:
           # Only the manifests generated for THIS release are copied; the
           # other channel's manifest keeps its previous content.
           cp -f .scaffold/build/update*.json ./
-          git add update*.json
+          # Serve raw files (no Jekyll processing) on GitHub Pages.
+          touch .nojekyll
+          git add update*.json .nojekyll
           git commit -m "chore: publish update manifests for ${GITHUB_REF_NAME}" \
             || echo "No manifest changes to commit"
-          git push origin gh-pages
+          git push origin gh-pages 
