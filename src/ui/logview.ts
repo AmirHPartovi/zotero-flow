@@ -159,8 +159,9 @@ interface FormValues {
 function readForm(form: Element): FormValues | null {
   const field = (name: string): string =>
     (
-      form.querySelector(`[data-flow-field="${name}"]`) as HTMLInputElement |
-        null
+      form.querySelector(
+        `[data-flow-field="${name}"]`,
+      ) as HTMLInputElement | null
     )?.value ?? "";
   const start = parseDateTime(field("date"), field("time"));
   const minutes = parseMinutes(field("minutes"));
@@ -381,12 +382,7 @@ export function createLogView(options: {
     );
     if (sorted.length === 0 || !source) {
       body.append(
-        htmlEl(
-          doc,
-          "div",
-          { class: "flow-log-empty" },
-          getString("log-empty"),
-        ),
+        htmlEl(doc, "div", { class: "flow-log-empty" }, getString("log-empty")),
       );
     }
 
