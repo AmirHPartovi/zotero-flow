@@ -123,7 +123,7 @@ function registeredPrefKeys(): Set<string> {
  * Zotero's own keyset churn across versions.
  */
 function firstAccelCharKey(doc: Document): Element {
-  const builtin = [...doc.querySelectorAll("keyset keyodifiers][key]")].find(
+  const builtin = [...doc.querySelectorAll("keyset key[modifiers][key]")].find(
     (key) =>
       (key.getAttribute("modifiers") ?? "").includes("accel") &&
       (key.getAttribute("key") ?? "").length === 1,
@@ -327,7 +327,7 @@ describe("preference pane & shortcuts (FR-1–FR-3 / #9)", function () {
   describe("window shortcut keysets", function () {
     afterEach(restoreShortcutPrefs);
 
-    it("registers the production keys with the configured keys", function () {
+    it("registers the production keyset with the configured keys", function () {
       const keyset = doc.getElementById(SHORTCUT_KEYSET_ID);
       assert.isDefined(
         keyset,
