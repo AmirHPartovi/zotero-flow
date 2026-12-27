@@ -19,6 +19,11 @@ import {
   watchTimerPrefs,
 } from "./store/timer-service";
 import { sessionService } from "./store/session-service";
+import {
+  registerFocusWatch,
+  unregisterAllFocusWatch,
+  unregisterFocusWatch,
+} from "./store/focus-watch";
 import { createSoundService } from "./sound/sound-service";
 
 /** Disposer for the timer-pref observer (see onStartup). */
@@ -87,11 +92,15 @@ function onMainWindowLoad(win: _ZoteroTypes.MainWindow): void {
   registerTimerUI(win);
   // #9 global shortcuts (start/pause, skip, popover) at the window.
   registerShortcuts(win);
+  // FR-8 / #13 item 3: this window's focus signals feed the session
+  // log's interruption accounting.
+  registerFocusWatch(win);
 }
 
 function onMainWindowUnload(win: Window): void {
   unregisterShortcuts(win);
   unregisterTimerUI(win);
+  unregisterFocusWatch(win);
 }
 
 /**
@@ -113,6 +122,7 @@ function onShutdown(): void {
   disposeTimerPrefs?.();
   disposeTimerPrefs = null;
   unregisterAllTimerUI();
+  unregisterAllFocusWatch();
   addon.api.notifier?.dispose();
   addon.api.sound?.dispose();
   addon.api.session?.dispose();
