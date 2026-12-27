@@ -59,7 +59,7 @@ Click → popover. The chip never exceeds 92 px (hours shown as `1:04:33` → tr
 
 Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→bottom:
 
-1. Header: interval label ("FOCUS SESSION") + gear (preferences) + close
+1. Header: interval label ("FOCUS SESSION") + history (session log) + gear (preferences) + close
 2. **Task row**: 32 px input, auto-filled with the active item title ("A Survey on Flip Distance"), caret opens item picker; free-text allowed
 3. **Progress ring**: 120 px, 8 px stroke; track `--flow-border`; arc in the state accent; countdown centered (40 px tabular); label under the time ("focus · 3 of 4")
 4. **Session dots**: cycle-length dots, 8 px, 18 px apart; completed = filled accent; current = pulsing outline; future = border only
@@ -77,11 +77,25 @@ Floating, bottom-center of the reader, 40 px tall, drag-to-reposition vertically
 
 Popover tab from the soundscape strip. Grid of sound cards (48 px icon tile + name + volume slider); playing sounds show a 3-bar equalizer animation (static in reduced motion). Master volume pinned at the bottom; "Save mix for focus/break" chips.
 
-### 2.5 Statistics view
+### 2.5 Session log view
+
+The popover's third page, opened by the history glyph in the timer header (§2.2 item 1). Anatomy top→bottom:
+
+1. Header: back chevron + "SESSION LOG" + close
+2. Month navigator: ‹ / › ghost arrows around the month label ("December 2026"); › disabled on the current month
+3. Day groups, newest first — caption ("TODAY", "YESTERDAY", "DEC 25") with the right-aligned focus summary ("55 min focus · 2 sessions"); breaks are listed but never counted
+4. Session rows: type dot (coral focus / teal short / violet long; hollow when the interval ended early) + task note + time range (`14:05–14:30`) + minutes; a broken session carries the danger border (§1.1) — honest, never deleted
+5. A row expands inline: meta (interval, planned, "4.2 min interrupted", outcome) + Edit / Delete — delete is two-step ("Delete for good?")
+6. Edit form: task, tags (comma-separated), start (date + time), duration — Save rewrites the month atomically; an invalid edit keeps the form open; Cancel collapses
+7. Footer "＋ Add session" dashed pill → the same form, defaulting to now / 25 min — sessions completed away from Zotero, counted toward the day's totals like any logged focus
+
+Empty month: one calm line — "No sessions logged this month." Keyboard: the §2.2 semantics apply per page — `Space`/`→` drive the timer only on the timer page; the focus trap scopes to the visible page.
+
+### 2.6 Statistics view
 
 Per wireframe: header + range segmented control (Today/Week/Month/All) → KPI row (3 cards) → tag-colored bar chart → heatmap → per-collection table → per-item table → export row (CSV primary, JSON backup secondary). Empty state: a single calm line — "No sessions yet. Your first focus is one click away."
 
-### 2.6 Preference pane
+### 2.7 Preference pane
 
 Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metronome, soundscapes, master) · **Auto-scroll** (default speed, presets, autopilot toggle) · **Behavior** (commitment default, notifications, window-title countdown, day start) · **Data** (folder link, export/import). Standard Zotero pane styling; our tokens only for the accent.
 
