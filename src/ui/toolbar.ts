@@ -3,7 +3,11 @@ import type { PomodoroTimer } from "../core/timer";
 import { isFocusLocked } from "../store/prefs";
 import { getString } from "../utils/locale";
 import { type MixerHost } from "./mixer";
-import { createTimerPopover, type TimerPopover } from "./popover";
+import {
+  createTimerPopover,
+  type GoalStatsSource,
+  type TimerPopover,
+} from "./popover";
 import { WindowTitleCountdown } from "./title-countdown";
 import {
   dashOffset,
@@ -65,11 +69,14 @@ export function registerTimerUI(win: _ZoteroTypes.MainWindow): void {
     session: addon.api.session ?? null,
     // The log view reads and edits the same service (FR-8 / #13 item 4).
     log: addon.api.session ?? null,
+    // The goal footer reads the same service (FR-6 / #11).
+    stats: addon.api.session ?? null,
   });
   let chipButton: Element | null = null;
   const chip = createTimerChip({
     doc: win.document,
     timer,
+    stats: addon.api.session ?? null,
     onCommand: () => {
       if (chipButton) {
         popover.toggle(chipButton);
@@ -164,6 +171,8 @@ export interface TimerChipOptions {
   host?: Element;
   /** `command` handler — popover toggle in production. */
   onCommand?: () => void;
+  /** The goal/streak provider behind the tooltip's streak line (FR-6). */
+  stats?: GoalStatsSource | null;
 }
 
 export interface TimerChipController {
@@ -184,7 +193,7 @@ export interface TimerChipController {
 export function createTimerChip(
   options: TimerChipOptions,
 ): TimerChipController | null {
-  const { doc, timer, host, onCommand } = options;
+  const { doc, timer, host, onCommand, stats = null } = options;
   const createXULElement = (
     doc as Document & {
       createXULElement?: (name: string) => Element;
@@ -193,6 +202,11 @@ export function createTimerChip(
   if (typeof createXULElement !== "function") {
     return null;
   }
+
+  /** The streak behind the tooltip's line (null = no streak yet). */
+  let streakCount: number | null = null;
+  /** True while a goal-snapshot fetch is in flight (refresh guard). */
+  let goalPending = false;
 
   const arcSize = 24;
   const arcStroke = 2.5;
@@ -291,7 +305,11 @@ export function createTimerChip(
         ? getString("chip-paused-tooltip")
         : locked
           ? getString("commitment-lock")
-          : getString("toolbar-tooltip"),
+          : (streakCount ?? 0) >= 2
+            ? getString("chip-streak", {
+                args: { count: streakCount ?? 0 },
+              })
+            : getString("toolbar-tooltip"),
     );
     const progress =
       snapshot.plannedMs > 0 ? snapshot.elapsedMs / snapshot.plannedMs : 0;
@@ -308,6 +326,32 @@ export function createTimerChip(
   timer.on("phaseChange", onPhaseChange);
   timer.on("statusChange", onStatusChange);
 
+  /**
+   * Re-read the goal snapshot when the log gains a record (a phase
+   * change — the same refresh point as the popover footer, FR-6) and
+   * re-render the tooltip with the streak it reports.
+   */
+  const onPhaseChangeGoal = (): void => {
+    if (!stats || goalPending) {
+      return;
+    }
+    goalPending = true;
+    stats
+      .getGoalSnapshot()
+      .then((goal) => {
+        streakCount = goal.streak.current;
+        applyState();
+      })
+      .catch((error: unknown) => {
+        ztoolkit.log(`Goal snapshot failed: ${String(error)}`);
+      })
+      .finally(() => {
+        goalPending = false;
+      });
+  };
+  timer.on("phaseChange", onPhaseChangeGoal);
+  onPhaseChangeGoal();
+
   const mountHost =
     host ??
     doc.getElementById("zotero-pq-buttons") ??
@@ -317,6 +361,7 @@ export function createTimerChip(
     timer.off("tick", onTick);
     timer.off("phaseChange", onPhaseChange);
     timer.off("statusChange", onStatusChange);
+    timer.off("phaseChange", onPhaseChangeGoal);
     return null;
   }
   mountHost.appendChild(button);
@@ -329,6 +374,7 @@ export function createTimerChip(
       timer.off("tick", onTick);
       timer.off("phaseChange", onPhaseChange);
       timer.off("statusChange", onStatusChange);
+      timer.off("phaseChange", onPhaseChangeGoal);
       button.remove();
     },
   };
