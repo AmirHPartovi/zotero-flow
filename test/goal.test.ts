@@ -3,7 +3,7 @@ import { assert } from "chai";
 import { ManualClock } from "../src/core/clock";
 import { DEFAULT_TIMER_CONFIG, PomodoroTimer } from "../src/core/timer";
 import { getPref, setPref } from "../src/store/prefs";
-import { SessionService } from "../src/store/session-service";
+import { computeDayWindow, SessionService } from "../src/store/session-service";
 import { monthKeyOf, type SessionRecord } from "../src/store/session-store";
 import {
   bucketGoalMet,
@@ -304,22 +304,30 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
 
     it("a manual add counts toward today instantly (the acceptance)", async function () {
       setPref("goalMode", "minutes");
-      setPref("goalMinutes", 120);
+      setPref("goalMinutes", 20);
       const service = new SessionService({ dir: TEST_DIR });
       try {
         const before = await service.getGoalSnapshot();
         assert.equal(before.focusMinutes, 0);
         assert.isFalse(before.streak.goalMetToday);
 
+        // A 25-minute session inside TODAY's window by construction —
+        // anchored at the later of the window's start and 25 min ago,
+        // so the case holds at every wall-clock time (a session ending
+        // now but starting yesterday belongs to yesterday, never today).
         const now = new Date();
+        const { start } = computeDayWindow(now, 0);
+        const startedAt = new Date(
+          Math.max(start.getTime(), now.getTime() - 25 * MIN),
+        );
         await service.addSession({
           id: "g_today",
           schemaVersion: 1,
           type: "focus",
-          startedAt: new Date(now.getTime() - 130 * MIN).toISOString(),
+          startedAt: startedAt.toISOString(),
           endedAt: now.toISOString(),
-          plannedMinutes: 130,
-          actualMinutes: 130,
+          plannedMinutes: 25,
+          actualMinutes: 25,
           completed: true,
           broken: false,
           interruptionsMinutes: 0,
@@ -333,7 +341,7 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
         });
 
         const after = await service.getGoalSnapshot();
-        assert.equal(after.focusMinutes, 130);
+        assert.equal(after.focusMinutes, 25);
         assert.equal(after.completedFocusSessions, 1);
         assert.isTrue(after.streak.goalMetToday);
         assert.equal(after.streak.current, 1, "a first goal-met day");
@@ -346,16 +354,31 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
       setPref("goalMode", "minutes");
       setPref("goalMinutes", 120);
       const service = new SessionService({ dir: TEST_DIR });
-      const at = (offsetDays: number): Date => {
-        const now = new Date();
-        return new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() - offsetDays,
-          9,
-          0,
+      // Anchor both records INSIDE their own day windows and in the
+      // past for every wall-clock time: today's record starts at the
+      // later of today's window start and 5 min ago (a future-started
+      // record is beyond the snapshot's read window), yesterday's at
+      // the same clock time one calendar day earlier.
+      const now = new Date();
+      const { start } = computeDayWindow(now, 0);
+      const todayStart = new Date(
+        Math.max(start.getTime(), now.getTime() - 5 * MIN),
+      );
+      const anchor = new Date(
+        todayStart.getFullYear(),
+        todayStart.getMonth(),
+        todayStart.getDate(),
+        todayStart.getHours(),
+        todayStart.getMinutes(),
+      );
+      const at = (offsetDays: number): Date =>
+        new Date(
+          anchor.getFullYear(),
+          anchor.getMonth(),
+          anchor.getDate() - offsetDays,
+          anchor.getHours(),
+          anchor.getMinutes(),
         );
-      };
       const recordFor = (id: string, daysAgo: number): SessionRecord => ({
         id,
         schemaVersion: 1,
@@ -375,6 +398,22 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
         note: "",
         commitmentMode: false,
       });
+      // Yesterday's record can live in the previous month's file —
+      // search both month keys at every lookup.
+      const months = [monthKeyOf(new Date()), monthKeyOf(at(1))];
+      const findRecord = async (
+        id: string,
+      ): Promise<SessionRecord | undefined> => {
+        for (const month of months) {
+          const found = (await service.listMonth(month)).find(
+            (record) => record.id === id,
+          );
+          if (found) {
+            return found;
+          }
+        }
+        return undefined;
+      };
       try {
         await service.addSession(recordFor("g_yesterday", 1));
         await service.addSession(recordFor("g_today", 0));
@@ -382,9 +421,7 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
         assert.equal(snapshot.streak.current, 2);
 
         // Delete today's record — the run ends yesterday.
-        const month = monthKeyOf(new Date());
-        const records = await service.listMonth(month);
-        const today = records.find((record) => record.id === "g_today");
+        const today = await findRecord("g_today");
         assert.isOk(today);
         await service.deleteSession(today!);
         snapshot = await service.getGoalSnapshot();
@@ -392,9 +429,7 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
         assert.equal(snapshot.streak.current, 1);
 
         // Edit yesterday's below the goal — the streak is gone.
-        const remaining = (await service.listMonth(month)).find(
-          (record) => record.id === "g_yesterday",
-        );
+        const remaining = await findRecord("g_yesterday");
         assert.isOk(remaining);
         await service.updateSession(remaining!, {
           ...remaining!,
@@ -413,18 +448,22 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
       setPref("dayStartHour", 2);
       const service = new SessionService({ dir: TEST_DIR });
       try {
-        const now = new Date();
-        // A session that starts before today's 02:00 boundary belongs
-        // to yesterday's day — with the default 0 start it would be
-        // today's. Build a start time guaranteed before the boundary:
-        // 01:00 today (if now is past 01:00), else 01:00 yesterday.
-        const startAt = new Date(
-          now.getFullYear(),
-          now.getMonth(),
-          now.getDate() - 1,
-          3,
+        // Anchor to the CURRENT 02:00-started window (whatever the
+        // wall clock — at 00:30 the window still started yesterday
+        // 02:00): a session one hour into the PREVIOUS window belongs
+        // to that previous day, never today's, and it is always in the
+        // past by construction.
+        const { start } = computeDayWindow(new Date(), 2);
+        const previousWindowStart = new Date(
+          start.getFullYear(),
+          start.getMonth(),
+          start.getDate() - 1,
+          2,
+          0,
+          0,
           0,
         );
+        const startAt = new Date(previousWindowStart.getTime() + 60 * MIN);
         await service.addSession({
           id: "g_owl",
           schemaVersion: 1,
@@ -445,7 +484,11 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
           commitmentMode: false,
         });
         const snapshot = await service.getGoalSnapshot();
-        assert.equal(snapshot.focusMinutes, 0, "03:00 yesterday is not today");
+        assert.equal(
+          snapshot.focusMinutes,
+          0,
+          "an hour into the previous window is not today",
+        );
       } finally {
         service.dispose();
         setPref("dayStartHour", 0);
