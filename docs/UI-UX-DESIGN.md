@@ -64,8 +64,8 @@ Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→b
 3. **Progress ring**: 120 px, 8 px stroke; track `--flow-border`; arc in the state accent; countdown centered (40 px tabular); label under the time ("focus · 3 of 4")
 4. **Session dots**: cycle-length dots, 8 px, 18 px apart; completed = filled accent; current = pulsing outline; future = border only
 5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment — replaced by the dimmed "End session early" hold button, which lights up on hover/focus and completes only a 3-second press-and-hold)
-6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link
-7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise) + mixer chevron
+6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link — the streak label and goal bar landed (#11, refreshed on open and interval ends; the statistics link is P4)
+7. Soundscape strip: 4 mini-toggle (rain, café, fire, noise) + mixer chevron
 
 Keyboard: `Space` pause/resume · `→` skip (inert while the commitment lock is on — item 5) · `Esc` close. Focus trap inside the popover.
 
@@ -97,7 +97,7 @@ Per wireframe: header + range segmented control (Today/Week/Month/All) → KPI r
 
 ### 2.7 Preference pane
 
-Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metronome, soundscapes, master) · **Auto-scroll** (default speed, presets, autopilot toggle) · **Behavior** (commitment default, notifications, window-title countdown, day start) · **Data** (folder link, export/import). Standard Zotero pane styling; our tokens only for the accent.
+Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metronome, soundscapes, master) · **Auto-scroll** (default speed, presets, autopilot toggle) · **Behavior** (commitment default, daily goal — mode, minutes/sessions, day start — notifications, window-title countdown) · **Data** (folder link, export/import). Standard Zotero pane styling; our tokens only for the accent.
 
 ## 3. Micro-interactions
 
