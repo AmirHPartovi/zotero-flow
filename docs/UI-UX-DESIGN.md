@@ -65,7 +65,7 @@ Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→b
 4. **Session dots**: cycle-length dots, 8 px, 18 px apart; completed = filled accent; current = pulsing outline; future = border only
 5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment — replaced by the dimmed "End session early" hold button, which lights up on hover/focus and completes only a 3-second press-and-hold)
 6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link — the streak label and goal bar landed (#11, refreshed on open and interval ends; the statistics link is P4)
-7. Soundscape strip: 4 mini-toggle (rain, café, fire, noise) + mixer chevron
+7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise) + mixer chevron
 
 Keyboard: `Space` pause/resume · `→` skip (inert while the commitment lock is on — item 5) · `Esc` close. Focus trap inside the popover.
 
