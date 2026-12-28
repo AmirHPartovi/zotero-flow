@@ -47,6 +47,14 @@ prefpane-mute-all =
 prefpane-section-behavior = Behavior
 prefpane-commitment =
     .label = Commitment mode — lock skip & stop during focus
+prefpane-goal-mode = Daily goal
+prefpane-goal-mode-minutes =
+    .label = Minutes of focus
+prefpane-goal-mode-sessions =
+    .label = Focus sessions
+prefpane-goal-minutes = Goal (minutes of focus)
+prefpane-goal-sessions = Goal (focus sessions)
+prefpane-day-start = Day starts at (hour, 0–6)
 prefpane-title-countdown =
     .label = Show the countdown in the window title
 prefpane-toast-notifications =
@@ -54,7 +62,7 @@ prefpane-toast-notifications =
 prefpane-system-notifications =
     .label = System notification when an interval ends
 prefpane-placeholder-behavior-p2 =
-    Daily goal and day start — arriving with the rest of Phase 2.
+    Streaks ride the session log — nothing more to configure.
 
 prefpane-section-shortcuts = Keyboard shortcuts
 prefpane-shortcuts-hint =
