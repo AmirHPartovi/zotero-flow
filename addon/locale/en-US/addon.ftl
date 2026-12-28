@@ -5,6 +5,7 @@ chip-aria-idle = Flow — start a focus session
 chip-aria-focus = Focusing — { $time } remaining
 chip-aria-break = On a break — { $time } remaining
 chip-paused-tooltip = Paused
+chip-streak = { $count }-day streak
 popover-title-idle = Ready to focus
 popover-title-focus = Focus session
 popover-title-short-break = Short break
@@ -25,6 +26,10 @@ control-stop = Stop
 control-close = Close
 control-preferences = Preferences
 dots-label = { $filled } of { $total } focus sessions completed
+
+goal-streak = { $count }-day streak
+goal-progress-minutes = { $done } of { $total } min today
+goal-progress-sessions = { $done } of { $total } sessions today
 
 # Interval-end notifications (FR-3) — toast + system notification
 toast-title-focus-end = Focus complete

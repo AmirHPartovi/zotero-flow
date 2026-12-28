@@ -1,6 +1,7 @@
 import { config } from "../../package.json";
 import { type PomodoroTimer, type TimerPhase } from "../core/timer";
 import { getPref, isFocusLocked } from "../store/prefs";
+import type { GoalSnapshot } from "../store/session-service";
 import { getString } from "../utils/locale";
 import { createSoundscapeUI, type MixerHost, type SoundscapeUI } from "./mixer";
 import {
@@ -49,6 +50,15 @@ const RING_STROKE = 8;
 /** The emergency-exit hold (FR-5): 3 seconds, deliberately slow. */
 export const COMMITMENT_HOLD_MS = 3000;
 
+/**
+ * The goal/streak provider the footer reads (FR-6 / #11): the
+ * production session service satisfies it structurally; the
+ * acceptance suite injects a scripted snapshot.
+ */
+export interface GoalStatsSource {
+  getGoalSnapshot(): Promise<GoalSnapshot>;
+}
+
 export interface TimerPopoverOptions {
   win: _ZoteroTypes.MainWindow;
   timer: PomodoroTimer;
@@ -58,6 +68,8 @@ export interface TimerPopoverOptions {
   session?: TaskRowSink | null;
   /** The log view's data source (FR-8 / #13 item 4). */
   log?: SessionLogSource | null;
+  /** The goal/streak snapshot provider (FR-6 / #11). */
+  stats?: GoalStatsSource | null;
   /**
    * Emergency-exit hold duration (FR-5); the acceptance suite
    * shortens it to drive the completion without waiting 3 real
@@ -111,6 +123,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     engine = null,
     session = null,
     log = null,
+    stats = null,
     holdMs = COMMITMENT_HOLD_MS,
   } = options;
   const doc = win.document;
@@ -140,11 +153,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let mainButton: HTMLButtonElement;
   let stopButton: HTMLButtonElement;
   let holdButton: HTMLButtonElement;
+  let goalStreak: HTMLElement;
+  let goalProgress: HTMLElement;
 
   /** The emergency hold's pending window timer (FR-5), if any. */
   let holdHandle: number | null = null;
   /** True between press and release while the 3 seconds run. */
   let holdActive = false;
+
+  /** True while a goal-snapshot fetch is in flight (refresh guard). */
+  let goalPending = false;
 
   function buildPanel(): HTMLElement {
     const root = htmlEl(doc, "div", {
@@ -359,6 +377,27 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       holdButton,
     );
 
+    // The goal footer (FR-6 / #11, §2.2 item 6): streak label + the
+    // day's progress bar. Empty until the first snapshot resolves;
+    // refreshed on open and on every interval end (a phase change is
+    // exactly when the log gains a record) — never per tick.
+    goalStreak = htmlEl(doc, "span", { class: "flow-goal-streak" });
+    goalProgress = htmlEl(doc, "span", { class: "flow-goal-progress" });
+    const goalBar = htmlEl(
+      doc,
+      "div",
+      { class: "flow-goal-bar", role: "progressbar" },
+      htmlEl(doc, "div", { class: "flow-goal-fill" }),
+    );
+    const goalFooter = htmlEl(
+      doc,
+      "div",
+      { class: "flow-goal-footer" },
+      goalStreak,
+      goalBar,
+      goalProgress,
+    );
+
     // The soundscape strip (§2.2 item 7) closes the timer view; the
     // mixer view it opens is the popover's second page (§2.4).
     soundscapeUI = createSoundscapeUI({ doc, engine });
@@ -376,6 +415,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       dotsRow,
       switcher,
       controls,
+      goalFooter,
     );
     // No mixer (no AudioContext — the spike #4 fallback) → no strip:
     // the popover stays exactly the FR-2 surface, focus trap included,
@@ -783,6 +823,68 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   }
 
   // ------------------------------------------------------------------
+  // The goal footer (FR-6 / #11): refreshed on open + interval ends
+  // ------------------------------------------------------------------
+
+  /**
+   * Re-read the goal snapshot and render the footer: the streak
+   * label (only from a 2-day run — a 1-day streak is noise), the
+   * day's progress text, and the 4 px bar (full + the streak line in
+   * the accent once the goal is met). Failures are logged — the
+   * footer simply keeps its last rendered state.
+   */
+  async function refreshGoal(): Promise<void> {
+    if (!panel || !stats || goalPending) {
+      return;
+    }
+    goalPending = true;
+    try {
+      const goal = await stats.getGoalSnapshot();
+      if (!panel) {
+        return; // the popover closed while the read was in flight
+      }
+      const sessionsMode = getPref("goalMode") === "sessions";
+      const target = sessionsMode
+        ? Math.max(1, Math.round(Number(getPref("goalSessions")) || 1))
+        : Math.max(1, Math.round(Number(getPref("goalMinutes")) || 1));
+      const done = sessionsMode
+        ? goal.completedFocusSessions
+        : Math.round(goal.focusMinutes);
+      const fraction = Math.min(1, Math.max(0, done / target));
+      goalStreak.textContent =
+        goal.streak.current >= 2
+          ? getString("goal-streak", { args: { count: goal.streak.current } })
+          : "";
+      goalProgress.textContent = getString(
+        sessionsMode ? "goal-progress-sessions" : "goal-progress-minutes",
+        { args: { done, total: target } },
+      );
+      const bar = panel.querySelector(".flow-goal-bar");
+      const fill = bar?.querySelector(".flow-goal-fill");
+      if (bar && fill) {
+        bar.setAttribute("aria-valuemin", "0");
+        bar.setAttribute("aria-valuemax", String(target));
+        bar.setAttribute("aria-valuenow", String(done));
+        (fill as HTMLElement).style.width = `${Math.round(fraction * 100)}%`;
+      }
+      if (goal.streak.goalMetToday) {
+        (bar?.parentElement as HTMLElement | null)?.setAttribute(
+          "data-flow-goal-met",
+          "true",
+        );
+      } else {
+        (bar?.parentElement as HTMLElement | null)?.removeAttribute(
+          "data-flow-goal-met",
+        );
+      }
+    } catch (error) {
+      ztoolkit.log(`Goal snapshot failed: ${String(error)}`);
+    } finally {
+      goalPending = false;
+    }
+  }
+
+  // ------------------------------------------------------------------
   // Open / close / positioning
   // ------------------------------------------------------------------
 
@@ -790,6 +892,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     if (panel) {
       position(forAnchor);
       applyState();
+      void refreshGoal();
       return;
     }
     anchor = forAnchor;
@@ -800,6 +903,10 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     timer.on("tick", applyState);
     timer.on("phaseChange", applyState);
     timer.on("statusChange", applyState);
+    // A phase change is exactly when the log gains a record — the
+    // goal footer rides it (FR-6), never the 1 Hz tick.
+    timer.on("phaseChange", refreshGoal);
+    void refreshGoal();
     previouslyFocused = doc.activeElement;
     panel.focus();
   }
@@ -836,6 +943,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     timer.off("tick", applyState);
     timer.off("phaseChange", applyState);
     timer.off("statusChange", applyState);
+    timer.off("phaseChange", refreshGoal);
     panel.remove();
     panel = null;
     anchor = null;

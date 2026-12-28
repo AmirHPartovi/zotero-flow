@@ -45,6 +45,19 @@ type ChimeId = (typeof CHIME_IDS)[number];
 type NumberPref = keyof typeof TIMER_LIMITS;
 const NUMBER_LIMITS = TIMER_LIMITS;
 
+/** The goal inputs and their FR-6 ranges. */
+export const GOAL_LIMITS = {
+  goalMinutes: { min: 15, max: 480 },
+  goalSessions: { min: 1, max: 16 },
+  dayStartHour: { min: 0, max: 6 },
+} as const;
+/** The goal inputs' documented defaults (addon/prefs.js). */
+const GOAL_FALLBACKS: Record<keyof typeof GOAL_LIMITS, number> = {
+  goalMinutes: 120,
+  goalSessions: 8,
+  dayStartHour: 0,
+};
+
 type ChimePref = "chimeFocus" | "chimeBreak";
 type VolumePref = "chimeVolume" | "metronomeVolume";
 type BoolPref =
@@ -91,7 +104,22 @@ export function onPrefsPaneLoad(win: Window): void {
   for (const el of root.querySelectorAll("[data-flow-pref]")) {
     const pref = el.getAttribute("data-flow-pref") ?? "";
     if (pref in NUMBER_LIMITS) {
-      bindNumberInput(el, pref as NumberPref);
+      bindNumberInput(
+        el,
+        pref,
+        NUMBER_LIMITS[pref as NumberPref],
+        clampTimerConfig({})[pref as NumberPref],
+      );
+    } else if (pref in GOAL_LIMITS) {
+      const goalPref = pref as keyof typeof GOAL_LIMITS;
+      bindNumberInput(
+        el,
+        pref,
+        GOAL_LIMITS[goalPref],
+        GOAL_FALLBACKS[goalPref],
+      );
+    } else if (pref === "goalMode") {
+      bindGoalModePicker(el);
     } else if (pref === "chimeFocus" || pref === "chimeBreak") {
       bindChimePicker(el, pref);
     } else if (pref === "chimeVolume" || pref === "metronomeVolume") {
@@ -160,20 +188,24 @@ function injectStylesheet(win: Window): void {
 // ---------------------------------------------------------------------
 
 /**
- * A minutes/cycle input: initialized from the pref, and on `change`
- * the value is parsed and clamped to the FR-1 range before it is
- * written — the input shows the clamped result, so the UI can never
- * disagree with the stored pref.
+ * A minutes/cycle/goal input: initialized from the pref, and on
+ * `change` the value is parsed and clamped to its documented range
+ * before it is written — the input shows the clamped result, so the
+ * UI can never disagree with the stored pref.
  */
-function bindNumberInput(el: Element, pref: NumberPref): void {
+function bindNumberInput(
+  el: Element,
+  pref: string,
+  limits: { min: number; max: number },
+  fallback: number,
+): void {
   const input = el as unknown as HTMLInputElement;
-  const { min, max } = NUMBER_LIMITS[pref];
-  const fallback = clampTimerConfig({})[pref];
+  const { min, max } = limits;
   const show = (value: number): void => {
     input.value = String(value);
   };
   const read = (): void => {
-    const raw = Number(getPref(pref));
+    const raw = Number(getPref(pref as never));
     show(Number.isFinite(raw) ? raw : fallback);
   };
   read();
@@ -185,7 +217,18 @@ function bindNumberInput(el: Element, pref: NumberPref): void {
     }
     const clamped = Math.min(max, Math.max(min, parsed));
     show(clamped);
-    setPref(pref, clamped);
+    setPref(pref as never, clamped as never);
+  });
+}
+
+/** The goal-mode `<menulist>`: minutes/sessions, written on select. */
+function bindGoalModePicker(el: Element): void {
+  const list = el as unknown as { value: string };
+  list.value = getPref("goalMode") === "sessions" ? "sessions" : "minutes";
+  el.addEventListener("command", () => {
+    if (list.value === "sessions" || list.value === "minutes") {
+      setPref("goalMode", list.value);
+    }
   });
 }
 

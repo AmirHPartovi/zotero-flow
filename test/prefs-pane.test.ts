@@ -12,7 +12,7 @@ import {
   SHORTCUT_PREFS,
 } from "../src/store/prefs";
 import { watchTimerPrefs } from "../src/store/timer-service";
-import { onPrefsPaneLoad } from "../src/ui/prefs-pane";
+import { GOAL_LIMITS, onPrefsPaneLoad } from "../src/ui/prefs-pane";
 import {
   findKeyConflict,
   SHORTCUT_KEYSET_ID,
@@ -52,6 +52,10 @@ const PANE_P1_PREFS = [
   "metronomeVolume",
   "muteAll",
   "commitmentMode",
+  "goalMode",
+  "goalMinutes",
+  "goalSessions",
+  "dayStartHour",
   "titleCountdown",
   "toastNotifications",
   "systemNotifications",
@@ -474,17 +478,19 @@ describe("preference pane & shortcuts (FR-1–FR-3 / #9)", function () {
         );
         const type = el.getAttribute("type");
         if (el.tagName.toLowerCase() === "input" && type === "number") {
-          const limits = TIMER_LIMITS[pref as keyof typeof TIMER_LIMITS];
+          const limits =
+            TIMER_LIMITS[pref as keyof typeof TIMER_LIMITS] ??
+            GOAL_LIMITS[pref as keyof typeof GOAL_LIMITS];
           assert.isDefined(limits, `${pref} has no documented range`);
           assert.equal(
             Number(el.getAttribute("min")),
             limits.min,
-            `${pref} input min does not match the FR-1 range`,
+            `${pref} input min does not match the documented range`,
           );
           assert.equal(
             Number(el.getAttribute("max")),
             limits.max,
-            `${pref} input max does not match the FR-1 range`,
+            `${pref} input max does not match the documented range`,
           );
         }
       }
@@ -588,6 +594,10 @@ describe("preference pane & shortcuts (FR-1–FR-3 / #9)", function () {
       setPref("chimeFocus", "bell");
       setPref("metronome", false);
       setPref("commitmentMode", false);
+      setPref("goalMode", "minutes");
+      setPref("goalMinutes", 120);
+      setPref("goalSessions", 8);
+      setPref("dayStartHour", 0);
       restoreShortcutPrefs();
     });
 
@@ -627,6 +637,33 @@ describe("preference pane & shortcuts (FR-1–FR-3 / #9)", function () {
       commitment.checked = true;
       commitment.dispatchEvent(new win.Event("command"));
       assert.isTrue(getPref("commitmentMode"));
+
+      // The goal controls (FR-6 / #11): the mode picker, the clamped
+      // goal inputs and the day start.
+      const goalMode = byPref("goalMode") as unknown as {
+        value: string;
+        selectedItem: Element;
+        querySelector: DocumentFragment["querySelector"];
+      };
+      assert.equal(goalMode.value, "minutes");
+      goalMode.selectedItem = goalMode.querySelector(
+        'menuitem[value="sessions"]',
+      )!;
+      goalMode.dispatchEvent(new win.Event("command"));
+      assert.equal(getPref("goalMode"), "sessions");
+
+      const goalMinutes = byPref("goalMinutes") as unknown as HTMLInputElement;
+      assert.equal(goalMinutes.value, "120");
+      goalMinutes.value = "9999";
+      goalMinutes.dispatchEvent(new win.Event("change"));
+      assert.equal(getPref("goalMinutes"), 480);
+      assert.equal(goalMinutes.value, "480");
+
+      const dayStart = byPref("dayStartHour") as unknown as HTMLInputElement;
+      assert.equal(dayStart.value, "0");
+      dayStart.value = "9";
+      dayStart.dispatchEvent(new win.Event("change"));
+      assert.equal(getPref("dayStartHour"), 6, "the FR-6 range is 0–6");
 
       // Volume slider: live write + percentage label.
       const volume = byPref("chimeVolume") as unknown as HTMLInputElement;
