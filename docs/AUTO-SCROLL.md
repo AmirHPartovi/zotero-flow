@@ -49,7 +49,7 @@ The pill switches to its paused state with a subtle "Paused — `Alt+S` to resum
 
 - Active reader: `Zotero.Reader.getByTabID(Zotero_Tabs.selectedID)` (pattern used by zotero-plugin-toolkit)
 - A `ScrollController` instance is created per reader tab (keyed by tab ID); tab switches, reader close, and window close all dispose the controller and its listeners
-- Tab lifecycle detection: observe tab select/close (Zotero tabs API with a polling fallback at 250 ms — decision to be validated in the P3 spike; must not leak timers)
+- Tab lifecycle detection: observe tab select/close (Zotero tabs API with a polling fallback at 250 ms — decision to be validated in the P3 spike; must not leak timers). *Status (2026-12-29): not implemented — #15/#16 shipped on the controller's attached-container guard; the mounted pill's 250 ms sync is the only lifecycle surface today*
 
 ### 3.2 Scroll container detection (per reader type)
 
