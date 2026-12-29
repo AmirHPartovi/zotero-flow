@@ -347,7 +347,7 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       }
     });
 
-    it("the unavailable state carries §2.2's graceful notice", function () {
+    it("the unavailable state carries §3.2's graceful notice", function () {
       const { host, pill } = mountedPill(
         { status: null },
         { unavailable: true },
