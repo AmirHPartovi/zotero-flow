@@ -473,6 +473,108 @@ describe("session log view (FR-8 / #13 item 4)", function () {
     });
   });
 
+  describe("linked sessions (FR-7 / #12)", function () {
+    it("renders the frozen item title and the open affordance", async function () {
+      const source = new RecorderSource();
+      source.seed(monthKeyOf(new Date()), [
+        recordAt("t_linked", at(0, 9, 0), {
+          itemId: "PAPER1234",
+          itemTitle: "A Survey on Flip Distance",
+          collectionId: "CG1",
+          collectionName: "Computational Geometry",
+          note: "",
+        }),
+        recordAt("t_plain", at(0, 10, 0), { note: "free text task" }),
+      ]);
+      const view = createLogView({ doc, source });
+      await view.sync();
+      const linkedTitle = view.view.querySelector(
+        '.flow-log-row[data-flow-id="t_linked"] .flow-log-row-title',
+      ) as HTMLElement;
+      assert.equal(linkedTitle.textContent, "A Survey on Flip Distance");
+      assert.equal(
+        linkedTitle.getAttribute("data-flow-action"),
+        "log-open-item",
+        "a resolvable link rides the title",
+      );
+      const plainTitle = view.view.querySelector(
+        '.flow-log-row[data-flow-id="t_plain"] .flow-log-row-title',
+      ) as HTMLElement;
+      assert.equal(plainTitle.textContent, "free text task");
+      assert.isNull(
+        plainTitle.getAttribute("data-flow-action"),
+        "no link on free-text sessions",
+      );
+      // The detail carries the frozen snapshot + the open button.
+      rowOf(view.view, "t_linked").click();
+      const detail = view.view.querySelector(
+        '[data-flow-item="t_linked"] .flow-log-detail',
+      ) as HTMLElement;
+      assert.equal(
+        detail.querySelector(".flow-log-meta-item")?.textContent,
+        "A Survey on Flip Distance · Computational Geometry",
+      );
+      const openButton = detail.querySelector(
+        '[data-flow-action="log-open-item"]',
+      ) as HTMLElement;
+      assert.equal(openButton.textContent, getString("log-open-item"));
+      // A deleted item opens nothing and harms nothing (FR-7: the
+      // frozen title is the honest record).
+      openButton.click();
+      assert.isOk(view.view, "the click-through never threw");
+    });
+
+    it("a collection-only session renders the collection's name", async function () {
+      const source = new RecorderSource();
+      source.seed(monthKeyOf(new Date()), [
+        recordAt("t_coll", at(0, 9, 0), {
+          itemId: "",
+          itemTitle: "",
+          collectionId: "ADM1",
+          collectionName: "Admin Work",
+          note: "",
+        }),
+      ]);
+      const view = createLogView({ doc, source });
+      await view.sync();
+      const title = view.view.querySelector(
+        '.flow-log-row[data-flow-id="t_coll"] .flow-log-row-title',
+      ) as HTMLElement;
+      assert.equal(title.textContent, "Admin Work");
+      assert.isNull(
+        title.getAttribute("data-flow-action"),
+        "no item to open — the row is not a link",
+      );
+    });
+
+    it("a linked session still renders after its item is gone (frozen)", async function () {
+      const source = new RecorderSource();
+      source.seed(monthKeyOf(new Date()), [
+        recordAt("t_gone", at(0, 9, 0), {
+          itemId: "GONE1234",
+          itemTitle: "Deleted Paper",
+        }),
+      ]);
+      const view = createLogView({ doc, source });
+      await view.sync();
+      const title = view.view.querySelector(
+        '.flow-log-row[data-flow-id="t_gone"] .flow-log-row-title',
+      ) as HTMLElement;
+      assert.equal(
+        title.textContent,
+        "Deleted Paper",
+        "the frozen title outlives the item",
+      );
+      // The open affordance resolves nothing — a quiet no-op.
+      title.click();
+      assert.equal(
+        title.textContent,
+        "Deleted Paper",
+        "the click-through never threw on a dead key",
+      );
+    });
+  });
+
   describe("month navigation & empty states", function () {
     it("pages through months; next is disabled on the current month", async function () {
       const source = new RecorderSource();
