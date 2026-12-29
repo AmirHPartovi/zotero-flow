@@ -645,7 +645,10 @@ export function createLogView(options: {
               class: "flow-log-tag-chip",
               ...(color ? { style: `--flow-tag-color: ${color};` } : {}),
             },
-            htmlEl(doc, "span", { class: "flow-tag-dot", "aria-hidden": "true" }),
+            htmlEl(doc, "span", {
+              class: "flow-tag-dot",
+              "aria-hidden": "true",
+            }),
             tag,
           ),
         );
