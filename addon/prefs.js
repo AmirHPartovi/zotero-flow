@@ -44,6 +44,8 @@ pref("duckingEnabled", true);
 pref("shortcutStartPause", "accel shift F");
 pref("shortcutSkip", "accel shift N");
 pref("shortcutPopover", "accel shift D");
+// Auto-scroll toggle (#16 / FR-10, AUTO-SCROLL §2.1: Ctrl/Cmd+Alt+S).
+pref("shortcutScroll", "accel alt S");
 
 // --- Behavior ---------------------------------------------------------
 pref("commitmentMode", false);
@@ -62,6 +64,10 @@ pref("titleCountdown", false);
 // --- Auto-scroll (FR-10, Phase 3) --------------------------------------
 pref("scrollDefaultSpeed", 45);
 pref("scrollPresets", "20,45,80");
+// Per-reader-type last speed as JSON: {"pdf":60} (#16 / FR-10 §2.1:
+// PDF / EPUB / snapshot each remember their last speed; falls back to
+// scrollDefaultSpeed for types with no entry yet).
+pref("scrollSpeeds", "{}");
 pref("autopilot", false);
 
 // --- Appearance (FR-15, Phase 5) ----------------------------------------

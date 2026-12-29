@@ -27,6 +27,15 @@ import {
 } from "./store/focus-watch";
 import { createSoundService } from "./sound/sound-service";
 import { scrollerService } from "./scroller/scroller-service";
+import {
+  registerScrollUI,
+  unregisterAllScrollUI,
+  unregisterScrollUI,
+} from "./scroller/pill-manager";
+import {
+  registerReaderToolbarButton,
+  unregisterReaderToolbarButton,
+} from "./scroller/reader-toolbar";
 
 /** Disposer for the timer-pref observer (see onStartup). */
 let disposeTimerPrefs: (() => void) | null = null;
@@ -86,6 +95,11 @@ async function onStartup() {
   // tab, resolved on demand — the pill and shortcuts (#16) drive it.
   addon.api.scroller = scrollerService;
 
+  // The reader-toolbar activation button (FR-10 / #16): the public
+  // renderToolbar hook, registered once globally (per-reader mounts
+  // happen inside the handler).
+  registerReaderToolbarButton();
+
   // Keyboard shortcuts (#9): the pref observer rebuilds every window's
   // keyset the moment a shortcut pref changes; onMainWindowLoad (called
   // for already-open windows below, and by Zotero for new ones) adds
@@ -107,17 +121,20 @@ async function onStartup() {
 function onMainWindowLoad(win: _ZoteroTypes.MainWindow): void {
   // FR-2 surfaces: countdown chip + popover + window-title countdown.
   registerTimerUI(win);
-  // #9 global shortcuts (start/pause, skip, popover) at the window.
+  // #9 global shortcuts (start/pause, skip, popover, scroll toggle).
   registerShortcuts(win);
   // FR-8 / #13 item 3: this window's focus signals feed the session
   // log's interruption accounting.
   registerFocusWatch(win);
+  // FR-10 / #16: the reader scroll pill + its Alt+arrow keys.
+  registerScrollUI(win);
 }
 
 function onMainWindowUnload(win: Window): void {
   unregisterShortcuts(win);
   unregisterTimerUI(win);
   unregisterFocusWatch(win);
+  unregisterScrollUI(win);
 }
 
 /**
@@ -140,6 +157,8 @@ function onShutdown(): void {
   disposeTimerPrefs = null;
   unregisterAllTimerUI();
   unregisterAllFocusWatch();
+  unregisterAllScrollUI();
+  unregisterReaderToolbarButton();
   addon.api.notifier?.dispose();
   addon.api.sound?.dispose();
   addon.api.scroller?.disposeAll();

@@ -1,5 +1,6 @@
 import { config } from "../../package.json";
 import type { PomodoroTimer } from "../core/timer";
+import { clampScrollSpeed } from "../scroller/controller";
 
 /**
  * Typed access to the plugin's preferences (`extensions.zotero.flow.*`).
@@ -51,6 +52,64 @@ export function getScrollPresets(): number[] {
     .split(",")
     .map((part) => Number.parseInt(part.trim(), 10))
     .filter((value) => Number.isFinite(value));
+}
+
+// ---------------------------------------------------------------------
+// Auto-scroll speeds (FR-10 / #16)
+// ---------------------------------------------------------------------
+
+/** Parse the `scrollSpeeds` JSON pref (reader type → px/s), sanitized. */
+function parseScrollSpeeds(): Record<string, number> {
+  const result: Record<string, number> = {};
+  try {
+    const parsed: unknown = JSON.parse(getPref("scrollSpeeds"));
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      return result;
+    }
+    for (const [type, value] of Object.entries(
+      parsed as Record<string, unknown>,
+    )) {
+      if (typeof type !== "string" || !type) {
+        continue;
+      }
+      const speed =
+        typeof value === "number" ? value : Number.parseInt(String(value), 10);
+      if (Number.isFinite(speed)) {
+        result[type] = clampScrollSpeed(speed);
+      }
+    }
+  } catch {
+    // Corrupt JSON — treat as "no per-type speeds stored".
+  }
+  return result;
+}
+
+/**
+ * The speed a reader type starts at (#16 / FR-10 §2.1): its remembered
+ * last speed when one exists, else the `scrollDefaultSpeed` pref —
+ * always clamped into the 1–200 range.
+ */
+export function getScrollSpeedFor(readerType: string): number {
+  const remembered = parseScrollSpeeds()[readerType];
+  if (remembered !== undefined) {
+    return remembered;
+  }
+  return clampScrollSpeed(Number(getPref("scrollDefaultSpeed")));
+}
+
+/**
+ * Remember a reader type's speed (the pill's slider / presets / ±5
+ * keys all land here; the same write-per-input cadence the mixer's
+ * `soundVolumes` lockstep uses). Clamped to the 1–200 range.
+ */
+export function setScrollSpeedFor(readerType: string, speed: number): void {
+  const map = parseScrollSpeeds();
+  map[readerType] = clampScrollSpeed(speed);
+  setPref("scrollSpeeds", JSON.stringify(map));
 }
 
 /** A mixer channel map: sound id → volume 0–100. */
@@ -105,15 +164,16 @@ export function setMixPref(kind: MixKind, volumes: VolumeMap): void {
   setVolumeMapPref(kind === "focus" ? "mixFocus" : "mixBreak", volumes);
 }
 
-/** The three shortcut prefs (docs/ARCHITECTURE.md §4). */
+/** The shortcut prefs (docs/ARCHITECTURE.md §4). */
 export type ShortcutPrefKey =
-  "shortcutStartPause" | "shortcutSkip" | "shortcutPopover";
+  "shortcutStartPause" | "shortcutSkip" | "shortcutPopover" | "shortcutScroll";
 
 /** The shortcut prefs in display order (the pane's rows, #9). */
 export const SHORTCUT_PREFS: readonly ShortcutPrefKey[] = [
   "shortcutStartPause",
   "shortcutSkip",
   "shortcutPopover",
+  "shortcutScroll",
 ];
 
 /**
