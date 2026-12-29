@@ -109,3 +109,7 @@ commitment-hold = End session early
 commitment-hold-hint = Hold for 3 seconds — the session logs as broken
 commitment-broken-toast-title = Session ended early
 commitment-broken-toast-body = { $minutes } min logged — kept, honestly
+
+# Auto-scroll (FR-10 / #15) — the engine's end-of-document note
+scroll-end-title = Reached the end
+scroll-end-body = Auto-scroll stopped at the end of the document

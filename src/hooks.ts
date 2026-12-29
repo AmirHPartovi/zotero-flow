@@ -26,6 +26,7 @@ import {
   unregisterFocusWatch,
 } from "./store/focus-watch";
 import { createSoundService } from "./sound/sound-service";
+import { scrollerService } from "./scroller/scroller-service";
 
 /** Disposer for the timer-pref observer (see onStartup). */
 let disposeTimerPrefs: (() => void) | null = null;
@@ -80,6 +81,10 @@ async function onStartup() {
   // the interval-end toast + system notification.
   addon.api.sound = createSoundService(timer);
   addon.api.notifier = createNotifier(timer);
+
+  // The auto-scroll engine (FR-10 / #15): one controller per reader
+  // tab, resolved on demand — the pill and shortcuts (#16) drive it.
+  addon.api.scroller = scrollerService;
 
   // Keyboard shortcuts (#9): the pref observer rebuilds every window's
   // keyset the moment a shortcut pref changes; onMainWindowLoad (called
@@ -137,6 +142,8 @@ function onShutdown(): void {
   unregisterAllFocusWatch();
   addon.api.notifier?.dispose();
   addon.api.sound?.dispose();
+  addon.api.scroller?.disposeAll();
+  addon.api.scroller = undefined;
   addon.api.session?.dispose();
   addon.api.session = undefined;
   addon.api.timer?.dispose();
