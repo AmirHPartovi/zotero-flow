@@ -1,6 +1,7 @@
 import type { FluentMessageId } from "../../typings/i10n";
 import { openLinkedItem } from "../link/item-link";
 import { getPref } from "../store/prefs";
+import { readTagColors, resolveTagColor } from "../store/tags";
 import {
   createSessionId,
   monthKeyOf,
@@ -503,6 +504,22 @@ export function createLogView(options: {
     return item;
   }
 
+  /** Color dots for a session's tags (FR-9) — names ride the detail. */
+  function tagDots(record: SessionRecord): HTMLElement[] {
+    if (record.tags.length === 0) {
+      return [];
+    }
+    const colors = readTagColors();
+    return record.tags.map((tag) => {
+      const color = resolveTagColor(tag, colors);
+      return htmlEl(doc, "span", {
+        class: "flow-log-tag-dot",
+        title: tag,
+        ...(color ? { style: `--flow-tag-color: ${color};` } : {}),
+      });
+    });
+  }
+
   function sessionRow(record: SessionRecord): HTMLButtonElement {
     const started = new Date(record.startedAt);
     const ended = new Date(record.endedAt);
@@ -550,6 +567,9 @@ export function createLogView(options: {
     }
     main.append(
       htmlEl(doc, "span", titleAttrs, title),
+      // The session's tags as color dots (FR-9): quiet markers riding
+      // the row — names live in the detail (color never alone).
+      ...tagDots(record),
       htmlEl(doc, "span", { class: "flow-log-row-time" }, time),
     );
     row.append(main);
@@ -608,6 +628,29 @@ export function createLogView(options: {
         .filter(Boolean)
         .join(" · ");
       meta.append(htmlEl(doc, "span", { class: "flow-log-meta-item" }, linked));
+    }
+
+    // The tags as named chips (FR-9): the row carries only dots; the
+    // detail carries the names the colors answer to.
+    if (record.tags.length > 0) {
+      const colors = readTagColors();
+      const tagsLine = htmlEl(doc, "div", { class: "flow-log-meta-tags" });
+      for (const tag of record.tags) {
+        const color = resolveTagColor(tag, colors);
+        tagsLine.append(
+          htmlEl(
+            doc,
+            "span",
+            {
+              class: "flow-log-tag-chip",
+              ...(color ? { style: `--flow-tag-color: ${color};` } : {}),
+            },
+            htmlEl(doc, "span", { class: "flow-tag-dot", "aria-hidden": "true" }),
+            tag,
+          ),
+        );
+      }
+      detail.append(tagsLine);
     }
 
     const actions = htmlEl(doc, "div", { class: "flow-log-actions" });
