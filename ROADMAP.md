@@ -83,7 +83,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 **Goal:** hands-free reading in every built-in reader — the flagship feature beyond Flow.
 
 **Scope**
-- [ ] Scroll engine for the PDF reader: requestAnimationFrame loop, 1–200 px/s, zoom-compensated, sub-pixel accumulation
+- [x] Scroll engine for the PDF reader: requestAnimationFrame loop, 1–200 px/s, zoom-compensated, sub-pixel accumulation — landed (#15): `src/scroller/controller.ts` (the pure engine — a per-reader rAF loop with sub-pixel accumulation, the ≤ 100 ms dt clamp, end-of-document detection and a rebase-on-divergence rule so a manual scroll or zoom re-anchor is never fought), `src/scroller/containers.ts` (§3.2's feature-detected candidate walk: `#viewerContainer`, then the scrollable ancestor of `.pdfViewer`, then the document itself) and `src/scroller/scroller-service.ts` (the tabID → controller map and the single adapter over the reader internals, exposed as `Zotero.Flow.api.scroller`); controllers die three ways — explicit stop, the completed run (end hook + the gentle toast), or their own attached-container guard when the tab closes (no zombie loops; a sweep on every call drops stale entries until the #16 lifecycle watcher lands)
 - [ ] Floating control pill: play/pause, speed slider, presets (Slow 20 / Steady 45 / Brisk 80 px/s), direction flip, auto-hide
 - [ ] Smart pause: any manual input (wheel, touch, keys, selection, annotation mode) pauses scrolling without touching the timer; one-key resume
 - [ ] EPUB and snapshot reader support (same engine, per-type container detection)
