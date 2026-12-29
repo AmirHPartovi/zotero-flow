@@ -30,7 +30,7 @@ Scrolling pauses (never the timer) when the user:
 - enters annotation mode (creating a highlight/note)
 - drags the sidebar or resizes the reader pane
 
-The pill switches to its paused state with a subtle "Paused — `Alt+S` to resume" hint. Resume: shortcut, pill button, or double-click anywhere on the pill. A 400 ms grace window after resume ignores the initiating event so the scroll doesn't immediately re-pause.
+The pill switches to its paused state with a subtle "Paused — `Ctrl/Cmd+Alt+S` to resume" hint (the configured toggle shortcut, §2.1). Resume: shortcut, pill button, or double-click anywhere on the pill. A 400 ms grace window after resume ignores the initiating event so the scroll doesn't immediately re-pause.
 
 ### 2.3 End of document & limits
 
@@ -48,8 +48,9 @@ The pill switches to its paused state with a subtle "Paused — `Alt+S` to resum
 ### 3.1 Reader acquisition & lifecycle
 
 - Active reader: `Zotero.Reader.getByTabID(Zotero_Tabs.selectedID)` (pattern used by zotero-plugin-toolkit)
-- A `ScrollController` instance is created per reader tab (keyed by tab ID); tab switches, reader close, and window close all dispose the controller and its listeners
-- Tab lifecycle detection: observe tab select/close (Zotero tabs API with a polling fallback at 250 ms — decision to be validated in the P3 spike; must not leak timers)
+- A `ScrollController` instance is created per reader tab (keyed by tab ID); a tab switch pauses the run and unmounts the pill (the shortcut re-attaches on return and resumes the paused controller — no cross-tab scrolling, zero timers while the reader is hidden); reader close and window close dispose the controller and its listeners
+- The reader nests the actual view in an iframe under `#primary-view` (pdf.js's `viewer.html`, the EPUB, the snapshot): detection runs inside that nested document
+- Tab lifecycle detection: the pill manager's 250 ms sync while a pill is mounted (it repositions the pill, pauses + unmounts on tab switch, unmounts on reader close; zero timers while idle) plus the service's sweep of detached containers on every call
 
 ### 3.2 Scroll container detection (per reader type)
 
@@ -58,8 +59,8 @@ Feature-detected, ordered selector candidates inside the reader iframe document:
 | Reader | Candidates (in order) |
 |---|---|
 | PDF (PDF.js) | `#viewerContainer`, then the closest scrollable ancestor of `.pdfViewer` |
-| EPUB | the reader's overflow container, then first scrollable ancestor of the content root |
-| Snapshot | `body`/`html` of the snapshot iframe |
+| EPUB | *pending the flow-mode decision (ROADMAP #18)* — paginated by default (no vertical scroller); in scrolled flow the body becomes the scroller |
+| Snapshot | `body`/`html` of the snapshot view document; in practice the root scroller (`scrollingElement`) — its computed `overflow-y` reads "visible", so the predicate never names it and the document's scroll range is the proof |
 
 "Scrollable" = computed `overflow-y` in {auto, scroll, overlay} and `scrollHeight > clientHeight`. If no container is found: pill shows "Auto-scroll not available here" and nothing else happens (graceful degradation; logged to debug console).
 
@@ -78,17 +79,19 @@ Feature-detected, ordered selector candidates inside the reader iframe document:
 | Zoom change mid-scroll | Speed is viewport-px based — nothing to adjust; verify no jump in scroll anchor (test: 100 % → 200 % → 100 %) |
 | Split view / two reader panes | Controllers per pane; pill controls the pane under the pointer |
 | Multiple main windows | Controllers keyed per window + tab |
-| Rapid tab switching | Controllers dispose on switch; no cross-tab scrolling; re-attach on return |
+| Rapid tab switching | The run pauses and the pill unmounts on switch; no cross-tab scrolling; the shortcut re-attaches on return and resumes the paused controller |
 | Reader reload (item reopen) | Controller re-detects container; speed pref persists |
 | Annotation creation | Smart-pause triggers on annotation mode; scrolling resumes only manually |
 | Performance budget | ≤ 0.1 ms median frame cost; zero CPU when idle/paused; no leaked rAF loops (assert in tests) |
 
 ## 4. Test checklist (manual, per release)
 
+The automated half runs on every push: `test/scroller-live.test.ts` opens a real PDF in Zotero's reader inside the CI smoke matrix (Zotero 7 + latest stable) and asserts detection, real scrolling, the end-of-document stop, the toolbar button, the pill's anchor, the wheel pause and the quiet stop on tab close; `test/scroller-live-snapshot.test.ts` does the same on a real snapshot. The items below need a person at the screen.
+
 - [ ] 40-page PDF at 20/45/80 px/s — smooth, no stutter at zoom 100/150/200 %
 - [ ] EPUB novel chapter end-to-end
 - [ ] Snapshot (HTML) page with long article
-- [ ] Manual wheel mid-scroll pauses instantly; `Alt+S` resumes
+- [ ] Manual wheel mid-scroll pauses instantly; `Ctrl/Cmd+Alt+S` resumes
 - [ ] Selection + highlight creation while paused; no jump after resume
 - [ ] Autopilot across a focus→break→focus boundary within ±1 s
 - [ ] Split view: pill controls hovered pane only
