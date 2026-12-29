@@ -198,6 +198,15 @@ export function createWindowScrollUI(
     if (!pill || !tabID || destroyed) {
       return;
     }
+    // §3.1/§3.4 (no cross-tab scrolling): the pill belongs to the selected
+    // reader tab. When another tab is selected, the run pauses and the pill
+    // unmounts; the shortcut re-attaches on return (a fresh toggle resumes
+    // the paused controller wherever the reader was left).
+    if (resolveActiveTabID(win) !== tabID) {
+      service.pause(tabID);
+      closePill();
+      return;
+    }
     if (pill.root.getAttribute("data-flow-pill-state") === "unavailable") {
       // A reader without a scroll container has nothing to track —
       // the pill waits for close or the next toggle.
@@ -251,6 +260,10 @@ export function createWindowScrollUI(
   }
 
   function openPill(forTab: string): void {
+    if (pill && tabID && tabID !== forTab) {
+      // The pill moves to another reader: the previous run pauses (§3.4).
+      service.pause(tabID);
+    }
     closePill();
     tabID = forTab;
     const readerType = resolveReaderType(forTab);

@@ -1,7 +1,8 @@
 import { getPref } from "../store/prefs";
+import { createSmartPause, type SmartPause } from "./smart-pause";
 import { showFlowToast } from "../ui/toast";
 import { getString } from "../utils/locale";
-import { detectScrollContainer } from "./containers";
+import { detectScrollContainer, resolveViewDocument } from "./containers";
 import {
   ScrollController,
   clampScrollSpeed,
@@ -24,11 +25,13 @@ import {
  * fires — the gentle §2.3 toast in production), or through the loop's
  * own attached-container guard when the tab closes or the reader
  * reloads mid-scroll (a closed document stops its iframe's rAF with
- * it — no zombie scrolling, §3.3). The full tab-open/select/close
- * lifecycle watcher (with the §7 250 ms polling fallback) belongs to
- * the pill (#16), which must mount per reader tab anyway; until then,
- * a sweep on every service call drops entries whose container left
- * the document, so the map never grows unbounded.
+ * it — no zombie scrolling, §3.3). Tab switches are the pill manager's
+ * (#16/#17): its 250 ms sync pauses the run and unmounts the pill the
+ * moment another tab is selected, and the shortcut resumes the paused
+ * controller on return; a sweep on every service call drops entries
+ * whose container left the document (a dead wrapper reads as
+ * detached), so the map never grows unbounded. Each controller owns one
+ * smart-pause watcher (#17) over the same view — see smart-pause.ts.
  *
  * Every seam is injectable — the resolver (production reads the live
  * reader via `Zotero.Reader.getByTabID`), the controller factory (the
@@ -42,8 +45,19 @@ import {
 export interface ReaderScrollContext {
   /** The detected scroll container (§3.2). */
   container: Element;
-  /** The reader iframe's window — the rAF and clock owner (§3.3). */
+  /** The view frame — the rAF and clock owner (§3.3). */
   frame: Window;
+  /**
+   * The view document the container lives in (pdf.js's viewer.html inside
+   * the reader) — the #17 smart-pause listeners ride it. Absent on a
+   * scripted context: no watcher, no smart pause.
+   */
+  doc?: Document | null;
+  /**
+   * The reader's own document, whose `body[data-tool]` names the active
+   * tool (annotation mode pauses, §2.2). Optional.
+   */
+  readerDoc?: Document | null;
 }
 
 export interface ScrollerServiceOptions {
@@ -65,6 +79,8 @@ export interface ScrollerServiceOptions {
 
 export class ScrollerService {
   private readonly controllers = new Map<string, ScrollController>();
+  /** The #17 smart-pause watcher of each live controller (same lifetime). */
+  private readonly watchers = new Map<string, SmartPause>();
   private readonly resolveContext: (
     tabID: string,
   ) => ReaderScrollContext | null;
@@ -101,7 +117,10 @@ export class ScrollerService {
     this.sweep();
     const existing = this.controllers.get(tabID);
     if (existing) {
-      existing.start();
+      if (existing.getStatus() === "paused") {
+        existing.start();
+        this.armGrace(tabID);
+      }
       return true;
     }
     const context = this.resolveContext(tabID);
@@ -115,6 +134,21 @@ export class ScrollerService {
       onEnd: () => this.handleEnd(tabID),
     });
     this.controllers.set(tabID, controller);
+    if (context.doc) {
+      // §2.2: manual input inside the view pauses this run — the watcher
+      // shares the controller's lifetime and dies with it.
+      this.watchers.set(
+        tabID,
+        createSmartPause({
+          doc: context.doc,
+          frame: context.frame,
+          container: context.container,
+          toolDoc: context.readerDoc ?? null,
+          pause: () => controller.pause(),
+          isRunning: () => controller.getStatus() === "running",
+        }),
+      );
+    }
     controller.start();
     return true;
   }
@@ -124,9 +158,13 @@ export class ScrollerService {
     return this.controllers.get(tabID)?.pause() ?? false;
   }
 
-  /** Resume a paused loop. */
+  /** Resume a paused loop (the #17 grace window follows the resume). */
   resume(tabID: string): boolean {
-    return this.controllers.get(tabID)?.resume() ?? false;
+    const resumed = this.controllers.get(tabID)?.resume() ?? false;
+    if (resumed) {
+      this.armGrace(tabID);
+    }
+    return resumed;
   }
 
   /** Stop and drop the tab's controller (the pill's close). */
@@ -137,6 +175,8 @@ export class ScrollerService {
     }
     controller.dispose();
     this.controllers.delete(tabID);
+    this.watchers.get(tabID)?.dispose();
+    this.watchers.delete(tabID);
     return true;
   }
 
@@ -157,7 +197,11 @@ export class ScrollerService {
       return "paused";
     }
     controller.start();
-    return status === "paused" ? "resumed" : "started";
+    if (status === "paused") {
+      this.armGrace(tabID);
+      return "resumed";
+    }
+    return "started";
   }
 
   /** Live speed change on the tab's controller (clamped in the engine). */
@@ -186,6 +230,10 @@ export class ScrollerService {
       controller.dispose();
     }
     this.controllers.clear();
+    for (const watcher of this.watchers.values()) {
+      watcher.dispose();
+    }
+    this.watchers.clear();
   }
 
   /**
@@ -198,6 +246,8 @@ export class ScrollerService {
       if (!controller.isAttached()) {
         controller.dispose();
         this.controllers.delete(tabID);
+        this.watchers.get(tabID)?.dispose();
+        this.watchers.delete(tabID);
       }
     }
   }
@@ -211,7 +261,14 @@ export class ScrollerService {
       controller.dispose();
       this.controllers.delete(tabID);
     }
+    this.watchers.get(tabID)?.dispose();
+    this.watchers.delete(tabID);
     this.onEnded(tabID);
+  }
+
+  /** §2.2: the grace window after every resume, when a watcher is live. */
+  private armGrace(tabID: string): void {
+    this.watchers.get(tabID)?.armGrace();
   }
 }
 
@@ -222,8 +279,11 @@ export class ScrollerService {
 /**
  * The live reader's scroll surfaces: `Zotero.Reader.getByTabID` (the
  * public getter, the same pattern `item-link.ts` uses) → the reader's
- * `_iframe` (internal, feature-detected) → §3.2's detection inside the
- * iframe's document. Null anywhere along the way — the graceful
+ * `_iframe` (internal, feature-detected; a XUL `<browser>`) → its
+ * document → the view iframe nested under `#primary-view`
+ * (`resolveViewDocument`: pdf.js's `viewer.html` lives there, so that
+ * is where §3.2's detection runs) → the container and the frame whose
+ * rAF drives the loop. Null anywhere along the way — the graceful
  * "not available here" state, never a throw.
  */
 function resolveReaderScrollContext(tabID: string): ReaderScrollContext | null {
@@ -243,16 +303,21 @@ function resolveReaderScrollContext(tabID: string): ReaderScrollContext | null {
           }
         | undefined
     )?._iframe;
-    const doc = iframeEl?.contentDocument ?? null;
-    const frame = iframeEl?.contentWindow ?? doc?.defaultView ?? null;
-    if (!doc || !frame) {
+    const readerDoc = iframeEl?.contentDocument ?? null;
+    if (!readerDoc) {
       return null;
     }
-    const container = detectScrollContainer(doc);
+    const view = resolveViewDocument(readerDoc);
+    const container = detectScrollContainer(view.doc);
     if (!container) {
       return null;
     }
-    return { container, frame };
+    const frame =
+      view.frame ?? iframeEl?.contentWindow ?? view.doc.defaultView ?? null;
+    if (!frame) {
+      return null;
+    }
+    return { container, frame, doc: view.doc, readerDoc };
   } catch {
     // Reader internals absent or reshaped — auto-scroll is not
     // available here; the rest of the plugin is untouched.
