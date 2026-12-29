@@ -437,8 +437,11 @@ describe("item & collection linking (FR-7 / #12)", function () {
           ".flow-task-input",
         ) as HTMLInputElement;
 
-        // Focus opens the picker with the hint (empty query, nothing typed).
-        input.focus();
+        // Focus opens the picker with the hint (empty query, nothing
+        // typed). The synthetic focus event covers the headless case:
+        // a window without OS focus dispatches none on the Zotero 11
+        // base (the popover also listens for pointerdown).
+        input.dispatchEvent(new win.Event("focus"));
         await new Promise((resolve) => win.setTimeout(resolve, 260));
         assert.isFalse(
           panel.querySelector(".flow-task-picker")?.hasAttribute("hidden"),
@@ -553,7 +556,7 @@ describe("item & collection linking (FR-7 / #12)", function () {
         const input = panel.querySelector(
           ".flow-task-input",
         ) as HTMLInputElement;
-        input.focus();
+        input.dispatchEvent(new win.Event("focus"));
         assert.isFalse(
           panel.querySelector(".flow-task-picker")?.hasAttribute("hidden"),
         );
