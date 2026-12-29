@@ -490,6 +490,14 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     taskInput.addEventListener("focus", () => {
       openPicker();
     });
+    // A pointer press opens the picker too: a programmatic focus()
+    // in a window the OS does not consider focused (headless CI is
+    // exactly that) dispatches no focus event at all on the Zotero 11
+    // base — the event-driven paths need an interaction event that
+    // does not depend on window focus (#12).
+    taskInput.addEventListener("pointerdown", () => {
+      openPicker();
+    });
     taskInput.addEventListener("blur", () => {
       closePicker();
     });
