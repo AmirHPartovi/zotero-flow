@@ -30,6 +30,7 @@ declare namespace _ZoteroTypes {
       "shortcutStartPause": string;
       "shortcutSkip": string;
       "shortcutPopover": string;
+      "shortcutScroll": string;
       "commitmentMode": boolean;
       "tagColors": string;
       "goalMode": string;
@@ -39,6 +40,7 @@ declare namespace _ZoteroTypes {
       "titleCountdown": boolean;
       "scrollDefaultSpeed": number;
       "scrollPresets": string;
+      "scrollSpeeds": string;
       "autopilot": boolean;
       "accent": string;
       "reducedMotion": string;

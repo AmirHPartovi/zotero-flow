@@ -113,3 +113,22 @@ commitment-broken-toast-body = { $minutes } min logged — kept, honestly
 # Auto-scroll (FR-10 / #15) — the engine's end-of-document note
 scroll-end-title = Reached the end
 scroll-end-body = Auto-scroll stopped at the end of the document
+
+# Reader scroll pill & auto-scroll controls (FR-10 / #16)
+scroll-toolbar-button = Auto-scroll this reader
+pill-label = Auto-scroll controls
+pill-play = Start auto-scroll
+pill-pause = Pause auto-scroll
+pill-speed-label = Scroll speed
+pill-speed-value = { $speed } px/s
+pill-preset-slow = Slow
+pill-preset-steady = Steady
+pill-preset-brisk = Brisk
+pill-preset-title = { $name } · { $speed } px/s
+pill-direction-down = Scrolling down — click to flip
+pill-direction-up = Scrolling up — click to flip
+pill-close = Close auto-scroll
+pill-paused-hint = Paused — { $key } to resume
+pill-paused = Paused
+pill-ended-hint = Reached the end
+pill-unavailable-hint = Auto-scroll not available here

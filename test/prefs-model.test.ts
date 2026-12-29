@@ -37,6 +37,7 @@ const PREFS_MODEL: Record<string, string | number | boolean> = {
   shortcutStartPause: "accel shift F",
   shortcutSkip: "accel shift N",
   shortcutPopover: "accel shift D",
+  shortcutScroll: "accel alt S",
   commitmentMode: false,
   tagColors:
     '{"Reading":"#FF5A36","Writing":"#7C6BFF","Review":"#2FB8A8","Admin":"#F5A623"}',
@@ -47,6 +48,7 @@ const PREFS_MODEL: Record<string, string | number | boolean> = {
   titleCountdown: false,
   scrollDefaultSpeed: 45,
   scrollPresets: "20,45,80",
+  scrollSpeeds: "{}",
   autopilot: false,
   accent: "ember",
   reducedMotion: "system",
