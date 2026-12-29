@@ -1924,7 +1924,7 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: var(--flow-tag-color, var(--flow-text-3);
+  background: var(--flow-tag-color, var(--flow-text-3));
 }
 
 .flow-log-meta-tags {
@@ -2112,7 +2112,7 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   display: none;
 }
 
-/* §2.2's graceful state: no controls, just the notice + close. */
+/* §3.2's graceful state: no controls, just the notice + close. */
 .flow-pill[data-flow-pill-state="unavailable"] .flow-pill-toggle,
 .flow-pill[data-flow-pill-state="unavailable"] .flow-pill-speed,
 .flow-pill[data-flow-pill-state="unavailable"] .flow-pill-readout,
