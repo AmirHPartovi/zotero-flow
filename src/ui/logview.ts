@@ -1,4 +1,5 @@
 import type { FluentMessageId } from "../../typings/i10n";
+import { openLinkedItem } from "../link/item-link";
 import { getPref } from "../store/prefs";
 import {
   createSessionId,
@@ -359,10 +360,54 @@ export function createLogView(options: {
         adding = true;
         render();
         return;
+      case "log-open-item":
+        openLinkedRecord(id);
+        return;
       default:
         return;
     }
   });
+
+  // Keyboard parity for the row title's link affordance (FR-7): the
+  // row buttons activate on Enter natively; the title span needs the
+  // key forwarded. Escaping focus/blur does not touch the log.
+  view.addEventListener("keydown", (event: KeyboardEvent) => {
+    if (event.key !== "Enter") {
+      return;
+    }
+    const link = (event.target as Element).closest?.(
+      '[data-flow-action="log-open-item"]',
+    );
+    if (link) {
+      event.preventDefault();
+      openLinkedRecord(link.getAttribute("data-flow-id") ?? null);
+    }
+  });
+
+  /**
+   * Click-through (FR-7): open the item a past session was linked to
+   * — its reader tab if open, else selected in the library (all
+   * feature-detected in `openLinkedItem`). A deleted item resolves to
+   * nothing and the click quietly does no harm — the frozen title in
+   * the row is the honest record.
+   */
+  function openLinkedRecord(id: string | null): void {
+    if (!id) {
+      return;
+    }
+    const record = records.find((entry) => entry.id === id);
+    const itemId = record?.itemId ?? "";
+    if (!itemId) {
+      return;
+    }
+    void openLinkedItem(itemId).then((ok) => {
+      if (!ok) {
+        ztoolkit.log(
+          `Linked item ${itemId} could not be opened (deleted or APIs absent)`,
+        );
+      }
+    });
+  }
 
   // ------------------------------------------------------------------
   // Rendering
@@ -463,7 +508,14 @@ export function createLogView(options: {
     const ended = new Date(record.endedAt);
     const time = `${clockOf(started)}–${clockOf(ended)}`;
     const typeLabel = getString(PHASE_LABEL_KEY[record.type]);
-    const title = record.note.trim() || typeLabel;
+    // The task line (FR-7): the frozen item title — else the linked
+    // collection's name — else the free-text note — else the interval
+    // type. Titles survive item deletion/rename by construction.
+    const title =
+      record.itemTitle.trim() ||
+      (record.collectionId ? record.collectionName.trim() : "") ||
+      record.note.trim() ||
+      typeLabel;
     const row = htmlEl(doc, "button", {
       class: "flow-log-row",
       type: "button",
@@ -483,8 +535,21 @@ export function createLogView(options: {
     });
     row.append(htmlEl(doc, "span", { class: "flow-log-dot" }));
     const main = htmlEl(doc, "span", { class: "flow-log-row-main" });
+    // Click-through (FR-7): a linked session's title opens its item —
+    // the already-open reader tab, else selected in the library. A
+    // resolved affordance only: a deleted item renders frozen text and
+    // no link, exactly the honest record.
+    const titleAttrs: Record<string, string> = {
+      class: "flow-log-row-title",
+    };
+    if (record.itemId) {
+      titleAttrs["data-flow-action"] = "log-open-item";
+      titleAttrs["data-flow-id"] = record.id;
+      titleAttrs["role"] = "link";
+      titleAttrs["tabindex"] = "0";
+    }
     main.append(
-      htmlEl(doc, "span", { class: "flow-log-row-title" }, title),
+      htmlEl(doc, "span", titleAttrs, title),
       htmlEl(doc, "span", { class: "flow-log-row-time" }, time),
     );
     row.append(main);
@@ -536,7 +601,31 @@ export function createLogView(options: {
     }
     detail.append(meta);
 
+    // The linked line (FR-7 / #12): the frozen snapshot the record was
+    // attributed to — item title · primary collection, both as stored.
+    if (record.itemTitle.trim() || record.collectionName.trim()) {
+      const linked = [record.itemTitle.trim(), record.collectionName.trim()]
+        .filter(Boolean)
+        .join(" · ");
+      meta.append(htmlEl(doc, "span", { class: "flow-log-meta-item" }, linked));
+    }
+
     const actions = htmlEl(doc, "div", { class: "flow-log-actions" });
+    if (record.itemId) {
+      actions.append(
+        htmlEl(
+          doc,
+          "button",
+          {
+            class: "flow-log-btn",
+            type: "button",
+            "data-flow-action": "log-open-item",
+            "data-flow-id": record.id,
+          },
+          getString("log-open-item"),
+        ),
+      );
+    }
     actions.append(
       htmlEl(
         doc,
