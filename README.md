@@ -83,7 +83,7 @@ Full design system: [docs/UI-UX-DESIGN.md](docs/UI-UX-DESIGN.md)
 
 ## Compatibility
 
-Zotero 7 through 11 — Windows, macOS, Linux. Zotero now ships major versions on a [rapid ~6–10-week cycle](https://www.zotero.org/blog/a-a-faster-release-cycle-for-zotero); this plugin rides it by declaring `strict_min_version: 7.0` up to the latest major verified in CI (currently 11), avoiding unstable APIs where possible (see [compatibility strategy](docs/ARCHITECTURE.md#5-compatibility-strategy)). Every push is smoke-tested against Zotero 7 and the latest stable release.
+Zotero 7 through 11 — Windows, macOS, Linux. Zotero now ships major versions on a [rapid ~6–10-week cycle](https://www.zotero.org/blog/a-faster-release-cycle-for-zotero); this plugin rides it by declaring `strict_min_version: 7.0` up to the latest major verified in CI (currently 11), avoiding unstable APIs where possible (see [compatibility strategy](docs/ARCHITECTURE.md#5-compatibility-strategy)). Every push is smoke-tested against Zotero 7 and the latest stable release.
 
 ## Status
 
