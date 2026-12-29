@@ -57,6 +57,32 @@ export function findScrollableAncestor(start: Element): Element | null {
 }
 
 /**
+ * The document that hosts the scrollable view inside a reader document.
+ *
+ * Zotero's reader nests the actual view — pdf.js's `viewer.html`, the
+ * EPUB or the snapshot — in an iframe under `#primary-view` (and a
+ * second one under `#secondary-view` in split view), so `#viewerContainer`
+ * and friends live one level below the reader's own document. The live
+ * pass (test/scroller-live.test.ts) is what pinned this down: detection
+ * on the reader document alone never finds a PDF container. A reader
+ * that inlines its view (no nested iframe) yields its own document, so
+ * the same detection keeps working there.
+ */
+export function resolveViewDocument(readerDoc: Document): {
+  doc: Document;
+  frame: Window | null;
+} {
+  const viewFrame = readerDoc.querySelector(
+    "#primary-view iframe, #split-view iframe",
+  ) as HTMLIFrameElement | null;
+  const viewDoc = viewFrame?.contentDocument ?? null;
+  if (viewDoc) {
+    return { doc: viewDoc, frame: viewFrame?.contentWindow ?? null };
+  }
+  return { doc: readerDoc, frame: readerDoc.defaultView ?? null };
+}
+
+/**
  * The scroll container of a reader document (§3.2's ordered
  * candidates): PDF.js's `#viewerContainer`, then the closest
  * scrollable ancestor of `.pdfViewer`, then — the snapshot-style
@@ -80,6 +106,14 @@ export function detectScrollContainer(doc: Document): Element | null {
   }
   if (isScrollable(doc.documentElement)) {
     return doc.documentElement;
+  }
+  // Snapshot-style documents (#18): the viewport itself scrolls. The root
+  // scroller's computed overflow-y reads "visible" even though the
+  // document has a scroll range, so the predicate never names it — the
+  // range is the proof.
+  const root = doc.scrollingElement;
+  if (root && root.scrollHeight > root.clientHeight) {
+    return root;
   }
   return null;
 }

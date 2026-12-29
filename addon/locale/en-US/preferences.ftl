@@ -82,7 +82,7 @@ prefpane-shortcut-conflict =
 
 prefpane-section-autoscroll = Auto-scroll
 prefpane-placeholder-autoscroll =
-    Default speed, presets and reading autopilot — arriving with Phase 3.
+    Default speed, presets and reading autopilot — arriving later in Phase 3.
 
 prefpane-section-data = Data
 prefpane-placeholder-data =

@@ -50,8 +50,9 @@ headless; locally it opens a visible window.
 - Add or extend tests in `test/*.test.ts` for every unit of pure logic you
   touch (timer math, streak aggregation, CSV serialization…).
 - The preference data model has a dedicated suite (`test/prefs-model.test.ts`)
-  that fails when `addon/prefs.js` and [docs/ARCHITECTURE.md §4](docs/ARCHITECTURE.md)
-  drift apart — update both together.
+  that fails when `addon/prefs.js` and the test's literal mirror of it drift
+  apart — when you add or change a pref, update `addon/prefs.js`, the mirror in
+  the test and [docs/ARCHITECTURE.md §4](docs/ARCHITECTURE.md) together.
 - Manual QA: each issue lists its acceptance criteria; verify them on Zotero 7
   and the latest stable before requesting review.
 

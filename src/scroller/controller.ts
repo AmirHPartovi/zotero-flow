@@ -220,7 +220,14 @@ export class ScrollController {
 
   /** Whether the container is still in a live document (the sweep check). */
   isAttached(): boolean {
-    return this.container.isConnected;
+    // A tab closed mid-scroll leaves a dead document behind: reading
+    // `isConnected` through the dead wrapper throws ("can't access dead
+    // object"), which must read as "detached", never break the sweep.
+    try {
+      return this.container.isConnected;
+    } catch {
+      return false;
+    }
   }
 
   // ------------------------------------------------------------------
@@ -229,13 +236,25 @@ export class ScrollController {
 
   private schedule(): void {
     this.cancel();
-    this.handle = this.scheduleFrame(() => this.onFrame());
+    try {
+      this.handle = this.scheduleFrame(() => this.onFrame());
+    } catch {
+      // The frame window died between the command and this frame (tab
+      // closed mid-scroll): its rAF is gone with it — nothing to run.
+      this.handle = null;
+      this.status = "idle";
+    }
   }
 
   private cancel(): void {
     if (this.handle !== null) {
-      this.cancelFrame(this.handle);
+      const handle = this.handle;
       this.handle = null;
+      try {
+        this.cancelFrame(handle);
+      } catch {
+        // A dead frame window (tab closed) took its pending frame along.
+      }
     }
   }
 
@@ -246,7 +265,7 @@ export class ScrollController {
     }
     // The container left the document (tab closed, reader reloaded):
     // stop quietly — a closed document has not been read to its end.
-    if (!this.container.isConnected) {
+    if (!this.isAttached()) {
       this.status = "idle";
       return;
     }
