@@ -12,6 +12,7 @@ import {
   type StreakInfo,
 } from "../stats/aggregate";
 import { getPref } from "./prefs";
+import { collectTagSuggestions, normalizeTags } from "./tags";
 import {
   detectActiveItemKey as defaultDetectActiveItemKey,
   resolveItemSnapshot as defaultResolveItemSnapshot,
@@ -177,6 +178,14 @@ export class SessionService {
    * `null` while the task row is free text.
    */
   public currentLink: LinkedItemSnapshot | null = null;
+
+  /**
+   * The session's tags (FR-9 / #14): the color-dot vocabulary riding
+   * the popover's task row; recorded with every session and driving
+   * the statistics chart's color coding (FR-12) and a CSV column
+   * (FR-13) — always normalized (trimmed, de-duplicated).
+   */
+  public currentTags: string[] = [];
 
   /** Wall-clock start of the current interval (null while idle). */
   private phaseStartedAt: number | null = null;
@@ -354,6 +363,33 @@ export class SessionService {
   }
 
   /**
+   * Set the session's tags (the popover's chips row, FR-9 / #14):
+   * normalized — trimmed, de-duplicated, empty names dropped. The
+   * record carries exactly what lands here.
+   */
+  public setTags(tags: readonly string[]): void {
+    this.currentTags = normalizeTags(tags);
+  }
+
+  /**
+   * Recently used session tags, derived from the log (never a stored
+   * counter — the streaks' honesty rule applied to suggestions): the
+   * last two months' records, most-recent-first, capped at 6, never
+   * repeating what the task row already shows. The linked item's own
+   * Zotero tags are surfaced ahead of these by the popover (its
+   * suggestions come from the item first, `getItemTagNames`).
+   */
+  public async suggestTags(): Promise<string[]> {
+    const now = new Date();
+    const records = await getSessionsBetween(
+      new Date(now.getTime() - 60 * 86_400_000),
+      now,
+      this.dir,
+    );
+    return collectTagSuggestions(records, 6, this.currentTags);
+  }
+
+  /**
    * Auto-detection (FR-7): when a focus interval starts and the task
    * row carries no intent — no free-text task, no manual link — adopt
    * the item the context points at, replacing a stale auto-detected
@@ -449,7 +485,7 @@ export class SessionService {
       itemTitle: this.currentLink?.itemTitle ?? "",
       collectionId: this.currentLink?.collectionId ?? "",
       collectionName: this.currentLink?.collectionName ?? "",
-      tags: [],
+      tags: [...this.currentTags],
       note: this.currentTask.trim(),
       commitmentMode: getPref("commitmentMode"),
     };
