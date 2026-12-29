@@ -38,6 +38,8 @@ const PREFS_MODEL: Record<string, string | number | boolean> = {
   shortcutSkip: "accel shift N",
   shortcutPopover: "accel shift D",
   commitmentMode: false,
+  tagColors:
+    '{"Reading":"#FF5A36","Writing":"#7C6BFF","Review":"#2FB8A8","Admin":"#F5A623"}',
   goalMode: "minutes",
   goalMinutes: 120,
   goalSessions: 8,

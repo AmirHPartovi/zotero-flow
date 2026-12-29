@@ -1,11 +1,13 @@
 import { config } from "../../package.json";
 import { type PomodoroTimer, type TimerPhase } from "../core/timer";
 import {
+  getItemTagNames,
   searchLinkCandidates as defaultSearchCandidates,
   type LinkedCandidate,
   type LinkedItemSnapshot,
 } from "../link/item-link";
 import { getPref, isFocusLocked } from "../store/prefs";
+import { readTagColors, resolveTagColor } from "../store/tags";
 import type { GoalSnapshot } from "../store/session-service";
 import { getString } from "../utils/locale";
 import { createSoundscapeUI, type MixerHost, type SoundscapeUI } from "./mixer";
@@ -111,6 +113,8 @@ export interface TaskRowSink {
   currentTask: string;
   /** The linked item/collection (FR-7 / #12); null while free text. */
   readonly currentLink: LinkedItemSnapshot | null;
+  /** The session's tags (FR-9 / #14); always normalized. */
+  readonly currentTags: readonly string[];
   /**
    * Link the session to an item key (the picker's item row): resolves
    * and freezes the snapshot. False when the key no longer resolves.
@@ -120,6 +124,13 @@ export interface TaskRowSink {
   linkCollection(collection: { key: string; name: string }): void;
   /** Drop the link — the task row falls back to free text. */
   clearLink(): void;
+  /** Set the session's tags (the chips row). */
+  setTags(tags: readonly string[]): void;
+  /**
+   * Recently used session tags (FR-9 suggestions): derived from the
+   * log, most-recent-first, never repeating the chips already shown.
+   */
+  suggestTags(): Promise<string[]>;
   /**
    * Mark the current focus interval as the deliberate commitment exit
    * (FR-5): the record written when it is next left gets `broken:
@@ -140,6 +151,13 @@ let taskText = "";
 const PICKER_DEBOUNCE_MS = 200;
 /** Candidate rows rendered at once — a popover-sized list, not a grid. */
 const PICKER_LIMIT = 8;
+
+/**
+ * The task row's tags (FR-9 / #14), surviving close/reopen exactly like
+ * the free-text task; the chips render a color dot per tag through the
+ * tagColors pref (the FR-12/13 contract).
+ */
+let taskTags: string[] = [];
 
 const PHASE_LABEL_KEY = {
   focus: "interval-focus",
@@ -215,6 +233,174 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let searchSeq = 0;
   /** The debounce timer handle (null = idle). */
   let searchHandle: number | null = null;
+
+  // ------------------------------------------------------------------
+  // The task row's tag chips (FR-9 / #14): a chips line under the task
+  // input — color dot + name per tag, a remove glyph each, an "add tag"
+  // affordance that turns into a mini input with suggestions (the
+  // linked item's own Zotero tags first, then recently used ones from
+  // the log). Colors resolve through the tagColors pref; unknown tags
+  // carry the neutral dot — names always ride along, color never
+  // carries meaning alone (§5 accessibility).
+  // ------------------------------------------------------------------
+
+  let tagsRow: HTMLElement;
+  let tagInput: HTMLInputElement;
+  let tagSuggest: HTMLElement;
+  let tagEditorOpen = false;
+  /** Rendered suggestion rows (rebuilt on open/typ). */
+  let tagSuggestions: string[] = [];
+
+  /** Push the current tags through the sink and re-render the chips. */
+  function commitTags(next: string[]): void {
+    taskTags = next;
+    session?.setTags(taskTags);
+    renderTags();
+  }
+
+  function addTag(tag: string): void {
+    const name = tag.trim();
+    if (!name) {
+      return;
+    }
+    if (
+      taskTags.some((t) => t.toLocaleLowerCase() === name.toLocaleLowerCase())
+    ) {
+      return; // a duplicate (any spelling) is a no-op
+    }
+    commitTags([...taskTags, name]);
+  }
+
+  function removeTag(tag: string): void {
+    commitTags(taskTags.filter((t) => t !== tag));
+  }
+
+  function openTagEditor(): void {
+    if (tagEditorOpen) {
+      return;
+    }
+    tagEditorOpen = true;
+    tagsRow.setAttribute("data-flow-tag-edit", "true");
+    void refreshTagSuggestions();
+    tagInput.focus();
+  }
+
+  function closeTagEditor(): void {
+    tagEditorOpen = false;
+    tagInput.value = "";
+    tagSuggestions = [];
+    tagsRow.removeAttribute("data-flow-tag-edit");
+    renderTagSuggest();
+  }
+
+  /**
+   * Suggestions for the add-tag editor (FR-9): the linked item's own
+   * Zotero tags first (reading about what you're reading), then the
+   * log's recently used ones — minus what the chips already carry.
+   */
+  async function refreshTagSuggestions(): Promise<void> {
+    const itemTagNames = session?.currentLink?.itemId
+      ? getItemTagNames(session.currentLink.itemId)
+      : [];
+    let used: string[] = [];
+    try {
+      used = (await session?.suggestTags()) ?? [];
+    } catch (error) {
+      ztoolkit.log(`Tag suggestions failed: ${String(error)}`);
+    }
+    const present = new Set(taskTags.map((tag) => tag.toLocaleLowerCase()));
+    const ordered: string[] = [];
+    for (const tag of [...itemTagNames, ...used]) {
+      const name = tag.trim();
+      if (name === "" || present.has(name.toLocaleLowerCase())) {
+        continue;
+      }
+      if (
+        !ordered.some((t) => t.toLocaleLowerCase() === name.toLocaleLowerCase())
+      ) {
+        ordered.push(name);
+      }
+      if (ordered.length >= 8) {
+        break;
+      }
+    }
+    tagSuggestions = ordered;
+    renderTagSuggest();
+  }
+
+  function renderTags(): void {
+    if (!tagsRow) {
+      return;
+    }
+    const colors = readTagColors();
+    const chips = taskTags.map((tag) => {
+      const color = resolveTagColor(tag, colors);
+      const chip = htmlEl(doc, "span", {
+        class: "flow-tag-chip",
+        ...(color ? { style: `--flow-tag-color: ${color};` } : {}),
+      });
+      chip.append(
+        htmlEl(doc, "span", { class: "flow-tag-dot", "aria-hidden": "true" }),
+        htmlEl(doc, "span", { class: "flow-tag-name" }, tag),
+      );
+      const remove = htmlEl(doc, "button", {
+        class: "flow-tag-remove",
+        type: "button",
+        title: getString("tag-remove"),
+        "aria-label": getString("tag-remove"),
+        "data-flow-tag": tag,
+        "data-flow-action": "tag-remove",
+      });
+      chip.append(remove);
+      return chip;
+    });
+    const add = htmlEl(
+      doc,
+      "button",
+      {
+        class: "flow-tag-add",
+        type: "button",
+        "aria-label": getString("tag-add"),
+        title: getString("tag-add"),
+        "data-flow-action": "tag-add",
+      },
+      getString("tag-add"),
+    );
+    // The editor input + suggestion rows always ride along; CSS
+    // reveals them only while editing (data-flow-tag-edit).
+    tagsRow.replaceChildren(...chips, add, tagInput, tagSuggest);
+  }
+
+  function renderTagSuggest(): void {
+    if (!tagSuggest) {
+      return;
+    }
+    if (!tagEditorOpen || tagSuggestions.length === 0) {
+      tagSuggest.replaceChildren();
+      return;
+    }
+    tagSuggest.replaceChildren(
+      htmlEl(
+        doc,
+        "span",
+        { class: "flow-tag-suggest-label" },
+        getString("tag-suggestions-label"),
+      ),
+      ...tagSuggestions.map((tag) =>
+        htmlEl(
+          doc,
+          "button",
+          {
+            class: "flow-tag-suggest",
+            type: "button",
+            "data-flow-tag": tag,
+            "data-flow-action": "tag-suggest",
+          },
+          tag,
+        ),
+      ),
+    );
+  }
 
   /** The display text of a link (or the free-text task). */
   function linkDisplay(link: LinkedItemSnapshot | null): string {
@@ -379,7 +565,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
 
   /**
    * Adopt a candidate row: item keys resolve through the sink (frozen
-   * snapshot); collections link directly with their frozen name. Either
+   snapshot); collections link directly with their frozen name. Either
    * way the free-text task resets — the link's title is the display.
    */
   async function adoptCandidate(index: number): Promise<void> {
@@ -569,6 +755,45 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       pickerEl,
     );
 
+    // The tag chips line (FR-9 / #14): color-dot chips + the add-tag
+    // affordance; the editor input and its suggestion rows live in the
+    // same line, revealed while editing (data-flow-tag-edit styles).
+    if (session) {
+      session.setTags(taskTags);
+    }
+    tagSuggest = htmlEl(doc, "div", {
+      class: "flow-tag-suggest-list",
+      role: "listbox",
+      "aria-label": getString("tag-suggestions-label"),
+    });
+    tagInput = htmlEl(doc, "input", {
+      class: "flow-tag-input",
+      type: "text",
+      placeholder: getString("tag-input-placeholder"),
+      "aria-label": getString("tag-add"),
+      "data-flow-field": "tag",
+    }) as HTMLInputElement;
+    tagInput.addEventListener("keydown", (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeTagEditor();
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        addTag(tagInput.value);
+        tagInput.value = "";
+        void refreshTagSuggestions();
+      }
+    });
+    tagInput.addEventListener("blur", () => {
+      closeTagEditor();
+    });
+    tagsRow = htmlEl(doc, "div", { class: "flow-task-tags" }, tagInput);
+    renderTags();
+
     const ring = svgEl(
       doc,
       "svg",
@@ -740,6 +965,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       { class: "flow-view flow-view-timer" },
       header,
       taskRow,
+      tagsRow,
       ringBlock,
       dotsRow,
       switcher,
@@ -803,6 +1029,26 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         session?.clearLink();
         syncTaskRow();
         break;
+      case "tag-add":
+        openTagEditor();
+        break;
+      case "tag-remove": {
+        // The chip's × glyph — the closest chip's tag comes along.
+        const chip = target.closest(".flow-tag-chip");
+        const tag = chip?.querySelector(".flow-tag-name")?.textContent ?? "";
+        if (tag) {
+          removeTag(tag);
+        }
+        break;
+      }
+      case "tag-suggest": {
+        const tag = target.getAttribute("data-flow-tag") ?? "";
+        if (tag) {
+          addTag(tag);
+          void refreshTagSuggestions();
+        }
+        break;
+      }
       case "preferences":
         openPreferences();
         break;
@@ -1284,6 +1530,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     // The picker dies with the popover (FR-7): closing is a release of
     // the search, not a decision — the in-flight search is dropped.
     closePicker();
+    closeTagEditor();
     // An in-flight hold dies with the popover (FR-5): closing is a
     // release, not a held decision.
     cancelHold();

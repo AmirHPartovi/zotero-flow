@@ -60,7 +60,7 @@ Click → popover. The chip never exceeds 92 px (hours shown as `1:04:33` → tr
 Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→bottom:
 
 1. Header: interval label ("FOCUS SESSION") + history (session log) + gear (preferences) + close
-2. **Task row**: 32 px input, auto-filled with the active item title ("A Survey on Flip Distance"), caret opens item picker; free-text allowed
+2. **Task row**: 32 px input, auto-filled with the active item title ("A Survey on Flip Distance"), caret opens item picker; free-text allowed. Beneath it, the session's **tag chips** (FR-9): a color dot + name per tag, an add-tag editor whose suggestions surface the linked item's own tags first, then recently used ones
 3. **Progress ring**: 120 px, 8 px stroke; track `--flow-border`; arc in the state accent; countdown centered (40 px tabular); label under the time ("focus · 3 of 4")
 4. **Session dots**: cycle-length dots, 8 px, 18 px apart; completed = filled accent; current = pulsing outline; future = border only
 5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment — replaced by the dimmed "End session early" hold button, which lights up on hover/focus and completes only a 3-second press-and-hold)

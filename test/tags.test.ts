@@ -1,0 +1,468 @@
+import "./globals";
+import { assert } from "chai";
+import { ManualClock } from "../src/core/clock";
+import { DEFAULT_TIMER_CONFIG, PomodoroTimer } from "../src/core/timer";
+import { SessionService } from "../src/store/session-service";
+import {
+  monthKeyOf,
+  readMonthSessions,
+  type SessionRecord,
+} from "../src/store/session-store";
+import {
+  collectTagSuggestions,
+  DEFAULT_TAG_COLORS,
+  normalizeTags,
+  parseTagColors,
+  resolveTagColor,
+} from "../src/store/tags";
+import { createLogView } from "../src/ui/logview";
+import { createTimerPopover, type TaskRowSink } from "../src/ui/popover";
+import { createTimerChip } from "../src/ui/toolbar";
+
+/**
+ * Session tags with color coding (FR-9 / #14): a color-dot vocabulary
+ * that organizes the log — the tag → color mapping is a pref (the
+ * FR-12 chart's and FR-13 CSV's contract), suggestions surface the
+ * linked item's own tags plus recently used ones (derived from the
+ * log, never a stored counter), and the chips ride the popover's task
+ * row while the log view renders dots on rows and named chips in the
+ * detail — color never carries meaning alone.
+ *
+ * Layers as in test/link.test.ts: pure helpers, the service path
+ * (engines on a ManualClock, a throwaway directory), the popover's
+ * chips row and the log view on scratch DOM with scripted sinks.
+ */
+
+const TEST_DIR = PathUtils.join(PathUtils.profileDir, "zotero-flow-tags-test");
+const MIN = 60_000;
+
+function createEngine(
+  clock: ManualClock,
+  raw: Partial<typeof DEFAULT_TIMER_CONFIG> = {},
+): PomodoroTimer {
+  return new PomodoroTimer(
+    { ...DEFAULT_TIMER_CONFIG, ...raw },
+    { clock, onPersist: () => {}, persistIntervalMs: 0 },
+  );
+}
+
+/** The current month's records in the test directory. */
+function monthRecords() {
+  return readMonthSessions(monthKeyOf(new Date()), TEST_DIR);
+}
+
+function recordAt(id: string, start: Date, tags: string[]): SessionRecord {
+  return {
+    id,
+    schemaVersion: 1,
+    type: "focus",
+    startedAt: start.toISOString(),
+    endedAt: new Date(start.getTime() + 25 * MIN).toISOString(),
+    plannedMinutes: 25,
+    actualMinutes: 25,
+    completed: true,
+    broken: false,
+    interruptionsMinutes: 0,
+    itemId: "",
+    itemTitle: "",
+    collectionId: "",
+    collectionName: "",
+    tags,
+    note: "",
+    commitmentMode: false,
+  };
+}
+
+describe("session tags (FR-9 / #14)", function () {
+  before(async function () {
+    await IOUtils.remove(TEST_DIR, { ignoreAbsent: true, recursive: true });
+  });
+
+  afterEach(async function () {
+    await IOUtils.remove(TEST_DIR, { ignoreAbsent: true, recursive: true });
+  });
+
+  after(async function () {
+    await IOUtils.remove(TEST_DIR, { ignoreAbsent: true, recursive: true });
+  });
+
+  // ----------------------------------------------------------------
+  // The mapping — the FR-12/FR-13 contract
+  // ----------------------------------------------------------------
+
+  describe("parseTagColors (the pref's reader)", function () {
+    it("parses a valid mapping and keeps only #rrggbb values", function () {
+      const colors = parseTagColors(
+        '{"Reading":"#FF5A36","Custom":"#123456","Bad":"red","nope":12}',
+      );
+      assert.deepEqual(colors, {
+        Reading: "#FF5A36",
+        Custom: "#123456",
+      });
+    });
+
+    it("corrupt or non-object values degrade to the default palette", function () {
+      assert.deepEqual(parseTagColors("{oops"), DEFAULT_TAG_COLORS);
+      assert.deepEqual(parseTagColors("[1,2]"), DEFAULT_TAG_COLORS);
+      assert.deepEqual(parseTagColors(42), DEFAULT_TAG_COLORS);
+    });
+
+    it("the default palette carries the four activities", function () {
+      assert.deepEqual(Object.keys(DEFAULT_TAG_COLORS).sort(), [
+        "Admin",
+        "Reading",
+        "Review",
+        "Writing",
+      ]);
+    });
+  });
+
+  describe("resolveTagColor", function () {
+    it("matches exactly and case-insensitively; unknown is null", function () {
+      const colors = { Reading: "#FF5A36" };
+      assert.equal(resolveTagColor("Reading", colors), "#FF5A36");
+      assert.equal(resolveTagColor("reading", colors), "#FF5A36");
+      assert.isNull(resolveTagColor("Deep Work", colors));
+    });
+  });
+
+  describe("normalizeTags", function () {
+    it("trims, drops empties, de-duplicates any spelling", function () {
+      assert.deepEqual(
+        normalizeTags([" Reading ", "reading", "", "Writing", " writing"]),
+        ["Reading", "Writing"],
+      );
+    });
+  });
+
+  describe("collectTagSuggestions (from the log, honest)", function () {
+    it("orders by recency, ties by frequency, caps and excludes", function () {
+      const now = Date.now();
+      const records = [
+        recordAt("a", new Date(now - 5 * 86_400_000), ["Review", "Reading"]),
+        recordAt("b", new Date(now - 1 * 86_400_000), ["Review"]),
+        recordAt("c", new Date(now - 3 * 86_400_000), ["Admin"]),
+        recordAt("d", new Date(now - 2 * 86_400_000), ["Reading"]),
+      ];
+      assert.deepEqual(
+        collectTagSuggestions(records, 10),
+        ["Review", "Reading", "Admin"],
+        "Review is the newest; Reading ties recency with frequency ahead",
+      );
+      assert.deepEqual(collectTagSuggestions(records, 2), [
+        "Review",
+        "Reading",
+      ]);
+      assert.deepEqual(
+        collectTagSuggestions(records, 10, ["review"]),
+        ["Reading", "Admin"],
+        "excluded tags never suggest",
+      );
+    });
+
+    it("the first spelling seen wins", function () {
+      const now = Date.now();
+      const records = [
+        recordAt("a", new Date(now - 2 * 86_400_000), ["deep work"]),
+        recordAt("b", new Date(now - 1 * 86_400_000), ["Deep Work"]),
+      ];
+      assert.deepEqual(collectTagSuggestions(records, 10), ["deep work"]);
+    });
+  });
+
+  // ----------------------------------------------------------------
+  // The service: tags on records + suggestions from the log
+  // ----------------------------------------------------------------
+
+  describe("the service's tag path", function () {
+    it("setTags normalizes and the record carries exactly that", async function () {
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const service = new SessionService({ dir: TEST_DIR }).attach(timer);
+      try {
+        service.setTags([" Reading ", "reading", "Writing"]);
+        timer.start();
+        clock.advance(25 * MIN);
+        await service.flush();
+        const records = await monthRecords();
+        assert.deepEqual(records[0]?.tags, ["Reading", "Writing"]);
+      } finally {
+        service.dispose();
+        timer.dispose();
+      }
+    });
+
+    it("suggestTags derives from the log, minus the current chips", async function () {
+      const service = new SessionService({ dir: TEST_DIR });
+      const now = new Date();
+      await service.addSession(
+        recordAt("s_old", new Date(now.getTime() - 2 * 86_400_000), ["Review"]),
+      );
+      await service.addSession(
+        recordAt("s_new", new Date(now.getTime() - 86_400_000), ["Admin"]),
+      );
+      service.setTags(["Review"]);
+      const suggestions = await service.suggestTags();
+      assert.deepEqual(suggestions, ["Admin"]);
+    });
+  });
+
+  // ----------------------------------------------------------------
+  // The popover's chips row
+  // ----------------------------------------------------------------
+
+  describe("the popover's tag chips (scratch DOM, scripted sink)", function () {
+    let win: _ZoteroTypes.MainWindow;
+    let doc: Document;
+
+    before(function () {
+      const windows = Zotero.getMainWindows();
+      assert.isAtLeast(windows.length, 1, "no main window found");
+      win = windows[0];
+      doc = win.document;
+    });
+
+    /** A scripted sink: tags state + every set recorded. */
+    class TagSink implements TaskRowSink {
+      currentTask = "";
+      tags: string[] = [];
+      itemTagNames: string[] = [];
+      usedTags: string[] = [];
+      linkedItemId: string | null = null;
+
+      get currentLink() {
+        return this.linkedItemId
+          ? {
+              itemId: this.linkedItemId,
+              itemTitle: "Title",
+              collectionId: "",
+              collectionName: "",
+            }
+          : null;
+      }
+
+      get currentTags() {
+        return this.tags;
+      }
+
+      linkItem(): Promise<boolean> {
+        return Promise.resolve(false);
+      }
+
+      linkCollection(): void {}
+
+      clearLink(): void {}
+
+      setTags(tags: readonly string[]): void {
+        this.tags = [...tags];
+      }
+
+      async suggestTags(): Promise<string[]> {
+        return [...this.usedTags];
+      }
+
+      markNextSessionBroken(): void {}
+    }
+
+    function build(sink: TagSink) {
+      const host = (
+        doc as Document & { createXULElement?: (tag: string) => Element }
+      ).createXULElement!("vbox");
+      doc.documentElement!.appendChild(host);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      const popover = createTimerPopover({
+        win,
+        timer,
+        session: sink,
+        searchCandidates: async () => [],
+      });
+      return { host, timer, chip, popover };
+    }
+
+    function keydown(target: Element, key: string): void {
+      target.dispatchEvent(
+        new win.KeyboardEvent("keydown", {
+          key,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }
+
+    it("renders chips with palette colors; add & remove flow through the sink", function () {
+      const sink = new TagSink();
+      const { host, timer, chip, popover } = build(sink);
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        // The add affordance: typed Enter adds; the sink is told.
+        const addTagThroughEditor = (name: string) => {
+          (panel.querySelector(".flow-tag-add") as HTMLElement).click();
+          const input = panel.querySelector(
+            ".flow-tag-input",
+          ) as HTMLInputElement;
+          assert.equal(
+            (
+              panel.querySelector(".flow-task-tags") as HTMLElement
+            ).getAttribute("data-flow-tag-edit"),
+            "true",
+          );
+          input.value = name;
+          keydown(input, "Enter");
+        };
+        addTagThroughEditor("Reading");
+        addTagThroughEditor("Deep Work");
+        const chips = panel.querySelectorAll(".flow-tag-chip");
+        assert.lengthOf(chips, 2);
+        // Known tag → its palette color; unknown tag → the neutral dot.
+        assert.match(
+          (chips[0] as HTMLElement).getAttribute("style") ?? "",
+          /--flow-tag-color:\s*#FF5A36/i,
+        );
+        assert.isNull((chips[1] as HTMLElement).getAttribute("style"));
+        assert.deepEqual(sink.tags, ["Reading", "Deep Work"]);
+
+        addTagThroughEditor("Review");
+        assert.deepEqual(sink.tags, ["Reading", "Deep Work", "Review"]);
+        assert.lengthOf(
+          panel.querySelectorAll(".flow-tag-chip"),
+          3,
+          "the chip rendered",
+        );
+
+        // The remove glyph drops the tag through the sink.
+        const remove = (
+          panel.querySelector(".flow-tag-chip") as HTMLElement
+        ).querySelector(".flow-tag-remove") as HTMLElement;
+        remove.click();
+        assert.deepEqual(sink.tags, ["Deep Work", "Review"]);
+
+        // Leave the module state empty for the tests that follow.
+        while (panel.querySelectorAll(".flow-tag-chip").length > 0) {
+          (
+            panel.querySelector(
+              ".flow-tag-chip .flow-tag-remove",
+            ) as HTMLElement
+          ).click();
+        }
+        assert.deepEqual(sink.tags, []);
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("suggestions surface the item's tags first, then recently used", async function () {
+      const sink = new TagSink();
+      // No linked item here (getItemTagNames against a fake key would
+      // hit the live adapter and resolve nothing) — so the suggestion
+      // list is exactly the sink's recently used ones, deduplicated
+      // against the chips already shown.
+      sink.usedTags = ["Review", "Reading"];
+      const { host, timer, chip, popover } = build(sink);
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        (panel.querySelector(".flow-tag-add") as HTMLElement).click();
+        await new Promise((resolve) => win.setTimeout(resolve, 30));
+        const labels = [...panel.querySelectorAll(".flow-tag-suggest")].map(
+          (row) => row.textContent,
+        );
+        assert.deepEqual(labels, ["Review", "Reading"]);
+        // Clicking a suggestion adds the tag through the sink.
+        (panel.querySelector(".flow-tag-suggest") as HTMLElement).click();
+        assert.deepEqual(sink.tags, ["Review"]);
+        // Already shown chips never re-suggest.
+        (panel.querySelector(".flow-tag-add") as HTMLElement).click();
+        await new Promise((resolve) => win.setTimeout(resolve, 30));
+        const after = [...panel.querySelectorAll(".flow-tag-suggest")].map(
+          (row) => row.textContent,
+        );
+        assert.deepEqual(after, ["Reading"], "the chip is excluded");
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("Esc closes the tag editor alone — the popover stays open", function () {
+      const sink = new TagSink();
+      const { host, timer, chip, popover } = build(sink);
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        (panel.querySelector(".flow-tag-add") as HTMLElement).click();
+        const input = panel.querySelector(
+          ".flow-tag-input",
+        ) as HTMLInputElement;
+        keydown(input, "Escape");
+        assert.isNull(
+          (panel.querySelector(".flow-task-tags") as HTMLElement).getAttribute(
+            "data-flow-tag-edit",
+          ),
+          "the editor closed",
+        );
+        assert.isTrue(popover.isOpen(), "the popover itself stays open");
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+  });
+
+  // ----------------------------------------------------------------
+  // The log view's tag surfaces
+  // ----------------------------------------------------------------
+
+  describe("the log view renders tags (dots on rows, chips in detail)", function () {
+    let win: _ZoteroTypes.MainWindow;
+    let doc: Document;
+
+    before(function () {
+      const windows = Zotero.getMainWindows();
+      assert.isAtLeast(windows.length, 1, "no main window found");
+      win = windows[0];
+      doc = win.document;
+    });
+
+    it("rows carry dots; the detail carries named chips", async function () {
+      const source = {
+        listMonth: async () => [
+          recordAt("t_tags", new Date(), ["Reading", "Deep Work"]),
+        ],
+        updateSession: async () => true,
+        deleteSession: async () => true,
+        addSession: async () => {},
+      };
+      const view = createLogView({ doc, source });
+      await view.sync();
+      const row = view.view.querySelector(
+        '.flow-log-row[data-flow-id="t_tags"]',
+      ) as HTMLElement;
+      const dots = row.querySelectorAll(".flow-log-tag-dot");
+      assert.lengthOf(dots, 2);
+      assert.match(
+        (dots[0] as HTMLElement).getAttribute("style") ?? "",
+        /--flow-tag-color:\s*#FF5A36/i,
+      );
+      assert.isNull((dots[1] as HTMLElement).getAttribute("style"));
+      row.click();
+      const detail = view.view.querySelector(
+        '[data-flow-item="t_tags"] .flow-log-detail',
+      ) as HTMLElement;
+      const chips = detail.querySelectorAll(".flow-log-tag-chip");
+      assert.deepEqual(
+        [...chips].map((chip) => chip.textContent),
+        ["Reading", "Deep Work"],
+      );
+    });
+  });
+});

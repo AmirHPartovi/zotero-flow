@@ -21,6 +21,11 @@ task-picker-searching = Searching…
 task-picker-empty = No matches
 task-picker-clear = Clear link — free text only
 log-open-item = Open in library
+# Session tags (FR-9 / #14) — the task row's tag chips
+tag-add = Add tag
+tag-input-placeholder = Tag name…
+tag-remove = Remove tag
+tag-suggestions-label = Suggested tags
 switcher-label = Interval
 interval-focus = Focus
 interval-short-break = Short break

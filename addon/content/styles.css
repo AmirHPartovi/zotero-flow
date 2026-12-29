@@ -460,6 +460,165 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   opacity: 0.8;
 }
 
+/* The task row's tag chips (FR-9 / #14): a calm chips line — color
+ * dot + name per tag, the add affordance ghosted at the end, the
+ * editor input and its suggestions revealed while editing. */
+.flow-task-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  margin-top: -2px;
+}
+
+.flow-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 4px 0 8px;
+  border-radius: 999px;
+  background: var(--flow-surface-2);
+  color: var(--flow-text-2);
+  font:
+    500 11px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+.flow-tag-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--flow-tag-color, var(--flow-text-3));
+}
+
+.flow-tag-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--flow-text-3);
+  font:
+    700 10px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  cursor: pointer;
+}
+
+.flow-tag-remove::before {
+  content: "×";
+}
+
+.flow-tag-remove:hover {
+  background: var(--flow-border);
+  color: var(--flow-text);
+}
+
+.flow-tag-add {
+  display: none;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px dashed var(--flow-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--flow-text-3);
+  font:
+    500 11px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  cursor: pointer;
+}
+
+.flow-task-tags .flow-tag-add {
+  display: inline-flex;
+}
+
+.flow-tag-add:hover {
+  color: var(--flow-text);
+  border-color: var(--flow-text-3);
+}
+
+.flow-tag-input {
+  display: none;
+  box-sizing: border-box;
+  width: 110px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  background: var(--flow-surface-2);
+  color: var(--flow-text);
+  font:
+    400 11px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+.flow-task-tags[data-flow-tag-edit="true"] .flow-tag-input {
+  display: inline-flex;
+}
+
+.flow-tag-suggest-list {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.flow-task-tags[data-flow-tag-edit="true"] .flow-tag-suggest-list {
+  display: flex;
+}
+
+.flow-tag-suggest-label {
+  color: var(--flow-text-3);
+  font:
+    500 10px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.flow-tag-suggest {
+  height: 18px;
+  padding: 0 8px;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--flow-text-2);
+  font:
+    500 11px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  cursor: pointer;
+}
+
+.flow-tag-suggest:hover {
+  background: var(--flow-surface-2);
+  color: var(--flow-text);
+}
+
 /* Ring block: 120 px ring + centered countdown (§2.2). */
 .flow-ring-block {
   display: flex;
@@ -1754,4 +1913,38 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   .flow-mixer-card[data-flow-playing="true"] .flow-eq > span:nth-child(3) {
     height: 12px;
   }
+}
+
+/* The log view's tag surfaces (FR-9 / #14): dots ride the row, named
+ * chips ride the detail — color never carries meaning alone. */
+.flow-log-tag-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--flow-tag-color, var(--flow-text-3));
+}
+
+.flow-log-meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.flow-log-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--flow-surface-2);
+  color: var(--flow-text-2);
+  font:
+    500 10px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
 }

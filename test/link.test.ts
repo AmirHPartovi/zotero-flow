@@ -360,14 +360,18 @@ describe("item & collection linking (FR-7 / #12)", function () {
     /** A scripted sink: the link state and every call recorded. */
     class ScriptedSink implements TaskRowSink {
       currentTask = "";
+      tags: string[] = [];
       private link: LinkedItemSnapshot | null = null;
       readonly linked: Array<{ kind: "item" | "collection"; key: string }> = [];
-      readonly cleared = 0;
       linkFailures = new Set<string>();
       private clearCount = 0;
 
       get currentLink(): LinkedItemSnapshot | null {
         return this.link;
+      }
+
+      get currentTags(): readonly string[] {
+        return this.tags;
       }
 
       async linkItem(key: string): Promise<boolean> {
@@ -388,6 +392,16 @@ describe("item & collection linking (FR-7 / #12)", function () {
         this.clearCount += 1;
         this.link = null;
       }
+
+      setTags(tags: readonly string[]): void {
+        this.tags = [...tags];
+      }
+
+      async suggestTags(): Promise<string[]> {
+        return [];
+      }
+
+      markNextSessionBroken(): void {}
 
       get clears(): number {
         return this.clearCount;
