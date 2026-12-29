@@ -106,7 +106,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide and [CODE_OF_CONDUCT.m
 ## Acknowledgments
 
 - Inspired by [Flow — Focus & Pomodoro Timer](https://www.flow.app) by Yugen GmbH. This is an independent community plugin — not affiliated with or endorsed by Yugen GmbH.
-- Built on [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) and [zotero-plugin-toolkit](https://github.com/windwind/zotero-plugin-toolkit) by windingwind.
+- Built on [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) and [zotero-plugin-toolkit](https://github.com/windingwind/zotero-plugin-toolkit) by windingwind.
 
 ## License
 
