@@ -480,9 +480,12 @@ describe("timer UI (FR-2 / #6)", function () {
       const sink: TaskRowSink = {
         currentTask: "",
         currentLink: null,
+        currentTags: [],
         linkItem: () => Promise.resolve(false),
         linkCollection: () => {},
         clearLink: () => {},
+        setTags: () => {},
+        suggestTags: () => Promise.resolve([]),
         markNextSessionBroken: () => {},
       };
       const popover = createTimerPopover({ win, timer, session: sink });
