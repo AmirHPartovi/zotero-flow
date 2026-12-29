@@ -67,8 +67,8 @@ zotero-flow/
 │   ├── prefs.js              # default prefs
 │   ├── locale/               # Fluent strings
 │   └── content/              # preferences.xhtml + preferences.css (pane),
-│                             # icons, styles.css (design tokens — audio is
-│                             # synthesized, see src/sound/)
+                             # icons, styles.css (design tokens — audio is
+                             # synthesized, see src/sound/)
 ├── addon/locale/en-US/*.ftl  # Fluent strings (fa-IR lands with #25)
 └── zotero-plugin.config.ts
 ```
