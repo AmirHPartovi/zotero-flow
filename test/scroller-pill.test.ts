@@ -387,8 +387,11 @@ describe("reader scroll pill (FR-10 / #16)", function () {
         );
         win.dispatchEvent(new win.PointerEvent("pointerup"));
         assert.equal(pill.getLift(), 80, "dragging up lifts by 80 px");
-        // A control press is not a drag.
-        root.dispatchEvent(
+        // A control press is not a drag: the press targets the round
+        // button, whose pointerdown the body's drag handler ignores.
+        (
+          root.querySelector(".flow-pill-toggle") as HTMLButtonElement
+        ).dispatchEvent(
           new win.PointerEvent("pointerdown", {
             bubbles: true,
             clientY: 400,
