@@ -3,6 +3,7 @@ import hooks from "./hooks";
 import type { PomodoroTimer } from "./core/timer";
 import type { SoundService } from "./sound/sound-service";
 import type { SessionService } from "./store/session-service";
+import type { ScrollerService } from "./scroller/scroller-service";
 import type { Notifier } from "./ui/notifications";
 import { createZToolkit } from "./utils/ztoolkit";
 
@@ -30,6 +31,8 @@ class Addon {
     notifier?: Notifier;
     /** Session logging wired to the engine (FR-1 / #13). */
     session?: SessionService;
+    /** The auto-scroll engine — one controller per reader tab (FR-10 / #15). */
+    scroller?: ScrollerService;
   };
 
   constructor() {
