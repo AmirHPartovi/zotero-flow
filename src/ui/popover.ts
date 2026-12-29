@@ -565,7 +565,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
 
   /**
    * Adopt a candidate row: item keys resolve through the sink (frozen
-   * snapshot); collections link directly with their frozen name. Either
+   snapshot); collections link directly with their frozen name. Either
    * way the free-text task resets — the link's title is the display.
    */
   async function adoptCandidate(index: number): Promise<void> {
@@ -674,6 +674,14 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       scheduleSearch(taskInput.value);
     });
     taskInput.addEventListener("focus", () => {
+      openPicker();
+    });
+    // A pointer press opens the picker too: a programmatic focus()
+    // in a window the OS does not consider focused (headless CI is
+    // exactly that) dispatches no focus event at all on the Zotero 11
+    // base — the event-driven paths need an interaction event that
+    // does not depend on window focus (#12).
+    taskInput.addEventListener("pointerdown", () => {
       openPicker();
     });
     taskInput.addEventListener("blur", () => {
