@@ -479,6 +479,10 @@ describe("timer UI (FR-2 / #6)", function () {
       const chip = createTimerChip({ doc, timer, host });
       const sink: TaskRowSink = {
         currentTask: "",
+        currentLink: null,
+        linkItem: () => Promise.resolve(false),
+        linkCollection: () => {},
+        clearLink: () => {},
         markNextSessionBroken: () => {},
       };
       const popover = createTimerPopover({ win, timer, session: sink });

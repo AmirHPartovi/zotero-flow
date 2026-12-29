@@ -192,6 +192,13 @@ export const ICONS = {
   keyboard:
     '<rect x="2.5" y="6.5" width="19" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />' +
     '<path d="M6.5 10.5h.01M10.3 10.5h.01M14 10.5h.01M17.7 10.5h.01M6.5 14h.01M17.7 14h.01M9.5 14h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />',
+  // Item/collection glyphs (FR-7 / #12): the picker's candidate rows
+  // and the log view's linked-session affordances.
+  document:
+    '<path d="M14 2.5H6.5A1.5 1.5 0 0 0 5 4v16a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V7.5L14 2.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />' +
+    '<path d="M14 2.5v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />',
+  collection:
+    '<path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V6.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />',
   // Commitment-mode glyphs (FR-5 / #10): the lock on the chip & popover
   // header, and the exit door on the 3-second-hold emergency button.
   lock:

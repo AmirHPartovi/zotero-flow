@@ -14,6 +14,13 @@ ring-label = { $phase } · { $done } of { $total }
 ring-label-paused = paused — { $phase } · { $done } of { $total }
 task-label = Task
 task-placeholder = What are you working on?
+# Item & collection linking (FR-7 / #12) — the task row's search picker
+task-picker-label = Link an item or collection
+task-picker-hint = Type to search items & collections
+task-picker-searching = Searching…
+task-picker-empty = No matches
+task-picker-clear = Clear link — free text only
+log-open-item = Open in library
 switcher-label = Interval
 interval-focus = Focus
 interval-short-break = Short break

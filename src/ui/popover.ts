@@ -1,5 +1,10 @@
 import { config } from "../../package.json";
 import { type PomodoroTimer, type TimerPhase } from "../core/timer";
+import {
+  searchLinkCandidates as defaultSearchCandidates,
+  type LinkedCandidate,
+  type LinkedItemSnapshot,
+} from "../link/item-link";
 import { getPref, isFocusLocked } from "../store/prefs";
 import type { GoalSnapshot } from "../store/session-service";
 import { getString } from "../utils/locale";
@@ -71,6 +76,15 @@ export interface TimerPopoverOptions {
   /** The goal/streak snapshot provider (FR-6 / #11). */
   stats?: GoalStatsSource | null;
   /**
+   * The task row's picker search (FR-7 / #12) — defaults to the
+   * Zotero adapter (`searchLinkCandidates`); the acceptance suite
+   * scripts it.
+   */
+  searchCandidates?: (
+    query: string,
+    limit: number,
+  ) => Promise<LinkedCandidate[]>;
+  /**
    * Emergency-exit hold duration (FR-5); the acceptance suite
    * shortens it to drive the completion without waiting 3 real
    * seconds.
@@ -89,12 +103,23 @@ export interface TimerPopover {
 
 /**
  * The minimal surface the task row feeds: the session service's
- * `currentTask`, recorded as each logged session's note, plus the
- * commitment-exit marker (FR-5 / #10) the 3-second hold asks for right
- * before ending the interval.
+ * `currentTask`/`currentLink` (the free-text note and the FR-7 link a
+ * logged session carries), plus the commitment-exit marker (FR-5 / #10)
+ * the 3-second hold asks for right before ending the interval.
  */
 export interface TaskRowSink {
   currentTask: string;
+  /** The linked item/collection (FR-7 / #12); null while free text. */
+  readonly currentLink: LinkedItemSnapshot | null;
+  /**
+   * Link the session to an item key (the picker's item row): resolves
+   * and freezes the snapshot. False when the key no longer resolves.
+   */
+  linkItem(key: string): Promise<boolean>;
+  /** Link to a collection alone (the picker's collection row). */
+  linkCollection(collection: { key: string; name: string }): void;
+  /** Drop the link — the task row falls back to free text. */
+  clearLink(): void;
   /**
    * Mark the current focus interval as the deliberate commitment exit
    * (FR-5): the record written when it is next left gets `broken:
@@ -104,11 +129,17 @@ export interface TaskRowSink {
 }
 
 /**
- * Free-text task label; survives close/reopen (P2 links real items).
- * The input mirrors it into the session sink — the text becomes each
+ * Free-text task label; survives close/reopen (the linked item's
+ * title takes the display while a link is active, FR-7 / #12). The
+ * input mirrors it into the session sink — the text becomes each
  * logged session's note (FR-1 / #13).
  */
 let taskText = "";
+
+/** Search debounce (FR-7's picker): quiet typing, calm results. */
+const PICKER_DEBOUNCE_MS = 200;
+/** Candidate rows rendered at once — a popover-sized list, not a grid. */
+const PICKER_LIMIT = 8;
 
 const PHASE_LABEL_KEY = {
   focus: "interval-focus",
@@ -124,6 +155,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     session = null,
     log = null,
     stats = null,
+    searchCandidates = defaultSearchCandidates,
     holdMs = COMMITMENT_HOLD_MS,
   } = options;
   const doc = win.document;
@@ -163,6 +195,213 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
 
   /** True while a goal-snapshot fetch is in flight (refresh guard). */
   let goalPending = false;
+
+  // ------------------------------------------------------------------
+  // The task row's picker (FR-7 / #12): the input stays free text; a
+  // dropdown under it searches items & collections and links the
+  // session. Rows adopt on pointerdown (focus stays in the input, so
+  // no blur race), ArrowUp/Down walk the list, Enter adopts the active
+  // row, Esc closes the picker — the popover itself stays open.
+  // ------------------------------------------------------------------
+
+  let taskRow: HTMLElement;
+  let pickerEl: HTMLElement;
+  let pickerList: HTMLElement;
+  let pickerOpen = false;
+  let pickerBusy = false;
+  let pickerActive = -1;
+  let pickerCandidates: LinkedCandidate[] = [];
+  /** Monotonic search sequence — stale results render nothing. */
+  let searchSeq = 0;
+  /** The debounce timer handle (null = idle). */
+  let searchHandle: number | null = null;
+
+  /** The display text of a link (or the free-text task). */
+  function linkDisplay(link: LinkedItemSnapshot | null): string {
+    return link ? link.itemTitle || link.collectionName : "";
+  }
+
+  /**
+   * Sync the task row's display with the sink: the link's frozen title
+   * (or the free-text task) and the row's `data-flow-linked` state,
+   * which styles the clear affordance. Never while the user is typing
+   * free text — the input is the truth there, and the link is already
+   * dropped by the input handler.
+   */
+  function syncTaskRow(): void {
+    const link = session?.currentLink ?? null;
+    if (link) {
+      taskRow.setAttribute("data-flow-linked", "true");
+      const display = linkDisplay(link);
+      if (taskInput.value !== display) {
+        taskInput.value = display;
+      }
+    } else {
+      taskRow.removeAttribute("data-flow-linked");
+      if (taskInput.value !== taskText) {
+        taskInput.value = taskText;
+      }
+    }
+  }
+
+  function openPicker(): void {
+    if (pickerOpen) {
+      return;
+    }
+    pickerOpen = true;
+    pickerEl.removeAttribute("hidden");
+    scheduleSearch(taskInput.value);
+  }
+
+  function closePicker(): void {
+    pickerOpen = false;
+    pickerBusy = false;
+    pickerActive = -1;
+    searchSeq += 1; // drops any in-flight result
+    if (searchHandle !== null) {
+      win.clearTimeout(searchHandle);
+      searchHandle = null;
+    }
+    pickerEl.setAttribute("hidden", "true");
+    renderPicker();
+  }
+
+  function scheduleSearch(query: string): void {
+    if (searchHandle !== null) {
+      win.clearTimeout(searchHandle);
+    }
+    searchHandle = win.setTimeout(() => {
+      searchHandle = null;
+      void runSearch(query);
+    }, PICKER_DEBOUNCE_MS);
+  }
+
+  async function runSearch(query: string): Promise<void> {
+    const seq = (searchSeq += 1);
+    if (query.trim() === "") {
+      pickerCandidates = [];
+      pickerBusy = false;
+      renderPicker();
+      return;
+    }
+    pickerBusy = true;
+    renderPicker();
+    try {
+      const found = await searchCandidates(query, PICKER_LIMIT);
+      if (seq !== searchSeq) {
+        return; // a newer keystroke (or a close) owns the list now
+      }
+      pickerCandidates = found;
+      pickerBusy = false;
+      pickerActive = -1;
+      renderPicker();
+    } catch (error) {
+      if (seq !== searchSeq) {
+        return;
+      }
+      ztoolkit.log(`Picker search failed: ${String(error)}`);
+      pickerCandidates = [];
+      pickerBusy = false;
+      renderPicker();
+    }
+  }
+
+  function renderPicker(): void {
+    if (!pickerOpen) {
+      pickerList.replaceChildren();
+      return;
+    }
+    if (pickerBusy) {
+      pickerList.replaceChildren(
+        pickerRow(getString("task-picker-searching"), -1, "hint"),
+      );
+      return;
+    }
+    if (pickerCandidates.length === 0) {
+      // Empty input → the how-to hint; a query with no rows → "No
+      // matches" (the calm, honest empty states).
+      const message =
+        taskInput.value.trim() === ""
+          ? getString("task-picker-hint")
+          : getString("task-picker-empty");
+      pickerList.replaceChildren(pickerRow(message, -1, "hint"));
+      return;
+    }
+    pickerList.replaceChildren(
+      ...pickerCandidates.map((candidate, index) =>
+        pickerRow(candidate.title, index, candidate.kind),
+      ),
+    );
+  }
+
+  function pickerRow(
+    title: string,
+    index: number,
+    kind: "hint" | "item" | "collection",
+  ): HTMLElement {
+    const row = htmlEl(doc, "div", {
+      class: "flow-task-candidate",
+      role: "option",
+      "data-flow-candidate-kind": kind,
+    });
+    if (kind === "hint") {
+      row.classList.add("flow-task-candidate-hint");
+      row.append(
+        htmlEl(doc, "span", { class: "flow-task-candidate-title" }, title),
+      );
+    } else {
+      row.setAttribute("data-flow-candidate", String(index));
+      if (index === pickerActive) {
+        row.setAttribute("data-flow-active", "true");
+      }
+      row.append(
+        icon(doc, kind === "item" ? "document" : "collection", 14),
+        htmlEl(doc, "span", { class: "flow-task-candidate-title" }, title),
+      );
+    }
+    return row;
+  }
+
+  function moveActive(step: number): void {
+    if (pickerCandidates.length === 0) {
+      return;
+    }
+    const count = pickerCandidates.length;
+    let next = pickerActive + step;
+    if (next < 0) {
+      next = count - 1; // wrap: the last row
+    } else if (next >= count) {
+      next = 0; // wrap: the first row
+    }
+    pickerActive = next;
+    renderPicker();
+  }
+
+  /**
+   * Adopt a candidate row: item keys resolve through the sink (frozen
+   * snapshot); collections link directly with their frozen name. Either
+   * way the free-text task resets — the link's title is the display.
+   */
+  async function adoptCandidate(index: number): Promise<void> {
+    const candidate = pickerCandidates[index];
+    if (!candidate || !session) {
+      return;
+    }
+    closePicker();
+    if (candidate.kind === "item") {
+      if (!(await session.linkItem(candidate.key))) {
+        return; // the item vanished mid-pick — keep the free text
+      }
+    } else {
+      session.linkCollection({
+        key: candidate.key,
+        name: candidate.title,
+      });
+    }
+    taskText = "";
+    session.currentTask = "";
+    syncTaskRow();
+  }
 
   function buildPanel(): HTMLElement {
     const root = htmlEl(doc, "div", {
@@ -227,6 +466,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       type: "text",
       placeholder: getString("task-placeholder"),
       "aria-label": getString("task-label"),
+      autocomplete: "off",
     }) as HTMLInputElement;
     taskInput.value = taskText;
     if (session) {
@@ -236,9 +476,98 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       taskText = taskInput.value;
       if (session) {
         session.currentTask = taskText;
+        // Typing over a link is free-text intent — the link drops
+        // (FR-7): the input is the task now, not the item's title.
+        if (session.currentLink) {
+          session.clearLink();
+        }
+      }
+      if (!pickerOpen) {
+        openPicker();
+      }
+      scheduleSearch(taskInput.value);
+    });
+    taskInput.addEventListener("focus", () => {
+      openPicker();
+    });
+    // A pointer press opens the picker too: a programmatic focus()
+    // in a window the OS does not consider focused (headless CI is
+    // exactly that) dispatches no focus event at all on the Zotero 11
+    // base — the event-driven paths need an interaction event that
+    // does not depend on window focus (#12).
+    taskInput.addEventListener("pointerdown", () => {
+      openPicker();
+    });
+    taskInput.addEventListener("blur", () => {
+      closePicker();
+    });
+    // The picker's keys live on the input (the list has no tab stops —
+    // the focus trap and Tab order stay exactly the timer page's):
+    // arrows walk, Enter adopts the active row, Esc closes the picker
+    // alone. Everything propagates to the panel only when closed.
+    taskInput.addEventListener("keydown", (event: KeyboardEvent) => {
+      if (!pickerOpen) {
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closePicker();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        event.stopPropagation();
+        moveActive(event.key === "ArrowDown" ? 1 : -1);
+        return;
+      }
+      if (event.key === "Enter" && pickerActive >= 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        void adoptCandidate(pickerActive);
       }
     });
-    const taskRow = htmlEl(doc, "div", { class: "flow-task-row" }, taskInput);
+    // The clear affordance (FR-7): drop the link, keep the free-text
+    // task — hidden unless a link is active (data-flow-linked styles).
+    const taskClear = htmlEl(doc, "button", {
+      class: "flow-task-clear",
+      type: "button",
+      title: getString("task-picker-clear"),
+      "aria-label": getString("task-picker-clear"),
+      "data-flow-action": "clear-link",
+    });
+    taskClear.append(icon(doc, "close", 10));
+    // Candidate rows adopt on pointerdown — before any blur, and with
+    // the default suppressed the input keeps focus: no blur-close
+    // race, no scroll jump, the click never needs to land.
+    pickerList = htmlEl(doc, "div", { class: "flow-task-picker-list" });
+    pickerList.addEventListener("pointerdown", (event) => {
+      const row = (event.target as Element).closest("[data-flow-candidate]");
+      if (!row) {
+        return;
+      }
+      event.preventDefault();
+      void adoptCandidate(Number(row.getAttribute("data-flow-candidate")));
+    });
+    pickerEl = htmlEl(
+      doc,
+      "div",
+      {
+        class: "flow-task-picker",
+        role: "listbox",
+        "aria-label": getString("task-picker-label"),
+        hidden: "true",
+      },
+      pickerList,
+    );
+    taskRow = htmlEl(
+      doc,
+      "div",
+      { class: "flow-task-row" },
+      taskInput,
+      taskClear,
+      pickerEl,
+    );
 
     const ring = svgEl(
       doc,
@@ -467,6 +796,12 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       case "hold":
         // Press-and-hold only (FR-5): the button's pointer/key handlers
         // own the hold; a click is always an early release and cancels.
+        break;
+      case "clear-link":
+        // The task row's clear affordance (FR-7): drop the link, keep
+        // the free-text task. The input stays the truth it already is.
+        session?.clearLink();
+        syncTaskRow();
         break;
       case "preferences":
         openPreferences();
@@ -792,6 +1127,15 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     // Soundscape surfaces (FR-4): reflect the live mixer state —
     // interval switches apply remembered mixes between ticks.
     soundscapeUI.sync();
+
+    // Task row (FR-7 / #12): the link's frozen title — picked up here
+    // so a late auto-detect or a rebuild lands without its own event;
+    // never while free text is being typed (the input is the truth).
+    if (doc.activeElement !== taskInput) {
+      syncTaskRow();
+    } else if (session && !session.currentLink) {
+      taskRow.removeAttribute("data-flow-linked");
+    }
   }
 
   function renderDots(dots: {
@@ -937,6 +1281,9 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     if (!panel) {
       return;
     }
+    // The picker dies with the popover (FR-7): closing is a release of
+    // the search, not a decision — the in-flight search is dropped.
+    closePicker();
     // An in-flight hold dies with the popover (FR-5): closing is a
     // release, not a held decision.
     cancelHold();

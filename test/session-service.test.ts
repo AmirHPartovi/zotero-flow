@@ -271,12 +271,16 @@ describe("session logging (FR-1 / #13)", function () {
             api?: {
               session?: {
                 currentTask?: string;
+                currentLink?: { itemId?: string } | null;
                 getTodayStats?: unknown;
                 attach?: unknown;
                 listMonth?: unknown;
                 updateSession?: unknown;
                 deleteSession?: unknown;
                 addSession?: unknown;
+                linkItem?: unknown;
+                linkCollection?: unknown;
+                clearLink?: unknown;
               };
             };
           };
@@ -291,6 +295,11 @@ describe("session logging (FR-1 / #13)", function () {
       assert.isFunction(flow?.api?.session?.updateSession);
       assert.isFunction(flow?.api?.session?.deleteSession);
       assert.isFunction(flow?.api?.session?.addSession);
+      // The FR-7 link surface (#12) rides the same singleton.
+      assert.equal(flow?.api?.session?.currentLink ?? null, null);
+      assert.isFunction(flow?.api?.session?.linkItem);
+      assert.isFunction(flow?.api?.session?.linkCollection);
+      assert.isFunction(flow?.api?.session?.clearLink);
     });
   });
 });

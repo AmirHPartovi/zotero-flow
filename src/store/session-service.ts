@@ -12,6 +12,11 @@ import {
   type StreakInfo,
 } from "../stats/aggregate";
 import { getPref } from "./prefs";
+import {
+  detectActiveItemKey as defaultDetectActiveItemKey,
+  resolveItemSnapshot as defaultResolveItemSnapshot,
+  type LinkedItemSnapshot,
+} from "../link/item-link";
 import { InterruptionTracker } from "./interruptions";
 import {
   appendSession,
@@ -110,10 +115,19 @@ export interface SessionServiceOptions {
   sampleEngaged?: () => boolean | undefined;
   /**
    * Injectable clock for the interruption accounting — the acceptance
-   * tests drive it on a ManualClock. Record timestamps stay on the
-   * wall clock (`Date.now`) either way.
+   * tests drive it on a ManualClock. Record timestamps stay on the wall
+   * clock (`Date.now`) either way.
    */
   now?: () => number;
+  /**
+   * FR-7 injectables — the item auto-detection and the snapshot
+   * resolution over Zotero's item APIs. The acceptance suite scripts
+   * both; production uses `src/link/item-link.ts` (the one adapter
+   * module over the Zotero surface, ARCHITECTURE §5).
+   */
+  detectActiveItemKey?: () => string | null;
+  /** Resolve an item key to its frozen snapshot (tests script it). */
+  resolveItemSnapshot?: (key: string) => Promise<LinkedItemSnapshot | null>;
 }
 
 /**
@@ -156,6 +170,14 @@ export class SessionService {
   /** The popover's task-row text — recorded as each focus session's note. */
   public currentTask = "";
 
+  /**
+   * The session's linked item/collection (FR-7 / #12): the frozen
+   * snapshot recorded with every session while a link is active; the
+   * popover's task row renders its title and the picker edits it.
+   * `null` while the task row is free text.
+   */
+  public currentLink: LinkedItemSnapshot | null = null;
+
   /** Wall-clock start of the current interval (null while idle). */
   private phaseStartedAt: number | null = null;
 
@@ -174,6 +196,15 @@ export class SessionService {
   /** Clock for the interruption accounting (tests: ManualClock). */
   private readonly now: () => number;
 
+  /** True while the link was set by the user — never re-detected over. */
+  private linkManual = false;
+
+  /** FR-7 adapters (tests script both; see SessionServiceOptions). */
+  private readonly detectActiveItemKey: () => string | null;
+  private readonly resolveItemSnapshot: (
+    key: string,
+  ) => Promise<LinkedItemSnapshot | null>;
+
   /** Serialized tail of queued log writes (see `flush`). */
   private writes: Promise<void> = Promise.resolve();
 
@@ -183,6 +214,13 @@ export class SessionService {
    * `markNextSessionBroken`.
    */
   private nextSessionBroken = false;
+
+  /**
+   * The most recent auto-detect run's promise (FR-7 / #12): assigned
+   * on every focus start — the acceptance suite awaits it so the
+   * fire-and-forget adoption is still deterministic under test.
+   */
+  public lastAutoDetect: Promise<void> = Promise.resolve();
 
   /**
    * The engine's phaseChange, in the order that keeps the stamp
@@ -221,6 +259,10 @@ export class SessionService {
     this.dir = options.dir;
     this.sampleEngaged = options.sampleEngaged ?? defaultSampleEngaged;
     this.now = options.now ?? Date.now;
+    this.detectActiveItemKey =
+      options.detectActiveItemKey ?? defaultDetectActiveItemKey;
+    this.resolveItemSnapshot =
+      options.resolveItemSnapshot ?? defaultResolveItemSnapshot;
   }
 
   /**
@@ -265,11 +307,89 @@ export class SessionService {
     this.nextSessionBroken = true;
   }
 
+  // ------------------------------------------------------------------
+  // The item/collection link (FR-7 / #12)
+  // ------------------------------------------------------------------
+
+  /**
+   * Link the session to an item key — the popover picker's item rows:
+   * resolves and freezes the snapshot (display title + the primary
+   * collection at link time, so the log survives item renaming or
+   * deletion). A manual link is intent: auto-detection never replaces
+   * it. False when the key no longer resolves — nothing changes.
+   */
+  public async linkItem(key: string): Promise<boolean> {
+    const snapshot = await this.resolveItemSnapshot(key);
+    if (!snapshot) {
+      return false;
+    }
+    this.currentLink = snapshot;
+    this.linkManual = true;
+    return true;
+  }
+
+  /**
+   * Link the session to a collection alone (the picker's collection
+   * rows): a session's project without a task item. The name is frozen
+   * exactly like an item title.
+   */
+  public linkCollection(collection: { key: string; name: string }): void {
+    this.currentLink = {
+      itemId: "",
+      itemTitle: "",
+      collectionId: collection.key,
+      collectionName: collection.name,
+    };
+    this.linkManual = true;
+  }
+
+  /**
+   * Drop the link — the task row falls back to free text (the picker's
+   * clear affordance). The free-text task is untouched: the note is the
+   * fallback the record always carries.
+   */
+  public clearLink(): void {
+    this.currentLink = null;
+    this.linkManual = false;
+  }
+
+  /**
+   * Auto-detection (FR-7): when a focus interval starts and the task
+   * row carries no intent — no free-text task, no manual link — adopt
+   * the item the context points at, replacing a stale auto-detected
+   * link (the paper open *now* is what this session is about; the
+   * previous auto link stays only while nothing better is detectable).
+   * A free-text task or a manual link is the user's decision and is
+   * never overwritten — re-checked after the await, so intent that
+   * lands mid-resolution still wins.
+   */
+  private async autoDetectLink(): Promise<void> {
+    if (this.currentTask.trim() !== "" || this.linkManual) {
+      return;
+    }
+    const key = this.detectActiveItemKey();
+    if (!key || key === this.currentLink?.itemId) {
+      return;
+    }
+    const snapshot = await this.resolveItemSnapshot(key);
+    if (!snapshot || this.currentTask.trim() !== "" || this.linkManual) {
+      return;
+    }
+    this.currentLink = snapshot;
+    this.linkManual = false;
+  }
+
   /** Stamps the new interval's wall-clock start (null = idle). */
   onPhaseStarted(event: TimerPhaseChangeEvent): void {
     this.phaseStartedAt = event.to === null ? null : Date.now();
     if (event.to === "focus") {
       this.interruptions.start(this.now());
+      // FR-7 / #12: preselect the item the reader (or the library
+      // selection) is on — the session is attributed without typing.
+      // Fire-and-forget: the snapshot resolves long before the
+      // interval can end, and `autoDetectLink` never stomps intent.
+      this.lastAutoDetect = this.autoDetectLink().catch(() => undefined);
+      void this.lastAutoDetect;
       // An interval that begins paused (restored paused, or the
       // popover's switcher against a disabled auto-start) freezes the
       // accounting until it is actually resumed.
@@ -325,10 +445,10 @@ export class SessionService {
         event.from === "focus"
           ? toMinutes(this.interruptions.stop(this.now()))
           : 0,
-      itemId: "",
-      itemTitle: "",
-      collectionId: "",
-      collectionName: "",
+      itemId: this.currentLink?.itemId ?? "",
+      itemTitle: this.currentLink?.itemTitle ?? "",
+      collectionId: this.currentLink?.collectionId ?? "",
+      collectionName: this.currentLink?.collectionName ?? "",
       tags: [],
       note: this.currentTask.trim(),
       commitmentMode: getPref("commitmentMode"),
