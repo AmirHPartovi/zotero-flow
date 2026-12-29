@@ -47,6 +47,12 @@ pref("shortcutPopover", "accel shift D");
 
 // --- Behavior ---------------------------------------------------------
 pref("commitmentMode", false);
+// Session tag palette (FR-9 / #14) — tag → hex color, the contract the
+// statistics chart (FR-12) and the CSV export (FR-13) read.
+pref(
+  "tagColors",
+  '{"Reading":"#FF5A36","Writing":"#7C6BFF","Review":"#2FB8A8","Admin":"#F5A623"}',
+);
 pref("goalMode", "minutes");
 pref("goalMinutes", 120);
 pref("goalSessions", 8);
