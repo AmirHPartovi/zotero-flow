@@ -12,13 +12,13 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 
 ## Version milestones
 
-| Version | After phase | What ships |
-|---------|-------------|------------|
-| v0.1.0-alpha | P1 | A usable, good-looking pomodoro timer with sounds inside Zotero |
-| v0.3.0-beta | P2 | Full Flow parity: commitment mode, daily goal, streaks, item/collection linking, session log |
-| v0.6.0-beta | P3 | Auto-scroll in all built-in readers + reading autopilot |
-| v0.9.0-rc | P4 | Statistics dashboard, heatmap, CSV/JSON export |
-| v1.0.0 | P5 | Zen mode, theming & accessibility, localization, docs & announcement |
+| Version | After phase | What ships | Status |
+|---------|-------------|------------|--------|
+| v0.1.0-alpha | P1 | A usable, good-looking pomodoro timer with sounds inside Zotero | ✅ shipped as `v0.1.0-alpha.2` (2026-12-27) |
+| v0.3.0-beta | P2 | Full Flow parity: commitment mode, daily goal, streaks, item/collection linking, session log | ✅ shipped (2026-12-29) |
+| v0.6.0-beta | P3 | Auto-scroll in all built-in readers + reading autopilot | next |
+| v0.9.0-rc | P4 | Statistics dashboard, heatmap, CSV/JSON export | — |
+| v1.0.0 | P5 | Zen mode, theming & accessibility, localization, docs & announcement | — |
 
 ---
 
@@ -30,7 +30,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 - [x] Scaffold from [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) (TypeScript + esbuild via the `zotero-plugin` build tool)
 - [x] `manifest.json` with `applications.zotero` block: `strict_min_version: "7.0"`, `strict_max_version: "11.*"`, update URL
 - [x] CI (GitHub Actions): lint → typecheck → unit tests → build XPI; smoke-install job for Z7 + latest stable
-- [x] Release pipeline: tag → build → GitHub Release + JSON update manifest on `gh-pages` — exercised end-to-end on `v0.1.0-alpha.2` (XPI + SHA-256 on the release, `update-beta.json` + `.nojekyll` on the `gh-pages` branch); #2 now tracks only the manual tail: enable GitHub Pages on `gh-pages` and clean up the broken earlier alphas
+- [x] Release pipeline: tag → build → GitHub Release + JSON update manifest on `gh-pages` — exercised end-to-end on `v0.1.0-alpha.2` and again on `v0.3.0-beta` (XPI + SHA-256 + changelog on the release; `update-beta.json` + `.nojekyll` published to `gh-pages` and served live via GitHub Pages, so the update feed resolves); #2 closed 2026-12-29. Optional cosmetic cleanup left: delete the checksum-only `v0.1.0-alpha.1` release and the stray tags `v0.0.1-alpha.2` / `0.0.1-alpha.2` / `v0.1.0-alpha.0`
 - [x] Preferences skeleton (register a pane via `Zotero.PreferencePanes.register`)
 - [x] Fluent i18n skeleton (`locale/en-US/*.ftl`)
 - [x] Repo hygiene: issue templates, `CONTRIBUTING.md`, code of conduct
@@ -49,7 +49,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 - [x] Toolbar countdown chip (idle / running / break states) (#6)
 - [x] Timer popover: 120 px progress ring, session dots, interval switcher, controls, task row (#6; streak & daily-goal footer lands with #11)
 - [x] Preference pane: durations, cycle, auto-start, sounds, behavior (#9 — controls bound manually through `src/store/prefs.ts`, edits take effect immediately via pref observers)
-- [x] Sound engine: end-of-interval chimes (separately configurable per interval type), optional metronome tick (FR-3 core; notification actions pending)
+- [x] Sound engine: end-of-interval chimes (separately configurable per interval type), optional metronome tick (FR-3 core; the notification actions landed with #7 — see the Notifications bullet)
 - [x] **Ambient soundscape library & mixer engine**: 10 procedural loops (rain, brown noise, café, fireplace, forest, waves, wind, crickets, pink noise, keyboard), per-sound volume, master volume, mixes of up to 3 sounds, ducking during notifications — fully synthesized, nothing bundled (spike #4)
 - [x] **Mixer UI** (#8's second half): the soundscape quick-toggle strip in the timer popover (§2.2), the mixer panel — grid of sound cards with volume sliders, 3-bar equalizer, master volume, "save mix for focus/break" chips (§2.4); the `soundVolumes` pref is the live-mix record, kept in lockstep by the UI and the sound service
 - [x] Notifications: in-app toast + system notification with actions (FR-3) — chime/metronome/mix wiring on the shared engine (`src/sound/sound-service.ts`), the actionable toast (`src/ui/toast.ts`) and the notifier (`src/ui/notifications.ts`); the remembered mix is applied on interval switch (#7/#8)
@@ -61,7 +61,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 
 **Issues:** labeled [`phase-1`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-1)
 
-## Phase 2 — Focus parity: commitment, goals, tracking (~7 dev-days)
+## Phase 2 — Focus parity: commitment, goals, tracking (~7 dev-days) — complete, shipped as `v0.3.0-beta`
 
 **Goal:** everything that makes Flow sticky — commitment, goals, streaks and honest session tracking.
 
@@ -78,7 +78,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 
 **Issues:** labeled [`phase-2`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-2)
 
-## Phase 3 — Auto-scroll (~7 dev-days)
+## Phase 3 — Auto-scroll (~7 dev-days) — next up (starts with #15)
 
 **Goal:** hands-free reading in every built-in reader — the flagship feature beyond Flow.
 
@@ -141,7 +141,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 ## Risks & mitigations
 
 | Risk | Mitigation |
-|------|------------|
+|------|----------|
 | Reader internals (`_iframe`, DOM selectors) are not a stable public API and may change in Zotero 9+ | Isolate all reader access behind `ScrollerService`; feature-detect selectors; degrade gracefully with a notice; watch the [zotero-dev](https://groups.google.com/g/zotero-dev) list |
 | Audio playback in a chrome-privileged window is undocumented | 1-day spike in P1 with a fallback chain (see [architecture](docs/ARCHITECTURE.md#7-known-risks--spikes)) |
 | Zotero's new faster major-release cadence (8 → 9 → 10 → …) | Wide compatibility range in manifest, CI smoke matrix per supported major, avoid internal APIs except behind feature-detected shims |
