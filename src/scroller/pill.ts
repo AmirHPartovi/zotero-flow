@@ -380,7 +380,7 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
 
     // The status line beneath (§2.3): paused → the resume hint with
     // the configured key; ended → the calm end note; unavailable →
-    // §2.2's graceful state; hidden while running.
+    // §3.2's graceful state; hidden while running.
     if (paused) {
       hint.textContent =
         resumeKey.trim() !== ""
