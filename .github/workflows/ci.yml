@@ -36,7 +36,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm
-          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json', 'package.json') }}
           restore-keys: npm-${{ runner.os }}-
       - name: Install dependencies
         run: |
@@ -56,7 +56,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm
-          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json', 'package.json') }}
           restore-keys: npm-${{ runner.os }}-
       - name: Install dependencies
         run: |
@@ -114,7 +114,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm
-          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json', 'package.json') }}
           restore-keys: npm-${{ runner.os }}-
       - name: Install dependencies
         run: |
@@ -129,11 +129,14 @@ jobs:
           if [ "${{ matrix.channel }}" = "pinned" ]; then
             URL="https://download.zotero.org/client/release/${ZOTERO_7_VERSION}/Zotero-${ZOTERO_7_VERSION}_linux-x86_64.tar.bz2"
           else
-            URL="$(curl -fsSI -o /dev/null -w '%{redirect_url}' \
+            URL="$(curl -fsSI --retry 3 --retry-all-errors -o /dev/null \
+              -w '%{redirect_url}' \
               'https://www.zotero.org/download/client/dl?channel=release&platform=linux-x86_64')"
           fi
           echo "Downloading ${URL}"
-          curl -fsSL -o zotero.tar "${URL}"
+          # The tarball is ~120 MB from a CDN — transient hiccups happen.
+          curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors \
+            -o zotero.tar "${URL}"
           tar -xf zotero.tar
           BIN="$(find "$PWD" -maxdepth 2 -type f -name zotero | head -n 1)"
           if [ -z "${BIN}" ]; then
@@ -145,7 +148,18 @@ jobs:
       - name: Run tests inside Zotero
         env:
           ZOTERO_PLUGIN_ZOTERO_BIN_PATH: ${{ env.ZOTERO_BIN_PATH }}
-        run: npm test
+        # One automatic retry, loudly annotated: launching a GUI Zotero
+        # on a shared runner can fail transiently (Xvfb races, runner
+        # image churn) without the code being wrong — the flake class
+        # observed on the "Latest stable" leg during PR #40. Both
+        # attempts stay in the log; a twice-failing run still fails.
+        run: |
+          if npm test; then
+            exit 0
+          fi
+          echo "::warning::The suite failed inside Zotero — retrying once (transient GUI-startup flake on shared runners)"
+          sleep 10
+          npm test
       - name: Upload Zotero logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
