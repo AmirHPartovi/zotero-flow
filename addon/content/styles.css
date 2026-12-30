@@ -1973,6 +1973,12 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   z-index: 9000;
   overflow: hidden;
   pointer-events: none;
+  /* The dock never paints — geometry only. pill.ts mirrors these
+     inline so a stale stylesheet (a plugin update served by a running
+     Zotero) can never paint the whole-reader-rect dock either. */
+  background: transparent;
+  border: none;
+  box-shadow: none;
   container-type: inline-size;
 }
 
