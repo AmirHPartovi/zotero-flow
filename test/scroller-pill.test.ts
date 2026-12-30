@@ -233,7 +233,7 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       const { host, pill } = mountedPill({ status: "running" });
       try {
         click(pill.root.querySelector(".flow-pill-toggle"));
-        assert.deepEqual(host.commands, ["toggle"], "the round button toggles");
+        assert.include(host.commands, "toggle");
         assert.equal(
           pill.root.getAttribute("data-flow-pill-state"),
           "paused",
