@@ -107,8 +107,8 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 **Scope**
 - [x] Statistics view (#20): the window-level dashboard opens from the popover's header button and Tools ▸ "Zotero Flow Statistics" (`Zotero.Flow.api.stats.toggle(win)` from the console); ranges Today / Week / Month / All are trailing day-windows on the `dayStartHour` boundary (the one FR-6 day window, the last 7, the last 30, the whole log); KPI cards — focus time with its trend badge against the equally long previous period (none for All, none against an empty period), sessions against the range's goal (the daily goal × its days; All shows the day spread instead), and the current streak reusing the FR-6 aggregates; every number comes from the pure `src/stats/dashboard.ts`, so the view reconciles with the log by construction
 - [x] Bar charts color-coded by session tag (#20): stacked SVG bars — the day's hours for Today, 7 / 30 day bars for Week / Month, monthly bars for All (the most recent 24) — colored by the `tagColors` mapping, a legend with totals, native tooltips; a session with several tags splits its minutes evenly between them and untagged sessions take the neutral segment, so a bar's segments always add up to its honest total
-- [ ] Reading heatmap (GitHub-style, 12 weeks)
-- [ ] Per-collection and per-item focus tables with spark bars
+- [x] Reading heatmap (#21): a GitHub-style 12-week grid of daily focus minutes, Monday-first and ending today, bucketed through the very `computeDailyBuckets` the goal and the streaks use (so its day totals are the dashboard's daily aggregates by construction, `dayStartHour` honored); four quarters of the daily goal light a cell (4 = met), each cell carries a tooltip with the date, the focus time and the session count, and the range-independent grid shows whenever the horizon holds any focus
+- [x] Per-collection and per-item focus tables (#21): focus time, completed sessions and the share of the range's focus time (a "Not linked" remainder closes each table so the shares add up to the whole), spark bars against the table's widest row, the top 10 rows with "Show all"; an item row opens its item the way the log view does (#12: its reader tab, else the library selection) and the dashboard makes room; a year of data (1000+ sessions) is a few milliseconds of pure arithmetic (`test/stats-lookback.test.ts`)
 - [ ] CSV export with Flow's column set (tags, total time and interruptions) + extended Zotero columns (item, collection)
 - [ ] JSON backup / restore of all plugin data
 
@@ -147,7 +147,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 
 | Risk | Mitigation |
 |------|------------|
-| Reader internals (`_iframe`, DOM selectors) are not a stable public API and may change in Zotero 9+ | Isolate all reader access behind `ScrollerService`; feature-detect selectors; degrade gracefully with a notice; watch the [zotero-dev](https://groups.google.com/g/zotero-dev) list |
+| Reader internals (`_iframe`, DOM selectors) are not a stable public API and may change in Zotero 9+ | Isolate all reader access behind `ScrollerService`; feature-detected selectors; degrade gracefully with a notice; watch the [zotero-dev](https://groups.google.com/g/zotero-dev) list |
 | Audio playback in a chrome-privileged window is undocumented | 1-day spike in P1 with a fallback chain (see [architecture](docs/ARCHITECTURE.md#7-known-risks--spikes)) |
 | Zotero's new faster major-release cadence (8 → 9 → 10 → …) | Wide compatibility range in manifest, CI smoke matrix on the oldest supported major (7) + the latest stable, avoid internal APIs except behind feature-detected shims |
 | Multiple main windows / split readers | All UI and scroll controllers keyed per window/tab; never assume a single main window |
