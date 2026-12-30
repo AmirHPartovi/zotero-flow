@@ -1,6 +1,10 @@
 import "./globals";
 import { assert } from "chai";
-import { isScrollable } from "../src/scroller/containers";
+import {
+  detectScrollContainer,
+  isScrollable,
+  resolveViewDocument,
+} from "../src/scroller/containers";
 import {
   LIVE_TEST_DIR,
   liveScroller,
@@ -26,7 +30,8 @@ import {
  *
  * The PDF is written by hand (a valid forty-page document, no
  * dependency, no network) and imported into the throwaway test library;
- * the suite skips — loudly — on a Zotero build that cannot open a reader.
+ * the suite skips — loudly — on a Zotero build that cannot open a reader
+ * (test/startup.test.ts turns a missing reader API into a red build).
  */
 
 const PAGE_COUNT = 40;
@@ -95,7 +100,7 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
 
   before(async function () {
     live = liveZotero();
-    scroller = liveScroller;
+    scroller = liveScroller();
     if (typeof live.Reader?.open !== "function") {
       this.skip();
     }
@@ -126,7 +131,7 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
     // content wrappers are dead objects) — every step is best effort.
     try {
       if (tabID) {
-        scroller().stop(tabID);
+        scroller.stop(tabID);
       }
       if (win && tabID && live.Reader.getByTabID(tabID)) {
         (
@@ -163,26 +168,41 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
       "overflow-y auto/scroll and scrollHeight > clientHeight",
     );
     assert.isAbove(element!.scrollHeight, element!.clientHeight);
+    // The production path (#53): the adapter's own walk — the view
+    // document under #primary-view, then §3.2's candidates — must name
+    // the same element the suite found by hand.
+    const readerDoc = reader!._iframeWindow!.document;
+    const view = resolveViewDocument(readerDoc);
+    assert.strictEqual(
+      view.doc,
+      viewDoc(),
+      "the view iframe is #primary-view's",
+    );
+    assert.strictEqual(
+      detectScrollContainer(view.doc),
+      element,
+      "detectScrollContainer resolves the real #viewerContainer",
+    );
   });
 
   it("the engine scrolls the real container through the service (rAF runs)", async function () {
     const element = container()!;
     element.scrollTop = 0;
-    assert.isTrue(scroller().start(tabID!));
-    assert.equal(scroller().getStatus(tabID!), "running");
+    assert.isTrue(scroller.start(tabID!));
+    assert.equal(scroller.getStatus(tabID!), "running");
     await sleep(700);
     assert.isAbove(
       element.scrollTop,
       20,
       "the real rAF loop advanced the real container",
     );
-    assert.equal(scroller().getStatus(tabID!), "running");
-    scroller().pause(tabID!);
-    assert.equal(scroller().getStatus(tabID!), "paused");
+    assert.equal(scroller.getStatus(tabID!), "running");
+    scroller.pause(tabID!);
+    assert.equal(scroller.getStatus(tabID!), "paused");
     const parked = element.scrollTop;
     await sleep(300);
     assert.equal(element.scrollTop, parked, "paused leaves the page still");
-    scroller().resume(tabID!);
+    scroller.resume(tabID!);
     await sleep(400);
     assert.isAbove(element.scrollTop, parked, "resume continues");
   });
@@ -194,14 +214,16 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
       `the auto-scroll button inside the reader toolbar's custom slot — snapshot ${JSON.stringify(
         {
           href: doc.documentURI,
-          same: doc === reader!._iframe!.contentDocument,
+          same:
+            doc ===
+            (reader!._iframe as unknown as HTMLIFrameElement).contentDocument,
           buttons: doc.querySelectorAll(".flow-reader-scroll-btn").length,
           slots: doc.querySelectorAll(".custom-sections").length,
           slotParent:
             doc.querySelector(".custom-sections")?.parentElement?.className,
-          slotHtml: doc
-            .querySelector(".custom-sections")
-            ?.innerHTML.slice(0, 160),
+          slotHtml: String(
+            doc.querySelector(".custom-sections")?.innerHTML,
+          ).slice(0, 160),
         },
       )}`,
       10_000,
@@ -221,17 +243,13 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
       "the pill to mount over the reader",
       5_000,
     );
-    assert.equal(scroller().getStatus(tabID!), "running");
+    assert.equal(scroller.getStatus(tabID!), "running");
     button.click();
     await sleep(150);
-    assert.equal(scroller().getStatus(tabID!), "paused", "second click pauses");
+    assert.equal(scroller.getStatus(tabID!), "paused", "second click pauses");
     button.click();
     await sleep(150);
-    assert.equal(
-      scroller().getStatus(tabID!),
-      "running",
-      "third click resumes",
-    );
+    assert.equal(scroller.getStatus(tabID!), "running", "third click resumes");
   });
 
   it("anchors the pill inside the reader's on-screen rect", function () {
@@ -252,15 +270,15 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
   it("stops at the document edge with the end hook, no leaked frames", async function () {
     const element = container()!;
     element.scrollTop = element.scrollHeight;
-    scroller().stop(tabID!);
-    assert.isTrue(scroller().start(tabID!));
+    scroller.stop(tabID!);
+    assert.isTrue(scroller.start(tabID!));
     await waitFor(
-      () => scroller().getStatus(tabID!) === null,
+      () => scroller.getStatus(tabID!) === null,
       "the completed run to drop its controller",
       5_000,
     );
     assert.isNull(
-      scroller().getController(tabID!),
+      scroller.getController(tabID!),
       "the ended controller is gone",
     );
     assert.equal(
@@ -268,21 +286,30 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
       element.scrollHeight - element.clientHeight,
       "parked at the bottom",
     );
+    // The end hook fired (§2.3): the production service's onEnded shows
+    // the gentle toast in the main window — it auto-dismisses after 6 s,
+    // so it is still on screen right after the drop.
+    const toastTitle = win!.document.querySelector(".flow-toast-title");
+    assert.equal(
+      toastTitle?.textContent,
+      "Reached the end",
+      "the end-of-document toast is showing",
+    );
   });
 
   it("a manual wheel inside the view pauses the run — the #17 smart pause on a live reader", async function () {
-    scroller().stop(tabID!);
+    scroller.stop(tabID!);
     (win!.document.querySelector(".flow-pill") as HTMLElement | null)?.remove();
     container()!.scrollTop = 0; // the previous case parked at the bottom
-    assert.isTrue(scroller().start(tabID!));
+    assert.isTrue(scroller.start(tabID!));
     await sleep(500);
-    assert.equal(scroller().getStatus(tabID!), "running");
+    assert.equal(scroller.getStatus(tabID!), "running");
     const element = container()!;
     element.dispatchEvent(
       new reader!._iframeWindow!.Event("wheel", { bubbles: true }),
     );
     assert.equal(
-      scroller().getStatus(tabID!),
+      scroller.getStatus(tabID!),
       "paused",
       "wheel pauses instantly",
     );
@@ -293,13 +320,13 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
       parked,
       "the page stays still after the pause",
     );
-    assert.isTrue(scroller().resume(tabID!));
-    assert.equal(scroller().getStatus(tabID!), "running");
+    assert.isTrue(scroller.resume(tabID!));
+    assert.equal(scroller.getStatus(tabID!), "running");
   });
 
   it("closing the tab mid-scroll stops the loop without a zombie", async function () {
-    assert.isTrue(scroller().start(tabID!));
-    assert.equal(scroller().getStatus(tabID!), "running");
+    assert.isTrue(scroller.start(tabID!));
+    assert.equal(scroller.getStatus(tabID!), "running");
     assert.isTrue(
       container()!.isConnected,
       "the container is attached while open",
@@ -308,7 +335,7 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
       win as Window & { Zotero_Tabs?: { close(ids: string[]): void } }
     ).Zotero_Tabs?.close([tabID!]);
     await waitFor(
-      () => scroller().getStatus(tabID!) === null,
+      () => scroller.getStatus(tabID!) === null,
       "the sweep to drop the closed tab's controller",
       5_000,
     );
