@@ -35,6 +35,36 @@ describe("startup", function () {
     }
   });
 
+  it("should expose the reader surface the live-reader suites drive (#53)", function () {
+    // The live suites (test/scroller-live*.test.ts) skip — as *pending*,
+    // never as a failure — when a reader API is missing, so a CI leg
+    // where the reader never comes up would pass vacuously. This case
+    // turns that into a red build: on a Zotero the plugin supports, the
+    // reader must open attachments of all three types.
+    const zotero = Zotero as unknown as {
+      Reader?: { open?: unknown };
+      Attachments?: {
+        importFromFile?: unknown;
+        importSnapshotFromFile?: unknown;
+      };
+    };
+    assert.equal(
+      typeof zotero.Reader?.open,
+      "function",
+      "Zotero.Reader.open is missing — the live-reader suites would skip silently",
+    );
+    assert.equal(
+      typeof zotero.Attachments?.importFromFile,
+      "function",
+      "Zotero.Attachments.importFromFile is missing",
+    );
+    assert.equal(
+      typeof zotero.Attachments?.importSnapshotFromFile,
+      "function",
+      "Zotero.Attachments.importSnapshotFromFile is missing — the snapshot live suite would skip silently",
+    );
+  });
+
   it("should resolve toolbar tooltip from Fluent (i18n acceptance)", function () {
     const win = Zotero.getMainWindows()[0];
     const button = win.document.getElementById(

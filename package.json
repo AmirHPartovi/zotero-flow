@@ -24,9 +24,11 @@
     "start": "zotero-plugin serve",
     "build": "zotero-plugin build && tsc --noEmit",
     "lint:check": "prettier --check . && eslint .",
-    "lint:fix": "prettier --write . && eslint . --fix",
+    "lint:fix": "prettier --write . && eslint --fix .",
     "release": "zotero-plugin release",
     "test": "zotero-plugin test",
+    "test:ci": "zotero-plugin test --exit-on-finish",
+    "typecheck:tests": "bash scripts/typecheck-tests.sh",
     "update-deps": "npm update --save"
   },
   "dependencies": {
