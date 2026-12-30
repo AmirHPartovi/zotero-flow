@@ -25,6 +25,7 @@ function focus(
   minutes: number,
   hoursAgo: number,
   tags: string[] = [],
+  link: { item?: string; collection?: string } = {},
 ): SessionRecord {
   const start = new Date(Date.now() - hoursAgo * 60 * MIN);
   return {
@@ -38,10 +39,10 @@ function focus(
     completed: true,
     broken: false,
     interruptionsMinutes: 0,
-    itemId: "",
-    itemTitle: "",
-    collectionId: "",
-    collectionName: "",
+    itemId: link.item ?? "",
+    itemTitle: link.item ? `Item ${link.item}` : "",
+    collectionId: link.collection ?? "",
+    collectionName: link.collection ? `Collection ${link.collection}` : "",
     tags,
     note: "",
     commitmentMode: false,
@@ -78,9 +79,18 @@ function scriptedSource(
 }
 
 /** Build the view in the live window's document and attach it. */
-function mount(source: StatsSource | null, onClose?: () => void): StatsViewUI {
+function mount(
+  source: StatsSource | null,
+  onClose?: () => void,
+  onOpenItem?: (itemId: string) => void,
+): StatsViewUI {
   const win = Zotero.getMainWindows()[0]!;
-  const view = createStatsView({ doc: win.document, source, onClose });
+  const view = createStatsView({
+    doc: win.document,
+    source,
+    onClose,
+    onOpenItem,
+  });
   win.document.documentElement!.appendChild(view.view);
   return view;
 }
@@ -96,6 +106,17 @@ const WEEK_RECORDS = [
   focus(25, 26, []),
   focus(40, 50, ["Writing"]),
   focus(90, 8 * 24, ["Reading"]),
+];
+
+/** Twelve items across two collections plus an unlinked session. */
+const TABLE_RECORDS: SessionRecord[] = [
+  ...Array.from({ length: 12 }, (_, i) =>
+    focus(60 - i, 2 + i, [], {
+      item: `I${i}`,
+      collection: i % 2 ? "C1" : "C2",
+    }),
+  ),
+  focus(25, 30, []),
 ];
 
 describe("statistics view (FR-12 / #20)", function () {
@@ -283,6 +304,127 @@ describe("statistics view (FR-12 / #20)", function () {
     });
   });
 
+  describe("the look-back surfaces (#21)", function () {
+    it("renders the heatmap grid and both tables", async function () {
+      view = mount(
+        scriptedSource([
+          ...WEEK_RECORDS,
+          focus(45, 5, [], { item: "A", collection: "G" }),
+          focus(15, 7, [], { item: "B", collection: "G" }),
+        ]),
+      );
+      await view.sync();
+      const cells = view.view.querySelectorAll(".flow-stats-heat-cell");
+      assert.isAtLeast(cells.length, 78, "twelve weeks of day cells");
+      for (const cell of cells) {
+        assert.match(cell.getAttribute("data-flow-level") ?? "", /^[0-4]$/);
+      }
+      assert.ok(
+        [...cells].some((cell) => cell.getAttribute("data-flow-level") !== "0"),
+        "a focused day is lit",
+      );
+      const title = [...cells]
+        .find((cell) => cell.getAttribute("data-flow-level") !== "0")
+        ?.querySelector("title")?.textContent;
+      assert.match(title ?? "", /^\w{3}, \w{3} \d+ · .+ · \d+ sessions?$/);
+      assert.equal(
+        text(view, ".flow-stats-section-with-heatmap .flow-stats-caption"),
+        getString("stats-heatmap-caption", { args: { weeks: 12 } }),
+      );
+      const tables = view.view.querySelectorAll(".flow-stats-table");
+      assert.equal(tables.length, 2);
+      const collections = [
+        ...tables[0]!.querySelectorAll(".flow-stats-td-title"),
+      ].map((el) => el.textContent);
+      // WEEK_RECORDS are unlinked, so the remainder row closes the table.
+      assert.deepEqual(collections, [
+        "Collection G",
+        getString("stats-unlinked"),
+      ]);
+      const items = [
+        ...tables[1]!.querySelectorAll(".flow-stats-td-title"),
+      ].map((el) => el.textContent);
+      assert.deepEqual(items, [
+        "Item A",
+        "Item B",
+        getString("stats-unlinked"),
+      ]);
+    });
+
+    it("shows the top 10 rows and reveals the rest on demand", async function () {
+      view = mount(scriptedSource(TABLE_RECORDS));
+      await view.sync();
+      const table = view.view.querySelectorAll(".flow-stats-table")[1]!;
+      const rows = [...table.querySelectorAll("[data-flow-row]")];
+      assert.equal(rows.length, 13, "12 items + the not-linked row");
+      assert.equal(
+        rows.filter((row) => !(row as HTMLElement).hidden).length,
+        10,
+      );
+      const more = table.querySelector(
+        '[data-flow-action="show-all"]',
+      ) as HTMLElement;
+      assert.equal(
+        more.textContent,
+        getString("stats-show-all", { args: { count: 12 } }),
+      );
+      more.click();
+      assert.equal(
+        rows.filter((row) => !(row as HTMLElement).hidden).length,
+        13,
+      );
+      assert.equal(more.textContent, getString("stats-show-top"));
+      more.click();
+      assert.equal(
+        rows.filter((row) => !(row as HTMLElement).hidden).length,
+        10,
+      );
+    });
+
+    it("an item row opens its item through the host", async function () {
+      const opened: string[] = [];
+      view = mount(scriptedSource(TABLE_RECORDS), undefined, (key) => {
+        opened.push(key);
+      });
+      await view.sync();
+      const row = view.view.querySelector(
+        '.flow-stats-table button[data-flow-item="I3"]',
+      ) as HTMLElement;
+      row.click();
+      assert.deepEqual(opened, ["I3"]);
+      // The not-linked row and collection rows are not buttons.
+      assert.equal(view.view.querySelector('button[data-flow-item=""]'), null);
+      assert.equal(
+        view.view.querySelectorAll(".flow-stats-table button[data-flow-item]")
+          .length,
+        12,
+      );
+    });
+
+    it("keeps the heatmap under an empty range when the 12 weeks hold focus", async function () {
+      view = mount(scriptedSource([focus(60, 5 * 24)]));
+      await view.setRange("today");
+      assert.equal(
+        view.view
+          .querySelector(".flow-stats-empty")!
+          .getAttribute("data-flow-empty"),
+        "range",
+      );
+      assert.isNotNull(view.view.querySelector(".flow-stats-heat-cell"));
+      assert.equal(view.view.querySelectorAll(".flow-stats-table").length, 0);
+    });
+
+    it("reads one range covering both the previous period and the 12 weeks", async function () {
+      const source = scriptedSource(TABLE_RECORDS);
+      view = mount(source);
+      await view.sync();
+      const start = source.listed[0]!;
+      const days = (Date.now() - start.getTime()) / 86_400_000;
+      assert.isAtLeast(days, 84, "the heatmap horizon");
+      assert.isBelow(days, 86);
+    });
+  });
+
   describe("empty states", function () {
     it("a first-run log is one calm line, no cards", async function () {
       view = mount(scriptedSource([]));
@@ -303,7 +445,11 @@ describe("statistics view (FR-12 / #20)", function () {
       const empty = view.view.querySelector(".flow-stats-empty")!;
       assert.equal(empty.getAttribute("data-flow-empty"), "range");
       assert.equal(view.view.querySelectorAll("[data-flow-kpi]").length, 3);
-      assert.equal(view.view.querySelector(".flow-stats-svg"), null);
+      // No range chart — the range-independent heatmap may still show.
+      assert.equal(
+        view.view.querySelector(".flow-stats-svg:not(.flow-stats-heatmap)"),
+        null,
+      );
     });
 
     it("a missing source and a failing read both explain themselves", async function () {
