@@ -1,6 +1,10 @@
 import "./globals";
 import { assert } from "chai";
-import { isScrollable } from "../src/scroller/containers";
+import {
+  detectScrollContainer,
+  isScrollable,
+} from "../src/scroller/containers";
+import { getPref, setPref, setScrollSpeedFor } from "../src/store/prefs";
 import {
   LIVE_TEST_DIR,
   closeReaderTab,
@@ -51,7 +55,7 @@ describe("scroller — live snapshot reader (FR-10 / #18)", function () {
 
   before(async function () {
     live = liveZotero();
-    scroller = liveScroller;
+    scroller = liveScroller();
     if (
       typeof live.Reader?.open !== "function" ||
       typeof live.Attachments.importSnapshotFromFile !== "function"
@@ -96,7 +100,7 @@ describe("scroller — live snapshot reader (FR-10 / #18)", function () {
   after(async function () {
     try {
       if (tabID) {
-        scroller().stop(tabID);
+        scroller.stop(tabID);
       }
       if (win && tabID && live.Reader.getByTabID(tabID)) {
         closeReaderTab(win, tabID);
@@ -119,30 +123,71 @@ describe("scroller — live snapshot reader (FR-10 / #18)", function () {
       isScrollable(root),
       "the predicate alone cannot name the viewport scroller",
     );
-    assert.isTrue(scroller().start(tabID!), "the engine finds a container");
-    assert.equal(scroller().getStatus(tabID!), "running");
-    await sleep(700);
-    assert.isAbove(root.scrollTop, 20, "the real rAF loop advanced the page");
-    scroller().pause(tabID!);
-    assert.equal(scroller().getStatus(tabID!), "paused");
-    scroller().stop(tabID!);
+    assert.strictEqual(
+      detectScrollContainer(doc),
+      root,
+      "the production walk names the viewport by its scroll range",
+    );
+    assert.isTrue(scroller.start(tabID!), "the engine finds a container");
+    assert.equal(scroller.getStatus(tabID!), "running");
+    await waitFor(
+      () => root.scrollTop > 20,
+      "the real rAF loop to advance the page",
+      5_000,
+    );
+    scroller.pause(tabID!);
+    assert.equal(scroller.getStatus(tabID!), "paused");
+    scroller.stop(tabID!);
   });
 
   it("a wheel inside the snapshot view pauses the run (#17 on a second reader type)", async function () {
-    assert.isTrue(scroller().start(tabID!));
-    await sleep(300);
+    assert.isTrue(scroller.start(tabID!));
+    await sleep(100);
     const doc = viewDoc()!;
     doc.dispatchEvent(new doc.defaultView!.Event("wheel", { bubbles: true }));
-    assert.equal(scroller().getStatus(tabID!), "paused");
-    scroller().stop(tabID!);
+    assert.equal(scroller.getStatus(tabID!), "paused");
+    scroller.stop(tabID!);
   });
 
-  it("the attachment reads as a snapshot for the per-type speed memory", function () {
+  it("the attachment reads as a snapshot for the per-type speed memory", async function () {
     const attachment = (
       Zotero as unknown as {
         Items: { get(id: number): { attachmentContentType?: string } };
       }
     ).Items.get(item!.id);
     assert.equal(attachment.attachmentContentType, "text/html");
+    // The type key, proven end to end (#53): a remembered snapshot speed
+    // is what the pill starts this tab at — the production adapter read
+    // the attachment and resolved "snapshot" on the way.
+    const savedSpeeds = String(getPref("scrollSpeeds"));
+    setScrollSpeedFor("snapshot", 77);
+    try {
+      const doc = reader!._iframeWindow!.document;
+      const button = (await waitFor(
+        () => doc.querySelector(".flow-reader-scroll-btn"),
+        "the auto-scroll button inside the snapshot reader's toolbar",
+        10_000,
+      )) as HTMLElement;
+      button.click();
+      const pill = (await waitFor(
+        () =>
+          (win!.document.querySelector(".flow-pill") as HTMLElement | null) ??
+          null,
+        "the pill to mount over the snapshot reader",
+        5_000,
+      )) as HTMLElement;
+      assert.equal(
+        (pill.querySelector(".flow-pill-speed") as HTMLInputElement).value,
+        "77",
+        "the remembered snapshot speed seeds the run",
+      );
+      assert.equal(scroller.getStatus(tabID!), "running");
+      (
+        pill.querySelector('[data-flow-pill-action="close"]') as HTMLElement
+      ).click();
+      assert.isNull(scroller.getStatus(tabID!), "the pill's close stops it");
+    } finally {
+      setPref("scrollSpeeds", savedSpeeds);
+    }
   });
 });
