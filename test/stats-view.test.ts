@@ -8,6 +8,7 @@ import { getString } from "../src/utils/locale";
 import {
   createStatsView,
   formatFocusDuration,
+  type StatsViewOptions,
   type StatsViewUI,
 } from "../src/ui/stats-view";
 
@@ -83,6 +84,8 @@ function mount(
   source: StatsSource | null,
   onClose?: () => void,
   onOpenItem?: (itemId: string) => void,
+  onExportCsv?: (records: readonly SessionRecord[], range: string) => void,
+  onBackup?: () => void,
 ): StatsViewUI {
   const win = Zotero.getMainWindows()[0]!;
   const view = createStatsView({
@@ -90,6 +93,8 @@ function mount(
     source,
     onClose,
     onOpenItem,
+    onExportCsv: onExportCsv as StatsViewOptions["onExportCsv"],
+    onBackup,
   });
   win.document.documentElement!.appendChild(view.view);
   return view;
@@ -422,6 +427,67 @@ describe("statistics view (FR-12 / #20)", function () {
       const days = (Date.now() - start.getTime()) / 86_400_000;
       assert.isAtLeast(days, 84, "the heatmap horizon");
       assert.isBelow(days, 86);
+    });
+  });
+
+  describe("the export row (#22)", function () {
+    it("hands the range's records to the CSV flow, and the backup its click", async function () {
+      const exported: [number, string][] = [];
+      let backups = 0;
+      view = mount(
+        scriptedSource([...WEEK_RECORDS, focus(15, 10 * 24)]),
+        undefined,
+        undefined,
+        (records, range) => {
+          exported.push([records.length, range]);
+        },
+        () => {
+          backups += 1;
+        },
+      );
+      await view.sync();
+      const csv = view.view.querySelector(
+        '[data-flow-action="export-csv"]',
+      ) as HTMLButtonElement;
+      assert.isFalse(csv.disabled);
+      csv.click();
+      // WEEK_RECORDS: five records, one of them eight days old.
+      assert.deepEqual(exported, [[4, "week"]]);
+      (
+        view.view.querySelector('[data-flow-action="backup"]') as HTMLElement
+      ).click();
+      assert.equal(backups, 1);
+      await view.setRange("all");
+      // The re-render rebuilt the row: re-query before clicking.
+      (
+        view.view.querySelector(
+          '[data-flow-action="export-csv"]',
+        ) as HTMLButtonElement
+      ).click();
+      assert.deepEqual(exported[1], [6, "all"]);
+    });
+
+    it("keeps the CSV button inert under an empty range, hides the row on first run", async function () {
+      let called = 0;
+      view = mount(
+        scriptedSource([focus(60, 10 * 24)]),
+        undefined,
+        undefined,
+        () => {
+          called += 1;
+        },
+      );
+      await view.setRange("today");
+      const csv = view.view.querySelector(
+        '[data-flow-action="export-csv"]',
+      ) as HTMLButtonElement;
+      assert.isTrue(csv.disabled);
+      csv.click();
+      assert.equal(called, 0);
+      view.view.remove();
+      view = mount(scriptedSource([]));
+      await view.sync();
+      assert.equal(view.view.querySelector(".flow-stats-export"), null);
     });
   });
 

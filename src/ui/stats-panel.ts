@@ -1,7 +1,15 @@
 import { config } from "../../package.json";
 import { openLinkedItem } from "../link/item-link";
+import { createBackup, writeBackupFile } from "../store/backup";
+import { snapshotPrefs } from "../store/prefs";
+import { sessionService } from "../store/session-service";
+import type { SessionRecord } from "../store/session-store";
+import { exportSessionsCsv } from "../stats/export";
 import { createStatsSource, type StatsSource } from "../stats/source";
+import type { StatsRange } from "../stats/dashboard";
 import { getString } from "../utils/locale";
+import { showFlowToast } from "./toast";
+import { zoteroFileDialogHost } from "./file-dialogs";
 import { createStatsView, type StatsViewUI } from "./stats-view";
 
 /**
@@ -142,6 +150,15 @@ function openStatsPanel(win: Window): void {
         void openLinkedItem(key, record.win);
         closeStatsPanel(win);
       },
+      // The export row (FR-13 / #22): the range's records as CSV, or a
+      // JSON backup of the whole log and the settings. The dashboard
+      // stays open; the result lands as a toast.
+      onExportCsv: (records, range) => {
+        void exportCsv(record.win, records, range);
+      },
+      onBackup: () => {
+        void backupToFile(record.win);
+      },
     });
   }
   record.previouslyFocused = doc.activeElement;
@@ -253,4 +270,93 @@ function injectStylesheet(
   );
   doc.insertBefore(pi, doc.documentElement);
   return pi;
+}
+
+/** A file's name alone — what the result toasts show. */
+function fileName(path: string): string {
+  return PathUtils.filename(path);
+}
+
+/** The failure toast of an export or backup that could not write. */
+function exportFailed(
+  win: _ZoteroTypes.MainWindow,
+  title: string,
+  bodyId: "stats-export-failed-body" | "stats-backup-failed-body",
+  error: unknown,
+): void {
+  showFlowToast({
+    win,
+    title,
+    body: getString(bodyId, {
+      args: { reason: error instanceof Error ? error.message : String(error) },
+    }),
+  });
+}
+
+/** The range's records as a CSV file (the Phase 4 exit path). */
+async function exportCsv(
+  win: _ZoteroTypes.MainWindow,
+  records: readonly SessionRecord[],
+  range: StatsRange,
+): Promise<void> {
+  try {
+    const result = await exportSessionsCsv(records, {
+      host: zoteroFileDialogHost(win),
+      range,
+    });
+    if (result.path !== null) {
+      showFlowToast({
+        win,
+        title: getString("stats-export-done-title"),
+        body: getString("stats-export-done-body", {
+          args: {
+            sessions: sessionsLabel(records.length),
+            file: fileName(result.path),
+          },
+        }),
+      });
+    }
+  } catch (error) {
+    exportFailed(
+      win,
+      getString("stats-export-failed-title"),
+      "stats-export-failed-body",
+      error,
+    );
+  }
+}
+
+/** The whole log and the settings as one JSON backup file. */
+async function backupToFile(win: _ZoteroTypes.MainWindow): Promise<void> {
+  try {
+    const sessions = await sessionService.listAll();
+    const result = await writeBackupFile(
+      createBackup(sessions, snapshotPrefs()),
+      zoteroFileDialogHost(win),
+    );
+    if (result.path !== null) {
+      showFlowToast({
+        win,
+        title: getString("stats-backup-done-title"),
+        body: getString("stats-backup-done-body", {
+          args: {
+            sessions: sessionsLabel(sessions.length),
+            file: fileName(result.path),
+          },
+        }),
+      });
+    }
+  } catch (error) {
+    exportFailed(
+      win,
+      getString("stats-backup-failed-title"),
+      "stats-backup-failed-body",
+      error,
+    );
+  }
+}
+
+/** "1 session" / "12 sessions" — the toast's count. */
+function sessionsLabel(count: number): string {
+  return getString("stats-sessions-count", { args: { count } });
 }

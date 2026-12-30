@@ -408,10 +408,17 @@
 
   <groupbox>
     <label><html:h2 data-l10n-id="prefpane-section-data" /></label>
-    <html:p
-      class="prefpane-placeholder"
-      data-l10n-id="prefpane-placeholder-data"
-    />
+    <html:p class="prefpane-hint" data-l10n-id="prefpane-data-hint" />
+    <hbox class="flow-pref-row" align="center">
+      <label class="flow-pref-label" data-l10n-id="prefpane-data-folder" />
+      <html:span id="zoteroflow-data-path" class="flow-pref-path" />
+      <button class="flow-pref-action" data-flow-action="open-folder" />
+    </hbox>
+    <hbox class="flow-pref-row flow-pref-actions">
+      <button class="flow-pref-action" data-flow-action="export-csv" />
+      <button class="flow-pref-action" data-flow-action="backup" />
+      <button class="flow-pref-action" data-flow-action="restore" />
+    </hbox>
   </groupbox>
 
   <html:p

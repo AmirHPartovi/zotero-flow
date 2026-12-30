@@ -101,7 +101,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 
 **Issues:** labeled [`phase-3`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-3)
 
-## Phase 4 — Statistics & export (~6 dev-days)
+## Phase 4 — Statistics & export (~6 dev-days) — complete (#20, #21, #22)
 
 **Goal:** Flow-grade insight, sliced the Zotero way.
 
@@ -110,10 +110,10 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 - [x] Bar charts color-coded by session tag (#20): stacked SVG bars — the day's hours for Today, 7 / 30 day bars for Week / Month, monthly bars for All (the most recent 24) — colored by the `tagColors` mapping, a legend with totals, native tooltips; a session with several tags splits its minutes evenly between them and untagged sessions take the neutral segment, so a bar's segments always add up to its honest total
 - [x] Reading heatmap (#21): a GitHub-style 12-week grid of daily focus minutes, Monday-first and ending today, bucketed through the very `computeDailyBuckets` the goal and the streaks use (so its day totals are the dashboard's daily aggregates by construction, `dayStartHour` honored); four quarters of the daily goal light a cell (4 = met), each cell carries a tooltip with the date, the focus time and the session count, and the range-independent grid shows whenever the horizon holds any focus
 - [x] Per-collection and per-item focus tables (#21): focus time, completed sessions and the share of the range's focus time (a "Not linked" remainder closes each table so the shares add up to the whole), spark bars against the table's widest row, the top 10 rows with "Show all"; an item row opens its item the way the log view does (#12: its reader tab, else the library selection) and the dashboard makes room; a year of data (1000+ sessions) is a few milliseconds of pure arithmetic (`test/stats-lookback.test.ts`)
-- [ ] CSV export with Flow's column set (tags, total time and interruptions) + extended Zotero columns (item, collection)
-- [ ] JSON backup / restore of all plugin data
+- [x] CSV export with Flow's column set (tags, total time and interruptions) + extended Zotero columns (item, collection) — landed (#22): `src/stats/export.ts` serializes any set of records — `date, start, end, planned min, actual min, type, item title, collection, tags, interruptions min, completed`, RFC 4180 quoting, a UTF-8 BOM so Excel opens it cleanly, local dates and times — and the dashboard's export row (CSV primary, JSON backup secondary) exports the range it shows through the system save dialog, so Σ `actual min` over the focus rows *is* the KPI by construction (`test/export.test.ts` pins the reconciliation — this phase's exit criterion); the preference pane's Data section exports the whole log the same way
+- [x] JSON backup / restore of all plugin data — landed (#22): `src/store/backup.ts` writes one `schemaVersion`-ed JSON file carrying every preference and the whole session log; a restore re-adopts every record through the store's own reader (an older backup migrates on import exactly like an older log does on startup), after a confirmation step that offers the policy — **merge** adds the sessions the log lacks (by id) and touches nothing else, **replace** moves the current month files into a `replaced-<timestamp>` folder (nothing deleted) and applies the backup's settings live; the preference pane's Data section also shows the data folder and opens it (FR-16)
 
-**Exit criteria:** export a month of sessions to CSV and reconcile the totals against the dashboard.
+**Exit criteria:** export a month of sessions to CSV and reconcile the totals against the dashboard — met: the export takes the dashboard's own range records and the suite asserts the sum against `computeDashboard`'s focus time.
 
 **Issues:** labeled [`phase-4`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-4)
 

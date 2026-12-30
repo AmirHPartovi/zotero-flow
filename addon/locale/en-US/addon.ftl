@@ -222,3 +222,21 @@ stats-items-count =
         [one] { $count } item
        *[other] { $count } items
     }
+# Export & backup (FR-13 / #22) — the dashboard's export row, the file
+# dialogs and the result notices
+stats-export-csv = Export CSV
+stats-backup = Back up
+stats-export-title = Export sessions as CSV
+stats-export-done-title = Export ready
+stats-export-done-body = { $sessions } written to { $file }
+stats-backup-title = Back up Zotero Flow
+stats-backup-done-title = Backup saved
+stats-backup-done-body = { $sessions } and your settings are in { $file }
+stats-export-failed-title = Export failed
+stats-export-failed-body = Could not write the file: { $reason }
+stats-backup-failed-title = Backup failed
+stats-backup-failed-body = Could not write the backup: { $reason }
+backup-save-title = Back up Zotero Flow
+backup-open-title = Restore a Zotero Flow backup
+export-filter-csv = CSV files (*.csv)
+export-filter-json = JSON files (*.json)

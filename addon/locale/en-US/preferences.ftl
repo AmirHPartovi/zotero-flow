@@ -91,9 +91,36 @@ prefpane-scroll-presets = Preset speeds (Slow · Steady · Brisk)
 prefpane-autopilot =
     .label = Reading autopilot — scroll during focus, pause during breaks
 
+# Data (FR-13 / #22): the folder, CSV export, JSON backup and restore
 prefpane-section-data = Data
-prefpane-placeholder-data =
-    Session-data folder, CSV export and JSON backup/restore — arriving
-    with Phase 4. Everything stays on your machine.
+prefpane-data-hint =
+    Everything stays on your machine. Backups carry your settings and the
+    whole session log in one file — restore them here or on another
+    computer.
+prefpane-data-folder = Data folder
+prefpane-open-folder = Open data folder
+prefpane-export-csv = Export all sessions (CSV)…
+prefpane-backup = Back up…
+prefpane-restore = Restore backup…
+restore-title = Restore this backup?
+restore-text = { $sessions } from { $date }. Merge adds the sessions this log does not have yet and changes nothing else. Replace moves the current log aside and applies the backup's settings.
+restore-replace = Replace my log and settings instead of merging
+restore-done-title = Backup restored
+restore-done-merge = { $added } added; { $skipped } were already in the log.
+restore-done-replace = { $count } restored. Your previous log is kept in { $folder }
+export-done-title = Export ready
+export-done-body = { $sessions } written to { $file }
+backup-done-title = Backup saved
+backup-done-body = { $sessions } and your settings are in { $file }
+export-failed-title = Export failed
+export-failed-body = Could not write the file: { $reason }
+backup-failed-title = Backup failed
+backup-failed-body = Could not write the backup: { $reason }
+restore-failed-title = Restore failed
+restore-problem-unreadable = The file could not be read.
+restore-problem-invalid-json = The file is not valid JSON.
+restore-problem-not-a-backup = The file is not a Zotero Flow backup.
+restore-problem-unsupported-version = The backup was written by a newer Zotero Flow.
+restore-problem-invalid-shape = The backup file is damaged.
 
 prefpane-help = { $name } build { $time } — all data stays local.

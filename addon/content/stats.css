@@ -497,3 +497,65 @@ button.flow-stats-tr-link:focus-visible {
     transition: none;
   }
 }
+
+/* The export row (#22, §2.6): CSV primary, JSON backup secondary. */
+.flow-stats-export {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--flow-border);
+}
+
+.flow-stats-btn {
+  -moz-appearance: none;
+  appearance: none;
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--flow-text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: default;
+  transition:
+    background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-stats-btn:hover {
+  background: var(--flow-surface-2);
+  border-color: var(--flow-text-3);
+  color: var(--flow-text);
+}
+
+.flow-stats-btn:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+.flow-stats-btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.flow-stats-btn-primary {
+  border-color: var(--flow-accent);
+  background: var(--flow-accent);
+  color: #fff;
+}
+
+.flow-stats-btn-primary:hover {
+  background: var(--flow-accent);
+  border-color: var(--flow-accent);
+  color: #fff;
+  filter: brightness(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-stats-btn {
+    transition: none;
+  }
+}
