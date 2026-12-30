@@ -147,7 +147,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 
 | Risk | Mitigation |
 |------|------------|
-| Reader internals (`_iframe`, DOM selectors) are not a stable public API and may change in Zotero 9+ | Isolate all reader access behind `ScrollerService`; feature-detected selectors; degrade gracefully with a notice; watch the [zotero-dev](https://groups.google.com/g/zotero-dev) list |
+| Reader internals (`_iframe`, DOM selectors) are not a stable public API and may change in Zotero 9+ | Isolate all reader access behind `ScrollerService`; feature-detect selectors; degrade gracefully with a notice; watch the [zotero-dev](https://groups.google.com/g/zotero-dev) list |
 | Audio playback in a chrome-privileged window is undocumented | 1-day spike in P1 with a fallback chain (see [architecture](docs/ARCHITECTURE.md#7-known-risks--spikes)) |
 | Zotero's new faster major-release cadence (8 → 9 → 10 → …) | Wide compatibility range in manifest, CI smoke matrix on the oldest supported major (7) + the latest stable, avoid internal APIs except behind feature-detected shims |
 | Multiple main windows / split readers | All UI and scroll controllers keyed per window/tab; never assume a single main window |
