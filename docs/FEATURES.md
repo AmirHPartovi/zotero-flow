@@ -133,6 +133,8 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 - Per-collection and per-item tables with spark bars (top 10, "show all")
 - Opens from the popover ("View statistics") and the Tools menu
 
+**Implementation (#20, landed):** the ranges are trailing day-windows on the FR-6 day boundary; the chart shows the day's hours for Today, 7 / 30 day bars for Week / Month and monthly bars for All; a session with several tags splits its minutes evenly between them so the bars always add up to the log. The heatmap and the two tables are #21; export is #22.
+
 ## FR-13 Export & backup
 
 **Flow parity:** CSV export includes tags, total time and interruptions.
