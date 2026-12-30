@@ -1876,7 +1876,9 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   .flow-toast,
   .flow-toast-action,
   .flow-toast-close,
-  .flow-pill,
+  .flow-pill-body,
+  .flow-pill-edge,
+  .flow-pill-step,
   .flow-pill-toggle,
   .flow-strip-toggle,
   .flow-strip-mixer,
@@ -1954,29 +1956,81 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
 /* ------------------------------------------------------------------ */
 /* 6. Reader scroll pill (FR-10 / #16, UI-UX §2.3)                      */
 /* ------------------------------------------------------------------ */
+/*
+ * Three parts:
+ *   .flow-pill        the dock — fixed to the reader's on-screen rect
+ *                     (the manager writes left/top/width/height); it
+ *                     clips the island as it sinks behind the reader's
+ *                     bottom edge and never takes a pointer event itself
+ *   .flow-pill-body   the island — the §2.3 controls in one row
+ *   .flow-pill-edge   the tab left at the bottom edge while collapsed
+ * The island floats 24 px above the dock's bottom so the status line
+ * beneath it stays inside the reader; a drag lifts it (--flow-pill-lift).
+ */
 
 .flow-pill {
   position: fixed;
   z-index: 9000;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size;
+}
+
+.flow-pill-body {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + var(--flow-pill-lift, 0px));
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   height: 40px;
-  padding: 0 10px;
+  padding: 0 7px;
   border: 1px solid color-mix(in srgb, var(--flow-accent) 60%, transparent);
   border-radius: 999px;
   background: var(--flow-surface);
   box-shadow: var(--flow-shadow);
+  color: var(--flow-text);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  white-space: nowrap;
+  pointer-events: auto;
+  transform: translateX(-50%);
   opacity: 1;
-  transition: opacity 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* The drag lift (§2.3 "drag to reposition vertically"). */
-  --flow-pill-lift: 0px;
+  visibility: visible;
+  /* The sink behind the bottom edge, and the raise back up (§1.3). */
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s;
 }
 
-.flow-pill[data-flow-pill-idle="true"] {
+/* §2.3: 60 % after 3 s of idleness, full opacity on hover. */
+.flow-pill[data-flow-pill-idle="true"] .flow-pill-body {
   opacity: 0.6;
 }
 
+/* Collapsed: the island sinks out of the dock — clipped at the reader's
+   bottom edge — and leaves the tab order; only the edge tab remains. */
+.flow-pill[data-flow-pill-collapsed="true"] .flow-pill-body {
+  transform: translateX(-50%)
+    translateY(calc(100% + 24px + var(--flow-pill-lift, 0px)));
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 220ms;
+}
+
+.flow-pill-body[inert] {
+  pointer-events: none;
+}
+
+/* The round play / pause (the wireframe's coral disc). */
 .flow-pill-toggle {
   display: inline-flex;
   align-items: center;
@@ -1989,20 +2043,48 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   background: var(--flow-accent);
   color: #ffffff;
   cursor: pointer;
+  flex: none;
 }
 
-.flow-pill-toggle:hover {
+.flow-pill-toggle:hover:not(:disabled) {
   filter: brightness(1.08);
 }
 
-.flow-pill-speed {
-  width: 120px;
-  accent-color: var(--flow-accent);
+.flow-pill-toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The − / + stepper around the live readout: a press aims ±1 px/s. */
+.flow-pill-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+}
+
+.flow-pill-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--flow-text-2);
   cursor: pointer;
+  transition: background 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-pill-step:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .flow-pill-readout {
-  min-width: 52px;
+  min-width: 44px;
   color: var(--flow-text);
   font:
     600 11px/1 system-ui,
@@ -2011,12 +2093,66 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
     Roboto,
     sans-serif;
   font-variant-numeric: tabular-nums;
+  text-align: center;
   white-space: nowrap;
+}
+
+/* The sweep: 1–200 px/s, styled as the wireframe's track / fill / dot. */
+.flow-pill-speed {
+  width: 84px;
+  height: 20px;
+  margin: 0 0 0 3px;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.flow-pill-speed::-moz-range-track {
+  height: 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--flow-text-3) 40%, transparent);
+}
+
+.flow-pill-speed::-moz-range-progress {
+  height: 3px;
+  border-radius: 3px;
+  background: var(--flow-accent);
+}
+
+.flow-pill-speed::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--flow-accent);
+}
+
+/* The same track under Chromium's slider model (preview tooling). */
+.flow-pill-speed::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    var(--flow-accent) var(--flow-pill-fill, 0%),
+    color-mix(in srgb, var(--flow-text-3) 40%, transparent)
+      var(--flow-pill-fill, 0%)
+  );
+}
+
+.flow-pill-speed::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--flow-accent);
 }
 
 .flow-pill-presets {
   display: flex;
   gap: 4px;
+  margin-left: 3px;
 }
 
 .flow-pill-preset {
@@ -2024,8 +2160,8 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   align-items: center;
   justify-content: center;
   height: 18px;
-  min-width: 26px;
-  padding: 0 7px;
+  min-width: 24px;
+  padding: 0 6px;
   border: 1px solid var(--flow-border);
   border-radius: 999px;
   background: var(--flow-surface-2);
@@ -2038,6 +2174,14 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
     sans-serif;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition:
+    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-pill-preset:hover:not(:disabled) {
+  color: var(--flow-text);
 }
 
 .flow-pill-preset[data-flow-active="true"] {
@@ -2046,6 +2190,12 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   color: var(--flow-accent);
 }
 
+.flow-pill-preset:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The direction flip: the stacked chevrons, the live one in accent. */
 .flow-pill-direction {
   display: inline-flex;
   flex-direction: column;
@@ -2060,12 +2210,7 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   background: transparent;
   color: var(--flow-text-3);
   cursor: pointer;
-}
-
-.flow-pill-direction:hover,
-.flow-pill-close:hover {
-  color: var(--flow-text);
-  background: var(--flow-surface-2);
+  margin-left: 3px;
 }
 
 .flow-pill-direction[data-flow-direction="down"] .flow-icon-chevronDown,
@@ -2073,6 +2218,8 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   color: var(--flow-accent);
 }
 
+/* The ghost glyphs: sink to the edge, close. */
+.flow-pill-collapse,
 .flow-pill-close {
   display: inline-flex;
   align-items: center;
@@ -2087,7 +2234,29 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   cursor: pointer;
 }
 
-/* The status line beneath the body (§2.3) — floats below the pill. */
+.flow-pill-step:hover:not(:disabled),
+.flow-pill-direction:hover:not(:disabled),
+.flow-pill-collapse:hover:not(:disabled),
+.flow-pill-close:hover:not(:disabled),
+.flow-pill-preset:hover:not(:disabled) {
+  background: var(--flow-surface-2);
+  color: var(--flow-text);
+}
+
+.flow-pill-preset[data-flow-active="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--flow-accent) 22%, var(--flow-bg));
+  color: var(--flow-accent);
+}
+
+.flow-pill-direction:disabled,
+.flow-pill-collapse:disabled,
+.flow-pill-close:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The status line beneath the island (§2.3) — floats below it, inside
+   the 24 px the island keeps above the reader's bottom edge. */
 .flow-pill-hint {
   position: absolute;
   top: 100%;
@@ -2112,19 +2281,77 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   display: none;
 }
 
+/* The edge tab (collapsed): what remains of the island at the reader's
+   bottom edge — the running dot and a chevron-up. One press raises the
+   island. */
+.flow-pill-edge {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 20px;
+  min-width: 72px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--flow-accent) 60%, transparent);
+  border-bottom: 0;
+  border-radius: 11px 11px 0 0;
+  background: var(--flow-surface);
+  box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.25);
+  color: var(--flow-text-2);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(110%);
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-pill[data-flow-pill-collapsed="true"] .flow-pill-edge {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.flow-pill-edge:hover {
+  background: var(--flow-surface-2);
+  color: var(--flow-text);
+}
+
+.flow-pill-edge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--flow-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--flow-accent) 60%, transparent);
+}
+
+/* Paused or ended: the dot hollows out (the tab's label still says
+   "show controls"; the dot only echoes whether the page is moving). */
+.flow-pill-edge[data-flow-edge-state="idle"] .flow-pill-edge-dot {
+  background: transparent;
+  border: 1.5px solid var(--flow-text-3);
+  box-shadow: none;
+}
+
 /* §3.2's graceful state: no controls, just the notice + close. */
 .flow-pill[data-flow-pill-state="unavailable"] .flow-pill-toggle,
+.flow-pill[data-flow-pill-state="unavailable"] .flow-pill-stepper,
 .flow-pill[data-flow-pill-state="unavailable"] .flow-pill-speed,
-.flow-pill[data-flow-pill-state="unavailable"] .flow-pill-readout,
 .flow-pill[data-flow-pill-state="unavailable"] .flow-pill-presets,
-.flow-pill[data-flow-pill-state="unavailable"] .flow-pill-direction {
+.flow-pill[data-flow-pill-state="unavailable"] .flow-pill-direction,
+.flow-pill[data-flow-pill-state="unavailable"] .flow-pill-collapse {
   display: none;
 }
 
 .flow-pill[data-flow-pill-state="unavailable"] .flow-pill-hint {
   position: static;
+  order: -1;
   transform: none;
-  margin: 0;
+  margin: 0 2px 0 6px;
   background: transparent;
   color: var(--flow-text-2);
 }
@@ -2134,4 +2361,18 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
 .flow-pill-speed:focus-visible {
   outline: 2px solid var(--flow-focus-ring);
   outline-offset: 1px;
+}
+
+/* A pane too narrow for every control sheds the sweep first, then the
+   chips — the stepper stays, so the speed is always aimable. */
+@container (max-width: 440px) {
+  .flow-pill-speed {
+    display: none;
+  }
+}
+
+@container (max-width: 340px) {
+  .flow-pill-presets {
+    display: none;
+  }
 }

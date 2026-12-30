@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 500" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
   <rect width="760" height="500" fill="#0F1115"/>
-  <text x="24" y="30" fill="#8A93A5" font-size="13" font-weight="600">Reader auto-scroll pill — wireframe (PDF reader, autopilot on)</text>
+  <text x="24" y="30" fill="#8A93A5" font-size="13" font-weight="600">Reader auto-scroll island — wireframe (PDF reader, autopilot on)</text>
 
   <!-- Zotero window mock -->
   <rect x="24" y="48" width="712" height="380" rx="10" fill="#171A21" stroke="#262B36"/>
@@ -35,32 +35,54 @@
     <rect x="246" y="348" width="240" height="6" rx="3"/>
   </g>
 
-  <!-- control pill -->
+  <!-- the island -->
   <rect x="180" y="390" width="400" height="44" rx="22" fill="#171A21" stroke="#FF5A36" stroke-opacity="0.6"/>
+  <!-- play / pause -->
   <circle cx="206" cy="412" r="13" fill="#FF5A36"/>
   <rect x="200" y="406" width="3.5" height="12" rx="1" fill="#0F1115"/>
   <rect x="208.5" y="406" width="3.5" height="12" rx="1" fill="#0F1115"/>
-  <line x1="230" y1="412" x2="356" y2="412" stroke="#3A4150" stroke-width="3" stroke-linecap="round"/>
-  <line x1="230" y1="412" x2="316" y2="412" stroke="#FF5A36" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="316" cy="412" r="7" fill="#FF5A36"/>
-  <text x="368" y="416" fill="#F4F6FA" font-size="11" font-weight="600" font-variant-numeric="tabular-nums">45 px/s</text>
-  <rect x="424" y="403" width="26" height="18" rx="9" fill="#1F232C" stroke="#3A4150"/>
-  <text x="437" y="416" text-anchor="middle" fill="#8A93A5" font-size="10">20</text>
-  <rect x="454" y="403" width="26" height="18" rx="9" fill="#2A1B14" stroke="#FF5A36"/>
-  <text x="467" y="416" text-anchor="middle" fill="#FFB4A0" font-size="10">45</text>
-  <rect x="484" y="403" width="26" height="18" rx="9" fill="#1F232C" stroke="#3A4150"/>
-  <text x="497" y="416" text-anchor="middle" fill="#8A93A5" font-size="10">80</text>
+  <!-- − / + stepper around the live readout -->
+  <text x="234" y="416" text-anchor="middle" fill="#C7CEDB" font-size="13" font-weight="600">−</text>
+  <text x="248" y="416" fill="#F4F6FA" font-size="11" font-weight="600" font-variant-numeric="tabular-nums">8 px/s</text>
+  <text x="302" y="416" text-anchor="middle" fill="#C7CEDB" font-size="13" font-weight="600">+</text>
+  <!-- speed slider: track, accent fill, thumb -->
+  <line x1="318" y1="412" x2="386" y2="412" stroke="#3A4150" stroke-width="3" stroke-linecap="round"/>
+  <line x1="318" y1="412" x2="329" y2="412" stroke="#FF5A36" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="329" cy="412" r="6" fill="#FF5A36"/>
+  <!-- preset chips 4 / 8 / 12 (Steady lit) -->
+  <rect x="398" y="403" width="24" height="18" rx="9" fill="#1F232C" stroke="#3A4150"/>
+  <text x="410" y="416" text-anchor="middle" fill="#8A93A5" font-size="10">4</text>
+  <rect x="426" y="403" width="24" height="18" rx="9" fill="#2A1B14" stroke="#FF5A36"/>
+  <text x="438" y="416" text-anchor="middle" fill="#FFB4A0" font-size="10">8</text>
+  <rect x="454" y="403" width="24" height="18" rx="9" fill="#1F232C" stroke="#3A4150"/>
+  <text x="466" y="416" text-anchor="middle" fill="#8A93A5" font-size="10">12</text>
+  <!-- direction flip -->
   <g stroke="#8A93A5" stroke-width="1.5" stroke-linecap="round" fill="none">
-    <path d="M 528 408 l 0 8 M 525 411 l 3 3 l 3 -3"/>
-    <path d="M 528 424 l 0 -0.1 M 525 421 l 3 -3 l 3 3"/>
+    <path d="M 494 408 l 0 8 M 491 411 l 3 3 l 3 -3"/>
+    <path d="M 494 424 l 0 -0.1 M 491 421 l 3 -3 l 3 3"/>
   </g>
+  <!-- collapse (sink to the edge) -->
+  <g stroke="#8A93A5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 516 408 l 6 6 l 6 -6"/>
+  </g>
+  <!-- close -->
   <g stroke="#8A93A5" stroke-width="1.5" stroke-linecap="round">
-    <line x1="548" y1="406" x2="560" y2="418"/>
-    <line x1="560" y1="406" x2="548" y2="418"/>
+    <line x1="540" y1="406" x2="552" y2="418"/>
+    <line x1="552" y1="406" x2="540" y2="418"/>
   </g>
   <text x="380" y="452" text-anchor="middle" fill="#8A93A5" font-size="10">autopilot · following timer</text>
 
+  <!-- the edge tab (collapsed) at the reader's bottom edge -->
+  <rect x="640" y="412" width="72" height="16" rx="8" fill="#171A21" stroke="#FF5A36" stroke-opacity="0.6"/>
+  <rect x="641" y="420" width="70" height="8" fill="#171A21"/>
+  <circle cx="666" cy="420" r="3.5" fill="#FF5A36"/>
+  <g stroke="#C7CEDB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 680 423 l 5 -5 l 5 5"/>
+  </g>
+  <text x="676" y="446" text-anchor="middle" fill="#8A93A5" font-size="9">collapsed</text>
+
   <!-- annotations -->
-  <text x="24" y="468" fill="#5F6878" font-size="11">Floating pill: play/pause · speed slider 1–200 px/s · presets · direction · close · drag to reposition</text>
-  <text x="24" y="486" fill="#5F6878" font-size="11">Any manual input (wheel, touch, selection, annotation) pauses scrolling — never the timer. Alt+S resumes.</text>
+  <text x="24" y="464" fill="#5F6878" font-size="11">Island: play/pause · − / + stepper (±1 px/s, hold to repeat) · slider 1–200 px/s · presets 4 / 8 / 12 · direction · collapse · close</text>
+  <text x="24" y="481" fill="#5F6878" font-size="11">Collapse sinks the island behind the reader's bottom edge — only the edge tab remains; one press raises it.</text>
+  <text x="24" y="497" fill="#5F6878" font-size="11">Any manual input pauses scrolling, never the timer. Ctrl/⌘+Alt+S resumes.</text>
 </svg>

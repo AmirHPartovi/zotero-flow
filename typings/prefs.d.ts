@@ -42,6 +42,7 @@ declare namespace _ZoteroTypes {
       "scrollPresets": string;
       "scrollSpeeds": string;
       "autopilot": boolean;
+      "scrollPillCollapsed": boolean;
       "accent": string;
       "reducedMotion": string;
     };

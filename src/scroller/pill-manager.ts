@@ -4,13 +4,13 @@ import {
   getScrollPresets,
   getScrollSpeedFor,
   parseShortcutPref,
+  setPref,
   setScrollSpeedFor,
 } from "../store/prefs";
 import { epubFlowModeOf, resolveViewDocument } from "./containers";
 import type { ScrollerService } from "./scroller-service";
 import {
   createScrollPill,
-  PILL_HEIGHT_PX,
   type PillUnavailableReason,
   type ScrollPill,
   type ScrollPillHost,
@@ -20,8 +20,9 @@ import type { ScrollDirection, ScrollStatus } from "./controller";
 /**
  * The per-window binding between the scroll engine and its UI (FR-10 /
  * #16): one pill per window, mounted into the window's document and
- * positioned over the active reader's iframe — floating bottom-center
- * of the reader pane, exactly where §2.3 draws it.
+ * docked over the active reader's on-screen rect — the island floats
+ * bottom-center of that rect, exactly where §2.3 draws it, and the dock
+ * clips it as it sinks behind the reader's bottom edge when collapsed.
  *
  * Activation (§2.1): the `shortcutScroll` keyset key and the
  * reader-toolbar button (registered by `reader-toolbar.ts`) both land
@@ -33,6 +34,11 @@ import type { ScrollDirection, ScrollStatus } from "./controller";
  * direction — one capture-phase listener on the main window, inert
  * unless this window has a live run (keyboard events from the reader
  * iframe reach the chrome window in the same process).
+ *
+ * The FR-11 tie: the autopilot asks `pauseAllRuns` when a focus
+ * interval ends, and the pill then says its run was paused with the
+ * timer (`pausedByTimer`) until the user or the autopilot starts it
+ * again.
  *
  * `createWindowScrollUI` is the testable core (the
  * `createWindowShortcuts` pattern): every reader-facing seam — the
@@ -48,9 +54,6 @@ const SYNC_MS = 250;
 
 /** The px/s step for the Alt+↑/↓ speed keys (§2.1). */
 const SPEED_KEY_STEP = 5;
-
-/** The pill's bottom margin inside the reader pane. */
-const PILL_BOTTOM_MARGIN_PX = 16;
 
 /** A plain rect — production copies the iframe's numbers into it. */
 export interface ReaderRect {
@@ -98,6 +101,11 @@ export interface WindowScrollUI {
   startActive(): boolean;
   /** Pause the active reader's run (the autopilot's break command). */
   pauseActive(): void;
+  /**
+   * Pause every live run of the service (FR-11's always-on tie: a
+   * focus interval ended) — the pill then names the timer as the cause.
+   */
+  pauseAllRuns(): void;
   /** The pill's tab, while one is mounted (tests read it). */
   activePillTab(): string | null;
   /** Drop the pill, listeners and timers (unload / shutdown path). */
@@ -124,6 +132,8 @@ export function createWindowScrollUI(
   let destroyed = false;
   /** Why the mounted pill is unavailable (#18); null while it scrolls. */
   let unavailableReason: PillUnavailableReason | null = null;
+  /** The mounted run was paused by the focus timer ending (FR-11). */
+  let pausedByTimer = false;
 
   /** The pill's host — every command lands on this window's tab. */
   function host(): ScrollPillHost {
@@ -161,6 +171,7 @@ export function createWindowScrollUI(
         service.setDirection(currentTab, direction);
       },
       toggle(): "started" | "resumed" | "paused" | false {
+        pausedByTimer = false; // a manual toggle is the user's own call
         // #47: a fresh controller (the play after the document edge) is
         // seeded with the reader type's remembered speed, never the
         // global default.
@@ -176,6 +187,9 @@ export function createWindowScrollUI(
       autopilot(): boolean {
         // §2.3's status line: "autopilot · following the timer" (FR-11).
         return getPref("autopilot");
+      },
+      pausedByTimer(): boolean {
+        return pausedByTimer;
       },
     };
   }
@@ -195,9 +209,13 @@ export function createWindowScrollUI(
     pill = null;
     tabID = null;
     unavailableReason = null;
+    pausedByTimer = false;
   }
 
-  /** Anchor the pill bottom-center over the reader's on-screen rect. */
+  /**
+   * Dock the pill over the reader's on-screen rect: the dock is the
+   * rect, and the island centers inside it (bottom-center, §2.3).
+   */
   function position(): void {
     if (!pill || !tabID) {
       return;
@@ -206,10 +224,11 @@ export function createWindowScrollUI(
     if (!rect) {
       return; // momentarily unreachable (reader reload) — sync decides
     }
-    pill.root.style.left = `${Math.round(rect.left + rect.width / 2)}px`;
-    pill.root.style.top = `${Math.round(
-      rect.bottom - PILL_BOTTOM_MARGIN_PX - PILL_HEIGHT_PX - pill.getLift(),
-    )}px`;
+    const style = pill.root.style;
+    style.left = `${Math.round(rect.left)}px`;
+    style.top = `${Math.round(rect.top)}px`;
+    style.width = `${Math.round(rect.width)}px`;
+    style.height = `${Math.round(rect.height)}px`;
   }
 
   /**
@@ -315,6 +334,7 @@ export function createWindowScrollUI(
       // a remembered one explicit).
       service.setSpeed(forTab, speed);
     }
+    pausedByTimer = false;
     pill = createScrollPill({
       doc,
       host: host(),
@@ -322,6 +342,11 @@ export function createWindowScrollUI(
       resumeKey: resumeKeyHint(),
       unavailable: !started,
       unavailableReason,
+      // The island opens the way the user last left it (the remembered
+      // collapsed state); the pref is written back on every change.
+      collapsed: getPref("scrollPillCollapsed"),
+      onCollapseChange: (collapsed) =>
+        setPref("scrollPillCollapsed", collapsed),
     });
     doc.documentElement!.appendChild(pill.root);
     position();
@@ -341,6 +366,7 @@ export function createWindowScrollUI(
     if (pill && tabID === forTab) {
       // #47: the ended → play path creates a controller inside the
       // service; hand it the remembered speed like openPill does.
+      pausedByTimer = false; // the shortcut / toolbar is the user's call
       const result = service.toggle(
         forTab,
         getScrollSpeedFor(resolveReaderType(forTab)),
@@ -414,6 +440,7 @@ export function createWindowScrollUI(
       if (service.getStatus(active) === "paused") {
         service.resume(active);
       }
+      pausedByTimer = false;
       pill.sync();
       return true;
     }
@@ -426,7 +453,25 @@ export function createWindowScrollUI(
       return;
     }
     service.pause(tabID);
+    pausedByTimer = service.getStatus(tabID) === "paused";
     pill.sync();
+  }
+
+  /**
+   * FR-11's always-on tie: a focus interval ended, so every live run
+   * pauses — the ones without a pill too (API-started runs). The
+   * mounted pill then names the timer as the cause of its pause.
+   */
+  function pauseAllRuns(): void {
+    if (destroyed) {
+      return;
+    }
+    for (const live of service.liveTabs()) {
+      service.pause(live);
+    }
+    pausedByTimer =
+      pill !== null && tabID !== null && service.getStatus(tabID) === "paused";
+    pill?.sync();
   }
 
   function onResize(): void {
@@ -442,6 +487,7 @@ export function createWindowScrollUI(
     handleTabEvent,
     startActive,
     pauseActive,
+    pauseAllRuns,
     activePillTab: () => tabID,
     destroy(): void {
       if (destroyed) {
@@ -692,6 +738,7 @@ export function autopilotHost(): {
   isEnabled(): boolean;
   startActive(): boolean;
   pauseActive(): void;
+  pauseAll(): void;
 } {
   return {
     isEnabled: () => getPref("autopilot"),
@@ -705,6 +752,11 @@ export function autopilotHost(): {
     pauseActive: () => {
       for (const ui of _windows.values()) {
         ui.pauseActive();
+      }
+    },
+    pauseAll: () => {
+      for (const ui of _windows.values()) {
+        ui.pauseAllRuns();
       }
     },
   };

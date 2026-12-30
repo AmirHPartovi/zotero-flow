@@ -16,7 +16,7 @@ Non-goals for v1: horizontal scrolling (scanned spreads), column-aware jumps, pa
 ### 2.1 Activation & control
 
 - Toggle: keyboard shortcut (default `Ctrl/Cmd+Alt+S`, user-configurable) and a small button injected into the reader toolbar (via the public `renderToolbar` reader event)
-- The **control pill** (see [UI spec §2.3](UI-UX-DESIGN.md#23-reader-scroll-pill)) floats bottom-center: play/pause · slider (1–200 px/s) · live px/s readout · presets **20 / 45 / 80** ("Slow / Steady / Brisk") · direction flip (down/up) · close
+- The **control island** (see [UI spec §2.3](UI-UX-DESIGN.md#23-reader-scroll-pill)) floats bottom-center: play/pause · a − / + stepper around the live px/s readout (±1 px/s a press, hold to repeat) · slider (1–200 px/s) · presets **4 / 8 / 12** ("Slow / Steady / Brisk") · direction flip (down/up) · collapse (the island sinks behind the reader's bottom edge, leaving an edge tab — one press raises it; remembered) · close
 - Keyboard while active: `Ctrl/Cmd+Alt+S` toggle · `Alt+↑/↓` speed ±5 · `Alt+←/→` direction
 - Speed persists per reader type (PDF/EPUB/snapshot remember their last speed); slider supports wheel for ±1 fine tuning
 - Direction: down (default) or up; the flip button and `Alt+↑` reverse instantly without stopping
@@ -30,7 +30,7 @@ Scrolling pauses (never the timer) when the user:
 - enters annotation mode (creating a highlight/note)
 - drags the sidebar or resizes the reader pane
 
-The pill switches to its paused state with a subtle "Paused — `Ctrl/Cmd+Alt+S` to resume" hint (the configured toggle shortcut, §2.1). Resume: shortcut, pill button, or double-click anywhere on the pill. A 400 ms grace window after resume ignores the initiating event so the scroll doesn't immediately re-pause.
+The pill switches to its paused state with a subtle "Paused — `Ctrl/Cmd+Alt+S` to resume" hint (the configured toggle shortcut, §2.1); a run paused because the focus interval ended reads "Paused with the focus timer — … to resume" (§2.4). Resume: shortcut, pill button, or double-click anywhere on the pill. A 400 ms grace window after resume ignores the initiating event so the scroll doesn't immediately re-pause.
 
 ### 2.3 End of document & limits
 
@@ -40,8 +40,10 @@ The pill switches to its paused state with a subtle "Paused — `Ctrl/Cmd+Alt+S`
 
 ### 2.4 Reading autopilot (FR-11)
 
-- With autopilot ON: scrolling runs only during focus intervals, pauses during breaks, resumes with the next focus interval — the reader visibly "breathes" with the pomodoro cycle
-- Start/stop of autopilot never interrupts a running focus session's timing
+- **Auto-scroll stands on its own.** With no focus interval running, a run starts and stops on the user's command alone — the timer is never consulted
+- **A run ends with the timer (always on).** When a running focus interval stops — it completes into a break, is reset, or is paused — every live run pauses with it, and the pill says "Paused with the focus timer — `Ctrl/Cmd+Alt+S` to resume"; one key restarts it
+- **Reading autopilot (the pref, default off).** With it on, a running focus interval also *starts* (or resumes) scrolling the active reader of every window, and each new focus interval resumes it again — the reader visibly "breathes" with the pomodoro cycle
+- Either way, starting or stopping scrolling never interrupts a running focus session's timing
 
 ## 3. Engine specification
 

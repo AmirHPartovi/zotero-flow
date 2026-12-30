@@ -4,34 +4,53 @@ import type { ScrollDirection, ScrollStatus } from "./controller";
 
 /**
  * The floating reader control pill (FR-10 / #16, UI-UX-DESIGN §2.3 —
- * binding): bottom-center of the reader, ~40 px tall — the round
- * play/pause button, the 1–200 px/s speed slider (wheel = ±1 fine
- * tuning), the live "45 px/s" readout, the preset chips (20 / 45 / 80
- * by default — Slow / Steady / Brisk), the direction flip and close,
- * with a status line beneath (the paused resume hint, the reached-the-
- * end note, or "not available here"). Auto-fades to 60 % after 3 s of
- * idleness, full opacity on hover; drag the body vertically to lift
- * the pill out of the reading line; double-click resumes a paused run.
+ * binding): an island floating bottom-center of the reader, ~40 px
+ * tall — the round play/pause button, a − / + stepper around the live
+ * "8 px/s" readout, the 1–200 px/s speed slider (wheel = ±1 fine
+ * tuning), the preset chips (4 / 8 / 12 by default — Slow / Steady /
+ * Brisk), the direction flip, and close. A status line floats beneath
+ * (the paused resume hint, the reached-the-end note, or "not available
+ * here"). The island auto-fades to 60 % after 3 s of idleness, is
+ * fully opaque on hover, drags vertically to lift out of the reading
+ * line, and resumes a paused run on double-click.
  *
- * Pure DOM + an injected `ScrollPillHost` — the production manager
- * binds the host to the scroller service for one reader tab; the
- * acceptance suite scripts the host. All state renders through
- * `sync()` from `host.status()`, so the pill can never disagree with
- * the engine (the same one-way render rule the timer surfaces follow).
+ * Collapse (the "edge"): a press on the chevron-down button sinks the
+ * island behind the reader's bottom edge, leaving only a small tab —
+ * the island's edge — with the running dot and a chevron-up; one press
+ * brings the island back. The scroll itself is untouched by either.
  *
- * ARIA (§5): the root is a labelled toolbar; every control carries its
- * own accessible label; the hint line is plain text — meaning never
- * rides on color alone.
+ * Structure: `root` is the dock — `.flow-pill`, sized and positioned to
+ * the reader's on-screen rect by the manager, clipping whatever sinks
+ * below its bottom edge; `.flow-pill-body` is the island (the toolbar);
+ * `.flow-pill-edge` is the collapsed tab. Pure DOM + an injected
+ * `ScrollPillHost` — the production manager binds the host to the
+ * scroller service for one reader tab; the acceptance suite scripts
+ * the host. All state renders through `sync()` from `host.status()`,
+ * so the pill can never disagree with the engine (the same one-way
+ * render rule the timer surfaces follow).
+ *
+ * ARIA (§5): the island is a labelled toolbar; every control carries
+ * its own accessible label; the hint line is plain text — meaning never
+ * rides on color alone (the edge tab's label names it; its dot is
+ * decoration).
  */
 
 /** §2.3: the idle fade kicks in after this long without interaction. */
 export const PILL_IDLE_MS = 3000;
 
-/** §2.3: the pill body is 40 px tall (the hint floats beneath it). */
+/** §2.3: the island body is 40 px tall (the hint floats beneath it). */
 export const PILL_HEIGHT_PX = 40;
 
-/** How far a drag may lift the pill from its anchored bottom. */
+/** How far a drag may lift the island from its anchored bottom. */
 const MAX_LIFT_PX = 400;
+
+/** The − / + stepper: ±1 px/s a press, repeating after a held press. */
+const STEP_PX = 1;
+const STEP_HOLD_MS = 420;
+const STEP_REPEAT_MS = 70;
+
+/** A double-click straddling an expand is not a resume (§2.2). */
+const EXPAND_DBLCLICK_MS = 350;
 
 /** The commands the pill issues — the manager binds them to a tab. */
 export interface ScrollPillHost {
@@ -59,6 +78,11 @@ export interface ScrollPillHost {
    * Optional — a host without it never shows the line.
    */
   autopilot?(): boolean;
+  /**
+   * Whether the run was paused because the focus interval ended
+   * (FR-11's always-on tie): the paused hint then says so. Optional.
+   */
+  pausedByTimer?(): boolean;
 }
 
 /**
@@ -90,18 +114,30 @@ export interface ScrollPillOptions {
    * line shows (the generic one when absent).
    */
   unavailableReason?: PillUnavailableReason | null;
+  /**
+   * Open collapsed to the bottom-edge tab (the caller remembers the
+   * user's choice). An unavailable reader always opens expanded — its
+   * notice must be read.
+   */
+  collapsed?: boolean;
+  /** The user collapsed or expanded the island — the caller persists it. */
+  onCollapseChange?: (collapsed: boolean) => void;
   /** Idle-fade delay (default 3000 ms; the suite shortens it). */
   idleMs?: number;
 }
 
 export interface ScrollPill {
+  /** The dock: position it over the reader's rect; it holds the island. */
   readonly root: HTMLElement;
   /** Re-read the host state and re-render (also after commands). */
   sync(): void;
   /** Any interaction resets the idle fade (hover, keys via the manager). */
   markInteraction(): void;
-  /** The pill's current vertical lift (the manager positions by it). */
+  /** The island's current vertical lift (dragged by the body). */
   getLift(): number;
+  /** Sink the island to its edge tab (true) or raise it (false). */
+  setCollapsed(collapsed: boolean): void;
+  isCollapsed(): boolean;
   /** Drop timers and window listeners; the root is removed too. */
   destroy(): void;
 }
@@ -121,6 +157,8 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     resumeKey = "",
     unavailable = false,
     unavailableReason = null,
+    collapsed = false,
+    onCollapseChange,
     idleMs = PILL_IDLE_MS,
   } = options;
   const win = doc.defaultView;
@@ -128,6 +166,9 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
   let destroyed = false;
   let idleHandle: number | null = null;
   let lift = 0;
+  // An unavailable reader must show its notice: it never opens collapsed.
+  let isCollapsed = collapsed && !unavailable;
+  let lastExpandAt = -Infinity;
 
   // ------------------------------------------------------------------
   // DOM (§2.3's anatomy, left → right like the wireframe)
@@ -135,9 +176,14 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
 
   const root = htmlEl(doc, "div", {
     class: "flow-pill",
+    "data-flow-pill-state": "idle",
+    "data-flow-pill-collapsed": String(isCollapsed),
+  });
+
+  const body = htmlEl(doc, "div", {
+    class: "flow-pill-body",
     role: "toolbar",
     "aria-label": getString("pill-label"),
-    "data-flow-pill-state": "idle",
   });
 
   const toggleButton = htmlEl(doc, "button", {
@@ -146,6 +192,32 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     "aria-label": getString("pill-play"),
     "data-flow-pill-action": "toggle",
   });
+
+  // The − / + stepper around the live readout: a press steps ±1 px/s;
+  // a held press repeats (the slider sweeps, this aims).
+  const slowerButton = htmlEl(doc, "button", {
+    class: "flow-pill-step",
+    type: "button",
+    "aria-label": getString("pill-slower"),
+    title: getString("pill-slower"),
+    "data-flow-pill-action": "slower",
+  }) as HTMLButtonElement;
+  slowerButton.append(icon(doc, "minus", 13));
+  const readout = htmlEl(doc, "span", {
+    class: "flow-pill-readout",
+    "aria-hidden": "true",
+  });
+  const fasterButton = htmlEl(doc, "button", {
+    class: "flow-pill-step",
+    type: "button",
+    "aria-label": getString("pill-faster"),
+    title: getString("pill-faster"),
+    "data-flow-pill-action": "faster",
+  }) as HTMLButtonElement;
+  fasterButton.append(icon(doc, "plus", 13));
+  const stepper = htmlEl(doc, "div", { class: "flow-pill-stepper" });
+  stepper.append(slowerButton, readout, fasterButton);
+
   const slider = htmlEl(doc, "input", {
     class: "flow-pill-speed",
     type: "range",
@@ -155,10 +227,6 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     "aria-label": getString("pill-speed-label"),
     "data-flow-pill-action": "speed",
   }) as HTMLInputElement;
-  const readout = htmlEl(doc, "span", {
-    class: "flow-pill-readout",
-    "aria-hidden": "true",
-  });
   const presetRow = htmlEl(doc, "div", { class: "flow-pill-presets" });
   const directionButton = htmlEl(doc, "button", {
     class: "flow-pill-direction",
@@ -166,6 +234,14 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     "aria-label": getString("pill-direction-down"),
     "data-flow-pill-action": "direction",
   });
+  const collapseButton = htmlEl(doc, "button", {
+    class: "flow-pill-collapse",
+    type: "button",
+    "aria-label": getString("pill-collapse"),
+    title: getString("pill-collapse"),
+    "data-flow-pill-action": "collapse",
+  });
+  collapseButton.append(icon(doc, "chevronDown", 14));
   const closeButton = htmlEl(doc, "button", {
     class: "flow-pill-close",
     type: "button",
@@ -201,18 +277,35 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     presetRow.append(button);
   }
 
-  root.append(
+  body.append(
     toggleButton,
+    stepper,
     slider,
-    readout,
     presetRow,
     directionButton,
+    collapseButton,
     closeButton,
     hint,
   );
 
+  // The edge tab left at the reader's bottom edge while collapsed.
+  const edgeDot = htmlEl(doc, "span", {
+    class: "flow-pill-edge-dot",
+    "aria-hidden": "true",
+  });
+  const edgeButton = htmlEl(doc, "button", {
+    class: "flow-pill-edge",
+    type: "button",
+    "aria-label": getString("pill-expand"),
+    title: getString("pill-expand"),
+    "data-flow-pill-action": "expand",
+  }) as HTMLButtonElement;
+  edgeButton.append(edgeDot, icon(doc, "chevronUp", 13));
+
+  root.append(body, edgeButton);
+
   // ------------------------------------------------------------------
-  // Idle fade (§2.3: 60 % after 3 s, full on hover)
+  // Idle fade (§2.3: 60 % after 3 s, full on hover) — the island only
   // ------------------------------------------------------------------
 
   function markInteraction(): void {
@@ -226,7 +319,7 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     if (idleMs > 0 && win) {
       idleHandle = win.setTimeout(() => {
         idleHandle = null;
-        if (!destroyed) {
+        if (!destroyed && !isCollapsed) {
           root.setAttribute("data-flow-pill-idle", "true");
         }
       }, idleMs);
@@ -262,12 +355,12 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
       return;
     }
     const pointer = event as PointerEvent;
-    // Dragging up lifts the pill away from the page's bottom edge.
+    // Dragging up lifts the island away from the page's bottom edge.
     lift = Math.min(
       MAX_LIFT_PX,
       Math.max(0, dragStartLift + (dragStartY - pointer.clientY)),
     );
-    root.style.setProperty("--flow-pill-lift", `${lift}px`);
+    body.style.setProperty("--flow-pill-lift", `${lift}px`);
   }
 
   function onPointerUp(): void {
@@ -279,12 +372,46 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
   win?.addEventListener("pointerup", onPointerUp);
 
   // ------------------------------------------------------------------
-  // Commands — one delegated click listener + the two input-specific
-  // ones (slider input / wheel fine-tuning, §2.3).
+  // Collapse ↔ expand (the edge) — CSS animates the sink / raise
   // ------------------------------------------------------------------
 
+  function setCollapsed(next: boolean): void {
+    if (destroyed || next === isCollapsed) {
+      return;
+    }
+    isCollapsed = next;
+    if (!next) {
+      lastExpandAt = Date.now();
+    }
+    root.setAttribute("data-flow-pill-collapsed", String(isCollapsed));
+    // The sunken island leaves the tab order and the accessibility
+    // tree; the edge tab is the one control left.
+    if (isCollapsed) {
+      root.removeAttribute("data-flow-pill-idle");
+      body.setAttribute("inert", "");
+      body.setAttribute("aria-hidden", "true");
+    } else {
+      body.removeAttribute("inert");
+      body.removeAttribute("aria-hidden");
+      // The island re-appears fully opaque; the idle clock restarts.
+      markInteraction();
+    }
+    onCollapseChange?.(isCollapsed);
+  }
+
+  // ------------------------------------------------------------------
+  // Commands — one delegated click listener + the input-specific ones
+  // (slider input / wheel fine-tuning, §2.3; the stepper's hold).
+  // ------------------------------------------------------------------
+
+  function step(delta: number): void {
+    host.setSpeed(host.getSpeed() + delta);
+    sync();
+  }
+
   root.addEventListener("click", (event: Event) => {
-    const action = (event.target as Element)
+    const target = event.target as Element;
+    const action = target
       .closest("[data-flow-pill-action]")
       ?.getAttribute("data-flow-pill-action");
     markInteraction();
@@ -293,9 +420,21 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
         host.toggle();
         sync();
         return;
+      case "slower":
+        step(-STEP_PX);
+        return;
+      case "faster":
+        step(STEP_PX);
+        return;
       case "direction":
         host.setDirection(host.getDirection() === "down" ? "up" : "down");
         sync();
+        return;
+      case "collapse":
+        setCollapsed(true);
+        return;
+      case "expand":
+        setCollapsed(false);
         return;
       case "close":
         host.close();
@@ -303,7 +442,7 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
       default:
         break;
     }
-    const preset = (event.target as Element)
+    const preset = target
       .closest("[data-flow-pill-preset]")
       ?.getAttribute("data-flow-pill-preset");
     if (preset !== null && preset !== undefined) {
@@ -311,6 +450,58 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
       sync();
     }
   });
+
+  /** A held − / + press repeats its step (pointer capture keeps the
+   * release reachable even when the pointer leaves the button). */
+  function bindHold(button: HTMLButtonElement, delta: number): void {
+    if (!win) {
+      return;
+    }
+    const view = win;
+    let holdHandle: number | null = null;
+    let repeatHandle: number | null = null;
+    const stop = (): void => {
+      if (holdHandle !== null) {
+        view.clearTimeout(holdHandle);
+      }
+      if (repeatHandle !== null) {
+        view.clearInterval(repeatHandle);
+      }
+      holdHandle = null;
+      repeatHandle = null;
+    };
+    holdStops.push(stop);
+    button.addEventListener("pointerdown", (event: Event) => {
+      const pointer = event as PointerEvent;
+      if (button.disabled) {
+        return;
+      }
+      stop();
+      try {
+        (pointer.target as Element | null)?.setPointerCapture?.(
+          pointer.pointerId,
+        );
+      } catch {
+        // capture unsupported — pointerup on the button still stops it
+      }
+      holdHandle = view.setTimeout(() => {
+        holdHandle = null;
+        repeatHandle = view.setInterval(() => {
+          if (button.disabled || destroyed) {
+            stop();
+            return;
+          }
+          step(delta);
+        }, STEP_REPEAT_MS);
+      }, STEP_HOLD_MS);
+    });
+    button.addEventListener("pointerup", stop);
+    button.addEventListener("pointercancel", stop);
+    view.addEventListener("blur", stop);
+  }
+  const holdStops: Array<() => void> = [];
+  bindHold(slowerButton, -STEP_PX);
+  bindHold(fasterButton, STEP_PX);
 
   slider.addEventListener("input", () => {
     host.setSpeed(Number(slider.value));
@@ -322,16 +513,21 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
   slider.addEventListener("wheel", (event: Event) => {
     const wheel = event as WheelEvent;
     wheel.preventDefault();
-    const step = wheel.deltaY > 0 ? 1 : -1;
-    host.setSpeed(host.getSpeed() + step);
+    const stepDirection = wheel.deltaY > 0 ? 1 : -1;
+    host.setSpeed(host.getSpeed() + stepDirection);
     markInteraction();
     sync();
   });
 
-  // Double-click resumes a paused run (§2.2) — anywhere on the pill.
+  // Double-click resumes a paused run (§2.2) — anywhere on the island.
+  // The click pair that expands the edge lands here too; it is not a
+  // resume of anything.
   root.addEventListener("dblclick", (event: Event) => {
     markInteraction();
-    if (host.status() === "paused") {
+    if (Date.now() - lastExpandAt < EXPAND_DBLCLICK_MS) {
+      return;
+    }
+    if (!isCollapsed && host.status() === "paused") {
       host.toggle();
       sync();
     }
@@ -362,13 +558,19 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     toggleButton.title = toggleLabel;
     toggleButton.disabled = unavailable;
 
-    // The slider + readout reflect the live speed, clamped in the host.
+    // The slider + readout + stepper reflect the live speed, clamped in
+    // the host; a step button at the range's end is disabled.
     const speed = Math.round(host.getSpeed());
     slider.value = String(speed);
     readout.textContent = getString("pill-speed-value", {
       args: { speed },
     });
+    // The sweep's filled share (the Chromium track preview reads it;
+    // Gecko paints ::-moz-range-progress itself).
+    body.style.setProperty("--flow-pill-fill", `${((speed - 1) / 199) * 100}%`);
     slider.disabled = unavailable;
+    slowerButton.disabled = unavailable || speed <= 1;
+    fasterButton.disabled = unavailable || speed >= 200;
 
     // The preset chip matching the current speed is lit (§2.3).
     for (const button of presetButtons) {
@@ -398,15 +600,23 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     directionButton.title = directionLabel;
     directionButton.setAttribute("data-flow-direction", direction);
     directionButton.disabled = unavailable;
+    collapseButton.disabled = unavailable;
 
     // The status line beneath (§2.3): paused → the resume hint with
-    // the configured key; ended → the calm end note; unavailable →
-    // §3.2's graceful state; hidden while running.
+    // the configured key (naming the timer when it ended the run);
+    // ended → the calm end note; unavailable → §3.2's graceful state;
+    // hidden while running unless autopilot is on.
     if (paused) {
-      hint.textContent =
-        resumeKey.trim() !== ""
-          ? getString("pill-paused-hint", { args: { key: resumeKey } })
-          : getString("pill-paused");
+      if (resumeKey.trim() !== "") {
+        hint.textContent = getString(
+          host.pausedByTimer?.()
+            ? "pill-paused-timer-hint"
+            : "pill-paused-hint",
+          { args: { key: resumeKey } },
+        );
+      } else {
+        hint.textContent = getString("pill-paused");
+      }
     } else if (running && host.autopilot?.()) {
       // FR-11 / §2.3: the autopilot status line while the run follows
       // the timer.
@@ -426,12 +636,25 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     }
     hint.setAttribute("aria-hidden", String(hint.textContent === ""));
 
+    // The edge tab's dot: filled while the run scrolls, hollow when it
+    // is paused or ended (the label carries the meaning; the dot only
+    // echoes it).
+    edgeButton.setAttribute(
+      "data-flow-edge-state",
+      running ? "running" : "idle",
+    );
+
     if (!unavailable) {
-      // The whole pill still carries its lift (the manager reads it).
-      root.style.setProperty("--flow-pill-lift", `${lift}px`);
+      body.style.setProperty("--flow-pill-lift", `${lift}px`);
     }
   }
 
+  // The initial collapse state (the attribute is set above; the
+  // sunken island must also leave the tab order).
+  if (isCollapsed) {
+    body.setAttribute("inert", "");
+    body.setAttribute("aria-hidden", "true");
+  }
   markInteraction();
   sync();
 
@@ -440,6 +663,8 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     sync,
     markInteraction,
     getLift: () => lift,
+    setCollapsed,
+    isCollapsed: () => isCollapsed,
     destroy(): void {
       if (destroyed) {
         return;
@@ -449,8 +674,14 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
         win.clearTimeout(idleHandle);
         idleHandle = null;
       }
+      for (const stop of holdStops) {
+        stop();
+      }
       win?.removeEventListener("pointermove", onPointerMove);
       win?.removeEventListener("pointerup", onPointerUp);
+      for (const stop of holdStops) {
+        win?.removeEventListener("blur", stop);
+      }
       root.remove();
     },
   };

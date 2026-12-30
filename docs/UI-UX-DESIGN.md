@@ -71,7 +71,11 @@ Keyboard: `Space` pause/resume · `→` skip (inert while the commitment lock is
 
 ### 2.3 Reader scroll pill
 
-Floating, bottom-center of the reader, 40 px tall, drag-to-reposition vertically, auto-fades to 60 % after 3 s idle, full opacity on hover. Contents (see wireframe): play/pause round button · speed slider (1–200 px/s, wheel adjusts ±1) · live "45 px/s" readout · preset chips 20/45/80 · direction flip · close. A status line beneath ("autopilot · following timer") when FR-11 is on.
+**The island**: a 40 px pill floating bottom-center of the reader, inside a dock clipped to the reader's on-screen rect. Drag-to-reposition vertically, auto-fades to 60 % after 3 s idle, full opacity on hover. Contents, left → right (see wireframe): play/pause round button (26 px, filled accent) · a − / + stepper around the live "8 px/s" readout (a press steps ±1 px/s, a held press repeats; the step past either end of the 1–200 range is disabled) · the speed slider (1–200 px/s — a 3 px track with the accent fill and a 12 px dot; the wheel adjusts ±1) · the preset chips 4 / 8 / 12 (Slow / Steady / Brisk, the configured `scrollPresets`; the chip matching the speed is lit) · the direction flip · **collapse** (chevron-down) · close.
+
+A status line floats beneath the island: "Paused — Ctrl+Alt+S to resume", "Paused with the focus timer — … to resume" (FR-11's tie), "Reached the end", "Autopilot · following the timer" (FR-11 on), or "Auto-scroll not available here".
+
+**The edge (collapsed):** the collapse button sinks the island behind the reader's bottom edge (a 220 ms slide, instant under reduced motion) and leaves a small tab at the bottom-center edge — the island's rim, a dot (filled while scrolling, hollow when paused) and a chevron-up. One press on the tab raises the island; the scroll itself is untouched by either. The choice is remembered (`scrollPillCollapsed`). A reader with nothing to scroll never collapses — its notice must be read. A pane narrower than the island sheds the slider first, then the chips; the stepper always stays.
 
 ### 2.4 Soundscape mixer
 

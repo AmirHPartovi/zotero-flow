@@ -43,7 +43,7 @@
 export const SCROLL_SPEED_LIMITS = { min: 1, max: 200 } as const;
 
 /** The `scrollDefaultSpeed` pref's default (addon/prefs.js mirror). */
-export const DEFAULT_SCROLL_SPEED = 45;
+export const DEFAULT_SCROLL_SPEED = 8;
 
 /** Frame dt clamp (§3.3) — a throttled or hidden tab never jumps. */
 export const MAX_FRAME_DT_MS = 100;
@@ -76,7 +76,7 @@ export interface ScrollControllerOptions {
   container: Element;
   /** The window whose rAF drives the loop — the reader iframe's. */
   frame: Window;
-  /** Initial speed in px/s (clamped; default 45 — the pref's default). */
+  /** Initial speed in px/s (clamped; default 8 — the pref's default). */
   speed?: number;
   /** Initial direction (default: down). */
   direction?: ScrollDirection;

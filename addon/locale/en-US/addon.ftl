@@ -128,8 +128,14 @@ pill-preset-brisk = Brisk
 pill-preset-title = { $name } · { $speed } px/s
 pill-direction-down = Scrolling down — click to flip
 pill-direction-up = Scrolling up — click to flip
+pill-slower = Slower
+pill-faster = Faster
+pill-collapse = Hide controls
+pill-expand = Show auto-scroll controls
 pill-close = Close auto-scroll
 pill-paused-hint = Paused — { $key } to resume
+# The run paused because the focus interval ended (FR-11) — names why.
+pill-paused-timer-hint = Paused with the focus timer — { $key } to resume
 pill-paused = Paused
 pill-ended-hint = Reached the end
 pill-unavailable-hint = Auto-scroll not available here
