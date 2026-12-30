@@ -212,11 +212,7 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       const { pill } = mountedPill({ status: "running", speed: 45 });
       try {
         const style = pill.root.style;
-        assert.equal(
-          style.pointerEvents,
-          "none",
-          "the dock is click-through",
-        );
+        assert.equal(style.pointerEvents, "none", "the dock is click-through");
         assert.equal(
           style.backgroundColor,
           "transparent",
