@@ -108,3 +108,25 @@
   color: var(--flow-pref-danger);
   margin: 2px 0 0;
 }
+
+/* Data section (FR-13 / #22): the folder path in mono, then the
+   export / backup / restore buttons. */
+#zotero-prefpane-zoteroflow .flow-pref-path {
+  color: var(--flow-pref-text-2);
+  flex: 1;
+  font-family: var(--flow-pref-font-mono);
+  font-size: 11px;
+  margin-inline: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#zotero-prefpane-zoteroflow .flow-pref-actions {
+  margin-top: 4px;
+}
+
+#zotero-prefpane-zoteroflow .flow-pref-action {
+  margin-inline-end: 8px;
+  min-width: 0;
+}
