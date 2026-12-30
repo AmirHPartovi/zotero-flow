@@ -6,7 +6,7 @@ import {
   type LinkedCandidate,
   type LinkedItemSnapshot,
 } from "../link/item-link";
-import { getPref, isFocusLocked } from "../store/prefs";
+import { getPref, isFocusLocked, setPref } from "../store/prefs";
 import { readTagColors, resolveTagColor } from "../store/tags";
 import type { GoalSnapshot } from "../store/session-service";
 import { getString } from "../utils/locale";
@@ -204,6 +204,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let stopButton: HTMLButtonElement;
   let holdButton: HTMLButtonElement;
   let goalStreak: HTMLElement;
+  let autopilotToggle: HTMLElement;
   let goalProgress: HTMLElement;
 
   /** The emergency hold's pending window timer (FR-5), if any. */
@@ -565,7 +566,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
 
   /**
    * Adopt a candidate row: item keys resolve through the sink (frozen
-   snapshot); collections link directly with their frozen name. Either
+   * snapshot); collections link directly with their frozen name. Either
    * way the free-text task resets — the link's title is the display.
    */
   async function adoptCandidate(index: number): Promise<void> {
@@ -943,6 +944,20 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       { class: "flow-goal-bar", role: "progressbar" },
       htmlEl(doc, "div", { class: "flow-goal-fill" }),
     );
+    // The reading autopilot toggle (FR-11 / #19): one click flips the
+    // `autopilot` pref; the autopilot's own pref observer follows.
+    autopilotToggle = htmlEl(
+      doc,
+      "button",
+      {
+        class: "flow-log-btn flow-autopilot-toggle",
+        type: "button",
+        "data-flow-action": "autopilot-toggle",
+        "aria-pressed": "false",
+        title: getString("autopilot-toggle-hint"),
+      },
+      getString("autopilot-toggle"),
+    );
     const goalFooter = htmlEl(
       doc,
       "div",
@@ -950,6 +965,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       goalStreak,
       goalBar,
       goalProgress,
+      autopilotToggle,
     );
 
     // The soundscape strip (§2.2 item 7) closes the timer view; the
@@ -1028,6 +1044,12 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         // the free-text task. The input stays the truth it already is.
         session?.clearLink();
         syncTaskRow();
+        break;
+      case "autopilot-toggle":
+        // FR-11: the pref is the single truth; the autopilot observer
+        // starts or leaves the run the moment it flips.
+        setPref("autopilot", !getPref("autopilot"));
+        applyState();
         break;
       case "tag-add":
         openTagEditor();
@@ -1210,11 +1232,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     }
     const target = event.target as HTMLElement;
     const interactive = target.closest("button, input");
+    // #51: a focused button keeps its native Space, but it has no use
+    // for → — after clicking a control, the skip key still skips.
+    const textEntry = Boolean(
+      target.closest("input, textarea, select, [contenteditable=true]"),
+    );
     // Space and ArrowRight drive the engine only on the timer page —
     // the page actually on screen owns its keys, the same parity rule
     // the focus trap applies to tab order.
     const onTimerView = panel.getAttribute("data-flow-view") === "timer";
-    if (event.key === "ArrowRight" && !interactive && onTimerView) {
+    if (event.key === "ArrowRight" && !textEntry && onTimerView) {
       event.preventDefault();
       // Commitment lock (FR-5): the skip key is inert while focus is
       // locked — swallowed, not merely ignored, so the key cannot drift
@@ -1259,10 +1286,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     const first = items[0];
     const last = items[items.length - 1];
     const active = doc.activeElement;
-    if (event.shiftKey && active === first) {
+    // #51: the panel root itself holds focus on open — a Shift+Tab from
+    // there must wrap too, or focus escapes to the chrome behind it.
+    const outside = !active || !items.includes(active as HTMLElement);
+    if (event.shiftKey && (active === first || outside)) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && active === last) {
+    } else if (
+      !event.shiftKey &&
+      (active === last || (outside && active === panel))
+    ) {
       event.preventDefault();
       first.focus();
     }
@@ -1281,6 +1314,10 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     const flowState: FlowState = flowStateOf(snapshot.phase, snapshot.status);
     const idle = snapshot.status === "idle";
     const locked = isFocusLocked(timer);
+    autopilotToggle?.setAttribute(
+      "aria-pressed",
+      String(Boolean(getPref("autopilot"))),
+    );
 
     panel.setAttribute("data-flow-state", flowState);
     // One attribute carries the commitment lock (FR-5) for every surface
