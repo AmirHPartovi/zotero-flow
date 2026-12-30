@@ -1,11 +1,7 @@
 import "./globals";
 import { assert } from "chai";
 import { config } from "../package.json";
-import {
-  createScrollPill,
-  PILL_HEIGHT_PX,
-  type ScrollPillHost,
-} from "../src/scroller/pill";
+import { createScrollPill, type ScrollPillHost } from "../src/scroller/pill";
 import {
   createWindowScrollUI,
   type ReaderRect,
@@ -86,6 +82,13 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
+/** The scripted host: the pill's commands, recorded, plus a status setter. */
+type ScriptedHost = ScrollPillHost & {
+  commands: string[];
+  /** Move the engine to a status of the test's choosing. */
+  setStatus(next: string | null): void;
+};
+
 /** A recorded, scriptable pill host. */
 function scriptedHost(
   state: {
@@ -93,11 +96,13 @@ function scriptedHost(
     speed?: number;
     direction?: string;
   } = {},
-): ScrollPillHost & {
-  commands: string[];
-} {
+): ScriptedHost {
   const commands: string[] = [];
-  const live = {
+  const live: {
+    status: string | null;
+    speed: number;
+    direction: string;
+  } = {
     status: state.status ?? "running",
     speed: state.speed ?? 45,
     direction: state.direction ?? "down",
@@ -317,6 +322,235 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       }
     });
 
+    it("the − / + stepper aims ±1 px/s; the range's ends disable their step", function () {
+      const { host, pill } = mountedPill({ status: "running", speed: 8 });
+      try {
+        const slower = pill.root.querySelector(
+          '[data-flow-pill-action="slower"]',
+        ) as HTMLButtonElement;
+        const faster = pill.root.querySelector(
+          '[data-flow-pill-action="faster"]',
+        ) as HTMLButtonElement;
+        assert.isFalse(slower.disabled);
+        assert.isFalse(faster.disabled);
+        click(faster);
+        assert.include(host.commands, "speed:9");
+        click(slower);
+        assert.include(host.commands, "speed:8");
+        assert.match(
+          pill.root.querySelector(".flow-pill-readout")?.textContent ?? "",
+          /8 px\/s/,
+        );
+        // 200 has no "faster", 1 has no "slower".
+        host.setSpeed(200);
+        pill.sync();
+        assert.isTrue(faster.disabled);
+        assert.isFalse(slower.disabled);
+        host.setSpeed(1);
+        pill.sync();
+        assert.isTrue(slower.disabled);
+        assert.isFalse(faster.disabled);
+        // A disabled step issues nothing.
+        click(slower);
+        assert.notInclude(host.commands, "speed:0");
+      } finally {
+        pill.destroy();
+      }
+    });
+
+    it("the stepper and the chips agree on the lit preset (4 / 8 / 12)", function () {
+      const host = scriptedHost({ status: "running", speed: 4 });
+      const mount = htmlEl(doc, "div");
+      doc.documentElement!.appendChild(mount);
+      const pill = createScrollPill({
+        doc,
+        host,
+        presets: [4, 8, 12],
+        resumeKey: "Ctrl+Alt+S",
+        idleMs: 0,
+      });
+      mount.appendChild(pill.root);
+      const lit = (): string | undefined =>
+        pill.root
+          .querySelector(".flow-pill-preset[data-flow-active='true']")
+          ?.textContent?.trim();
+      try {
+        assert.equal(lit(), "4", "the Slow chip is lit at 4 px/s");
+        assert.deepEqual(
+          [...pill.root.querySelectorAll(".flow-pill-preset")].map((chip) =>
+            chip.textContent?.trim(),
+          ),
+          ["4", "8", "12"],
+        );
+        // Four steps land on Steady and light its chip.
+        for (let i = 0; i < 4; i += 1) {
+          click(pill.root.querySelector('[data-flow-pill-action="faster"]'));
+        }
+        assert.equal(host.getSpeed(), 8);
+        assert.equal(lit(), "8");
+        // A speed between presets lights nothing; the readout still reads.
+        host.setSpeed(6);
+        pill.sync();
+        assert.isUndefined(lit());
+        assert.match(
+          pill.root.querySelector(".flow-pill-readout")?.textContent ?? "",
+          /6 px\/s/,
+        );
+      } finally {
+        pill.destroy();
+        mount.remove();
+      }
+    });
+
+    it("collapse sinks the island behind the bottom edge and leaves the edge tab; expand raises it", async function () {
+      const collapses: boolean[] = [];
+      const host = scriptedHost({ status: "running" });
+      const mount = htmlEl(doc, "div");
+      doc.documentElement!.appendChild(mount);
+      const pill = createScrollPill({
+        doc,
+        host,
+        presets: [4, 8, 12],
+        resumeKey: "Ctrl+Alt+S",
+        idleMs: 0,
+        onCollapseChange: (collapsed) => collapses.push(collapsed),
+      });
+      mount.appendChild(pill.root);
+      try {
+        assert.isFalse(pill.isCollapsed());
+        assert.equal(
+          pill.root.getAttribute("data-flow-pill-collapsed"),
+          "false",
+        );
+        const body = pill.root.querySelector(".flow-pill-body") as HTMLElement;
+        const edge = pill.root.querySelector(
+          ".flow-pill-edge",
+        ) as HTMLButtonElement;
+        assert.equal(
+          pill.root.querySelector("[role='toolbar']"),
+          body,
+          "the island is the toolbar",
+        );
+        assert.isFalse(body.hasAttribute("inert"));
+        click(pill.root.querySelector('[data-flow-pill-action="collapse"]'));
+        assert.isTrue(pill.isCollapsed());
+        assert.equal(
+          pill.root.getAttribute("data-flow-pill-collapsed"),
+          "true",
+        );
+        assert.isTrue(
+          body.hasAttribute("inert"),
+          "the sunken island leaves the tab order",
+        );
+        assert.equal(body.getAttribute("aria-hidden"), "true");
+        assert.deepEqual(collapses, [true], "the caller hears the change");
+        assert.match(
+          edge.getAttribute("aria-label") ?? "",
+          /Show auto-scroll controls/,
+        );
+        // Collapsing never touches the run.
+        assert.notInclude(host.commands, "toggle");
+        // The edge's dot echoes the run: filled while running.
+        assert.equal(edge.getAttribute("data-flow-edge-state"), "running");
+        // One press on the edge raises the island.
+        click(edge);
+        assert.isFalse(pill.isCollapsed());
+        assert.isFalse(body.hasAttribute("inert"));
+        assert.isNull(body.getAttribute("aria-hidden"));
+        assert.deepEqual(collapses, [true, false]);
+        // Paused, the dot hollows out.
+        host.setStatus("paused");
+        pill.sync();
+        assert.equal(edge.getAttribute("data-flow-edge-state"), "idle");
+        // The click pair that just raised the island is not a resume…
+        pill.root.dispatchEvent(
+          new win.MouseEvent("dblclick", { bubbles: true, cancelable: true }),
+        );
+        assert.notInclude(host.commands, "toggle");
+        // …while a double-click on the raised island resumes a paused run.
+        await sleep(380);
+        pill.root.dispatchEvent(
+          new win.MouseEvent("dblclick", { bubbles: true, cancelable: true }),
+        );
+        assert.equal(host.commands.filter((c) => c === "toggle").length, 1);
+      } finally {
+        pill.destroy();
+        mount.remove();
+      }
+    });
+
+    it("a pill created collapsed starts sunk; an unavailable one never does", function () {
+      const sunk = createScrollPill({
+        doc,
+        host: scriptedHost({ status: "running" }),
+        presets: [4, 8, 12],
+        idleMs: 0,
+        collapsed: true,
+      });
+      try {
+        assert.isTrue(sunk.isCollapsed());
+        assert.isTrue(
+          (
+            sunk.root.querySelector(".flow-pill-body") as HTMLElement
+          ).hasAttribute("inert"),
+          "the island starts outside the tab order",
+        );
+      } finally {
+        sunk.destroy();
+      }
+      // The notice of an unavailable reader must be read: it opens expanded.
+      const notice = createScrollPill({
+        doc,
+        host: scriptedHost({ status: null }),
+        presets: [4, 8, 12],
+        idleMs: 0,
+        unavailable: true,
+        collapsed: true,
+      });
+      try {
+        assert.isFalse(notice.isCollapsed());
+        assert.isFalse(
+          (
+            notice.root.querySelector(".flow-pill-body") as HTMLElement
+          ).hasAttribute("inert"),
+        );
+        assert.isTrue(
+          (
+            notice.root.querySelector(
+              ".flow-pill-collapse",
+            ) as HTMLButtonElement
+          ).disabled,
+          "nothing to collapse",
+        );
+      } finally {
+        notice.destroy();
+      }
+    });
+
+    it("a run the focus timer paused names the timer in its hint", function () {
+      const scripted = scriptedHost({ status: "paused", speed: 12 });
+      const host: ScrollPillHost = { ...scripted, pausedByTimer: () => true };
+      const mount = htmlEl(doc, "div");
+      doc.documentElement!.appendChild(mount);
+      const pill = createScrollPill({
+        doc,
+        host,
+        presets: [4, 8, 12],
+        resumeKey: "Ctrl+Alt+S",
+        idleMs: 0,
+      });
+      mount.appendChild(pill.root);
+      try {
+        assert.match(
+          pill.root.querySelector(".flow-pill-hint")?.textContent ?? "",
+          /Paused with the focus timer — Ctrl\+Alt\+S to resume/,
+        );
+      } finally {
+        pill.destroy();
+        mount.remove();
+      }
+    });
+
     it("the paused state shows the resume hint with the configured key", function () {
       const { pill } = mountedPill({ status: "paused", speed: 45 });
       try {
@@ -457,7 +691,7 @@ describe("reader scroll pill (FR-10 / #16)", function () {
     });
 
     it("falls back to the default speed, clamped", function () {
-      assert.equal(getScrollSpeedFor("pdf"), 45);
+      assert.equal(getScrollSpeedFor("pdf"), 8);
       setScrollSpeedFor("pdf", 9999);
       assert.equal(
         getScrollSpeedFor("pdf"),
@@ -466,7 +700,7 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       );
       assert.equal(
         getScrollSpeedFor("epub"),
-        45,
+        8,
         "types without a memory use the default",
       );
     });
@@ -578,9 +812,18 @@ describe("reader scroll pill (FR-10 / #16)", function () {
         const pill = doc.querySelector(".flow-pill") as HTMLElement | null;
         assert.isDefined(pill, "the pill is mounted in the window");
         assert.equal(pill?.getAttribute("data-flow-pill-state"), "running");
-        // §2.3: bottom-center of the reader's rect.
-        assert.equal(pill?.style.left, `${RECT.left + RECT.width / 2}px`);
-        assert.equal(pill?.style.top, `${RECT.bottom - 16 - PILL_HEIGHT_PX}px`);
+        // §2.3: the dock is the reader's on-screen rect (it clips the
+        // island as it sinks behind the bottom edge); the island floats
+        // bottom-center inside it.
+        assert.equal(pill?.style.left, `${RECT.left}px`);
+        assert.equal(pill?.style.top, `${RECT.top}px`);
+        assert.equal(pill?.style.width, `${RECT.width}px`);
+        assert.equal(pill?.style.height, `${RECT.height}px`);
+        assert.isNotNull(pill?.querySelector(".flow-pill-body"), "the island");
+        assert.isNotNull(
+          pill?.querySelector(".flow-pill-edge"),
+          "the edge tab",
+        );
       } finally {
         h.cleanup();
         scroller.remove();
@@ -682,6 +925,92 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       }
     });
 
+    it("the collapsed state is remembered across runs through the pref", function () {
+      const saved = getPref("scrollPillCollapsed");
+      try {
+        setPref("scrollPillCollapsed", false);
+        const h = manager();
+        const scroller = scrollContainer();
+        h.contexts.set("tab-a", { container: scroller.container, frame: win });
+        h.rects.set("tab-a", RECT);
+        try {
+          h.ui.toggleActive();
+          assert.equal(
+            doc
+              .querySelector(".flow-pill")
+              ?.getAttribute("data-flow-pill-collapsed"),
+            "false",
+          );
+          (
+            doc.querySelector(
+              '.flow-pill [data-flow-pill-action="collapse"]',
+            ) as HTMLButtonElement
+          ).click();
+          assert.isTrue(getPref("scrollPillCollapsed"), "the choice persists");
+          assert.equal(
+            h.service.getStatus("tab-a"),
+            "running",
+            "collapsing leaves the run alone",
+          );
+          // Close, open again: the island opens the way it was left.
+          (
+            doc.querySelector(
+              ".flow-pill .flow-pill-close",
+            ) as HTMLButtonElement
+          ).click();
+          h.ui.toggleActive();
+          assert.equal(
+            doc
+              .querySelector(".flow-pill")
+              ?.getAttribute("data-flow-pill-collapsed"),
+            "true",
+            "the next run opens sunk",
+          );
+          (doc.querySelector(".flow-pill-edge") as HTMLButtonElement).click();
+          assert.isFalse(
+            getPref("scrollPillCollapsed"),
+            "expanding persists too",
+          );
+        } finally {
+          h.cleanup();
+          scroller.remove();
+        }
+      } finally {
+        setPref("scrollPillCollapsed", saved);
+      }
+    });
+
+    it("pauseAllRuns pauses the run and names the timer; a manual toggle clears the note", function () {
+      const h = manager();
+      const scroller = scrollContainer();
+      h.contexts.set("tab-a", { container: scroller.container, frame: win });
+      h.rects.set("tab-a", RECT);
+      const hint = (): string =>
+        doc.querySelector(".flow-pill-hint")?.textContent ?? "";
+      try {
+        h.ui.toggleActive();
+        assert.equal(h.service.getStatus("tab-a"), "running");
+        h.ui.pauseAllRuns(); // the focus interval ended (FR-11)
+        assert.equal(h.service.getStatus("tab-a"), "paused");
+        assert.match(
+          hint(),
+          /Paused with the focus timer — Ctrl\+Alt\+S to resume/,
+        );
+        // Resuming by hand clears the note; a manual pause reads plain.
+        h.ui.toggleActive();
+        assert.equal(h.service.getStatus("tab-a"), "running");
+        h.ui.toggleActive();
+        assert.equal(h.service.getStatus("tab-a"), "paused");
+        assert.equal(hint(), "Paused — Ctrl+Alt+S to resume");
+        // Without a pill it is a quiet no-op.
+        h.ui.destroy();
+        h.ui.pauseAllRuns();
+      } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+
     it("Alt+↑/↓ steps the speed ±5; Alt+←/→ flips direction", function () {
       const h = manager();
       const scroller = scrollContainer();
@@ -690,21 +1019,21 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       try {
         h.ui.toggleActive();
         const controller = h.created[0].controller;
-        assert.equal(controller.getSpeed(), 45);
+        assert.equal(controller.getSpeed(), 8);
         keydown("ArrowUp", { altKey: true });
-        assert.equal(controller.getSpeed(), 50);
+        assert.equal(controller.getSpeed(), 13);
         keydown("ArrowDown", { altKey: true });
-        assert.equal(controller.getSpeed(), 45);
+        assert.equal(controller.getSpeed(), 8);
         keydown("ArrowLeft", { altKey: true });
         assert.equal(controller.getDirection(), "up");
         keydown("ArrowRight", { altKey: true });
         assert.equal(controller.getDirection(), "down");
         // Without Alt the keys are not ours.
         keydown("ArrowUp");
-        assert.equal(controller.getSpeed(), 45);
+        assert.equal(controller.getSpeed(), 8);
         // With Ctrl they are not ours either.
         keydown("ArrowUp", { altKey: true, ctrlKey: true });
-        assert.equal(controller.getSpeed(), 45);
+        assert.equal(controller.getSpeed(), 8);
       } finally {
         h.cleanup();
         scroller.remove();
