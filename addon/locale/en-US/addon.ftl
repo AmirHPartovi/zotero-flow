@@ -192,7 +192,6 @@ stats-empty-first-run = No sessions yet. Your first focus is one click away.
 stats-empty-range = No focus in this range.
 stats-unavailable = The session log is unavailable.
 stats-load-failed = Could not read the session log.
-
 # Reading heatmap & breakdown tables (FR-12 / #21)
 stats-heatmap-caption = Last { $weeks } weeks
 stats-heatmap-legend-less = Less
