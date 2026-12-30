@@ -1,5 +1,6 @@
 import {
   formatShortcutDisplay,
+  getPref,
   getScrollPresets,
   getScrollSpeedFor,
   parseShortcutPref,
@@ -82,6 +83,13 @@ export interface WindowScrollUI {
   toggleTab(tabID: string): boolean;
   /** A `Zotero.Notifier` "tab" event (`select` / `close`) for this window. */
   handleTabEvent(event: string, ids: readonly string[]): void;
+  /**
+   * Start (or resume) scrolling the active reader — the autopilot's
+   * follow command (FR-11 / #19). False when no reader is selected.
+   */
+  startActive(): boolean;
+  /** Pause the active reader's run (the autopilot's break command). */
+  pauseActive(): void;
   /** The pill's tab, while one is mounted (tests read it). */
   activePillTab(): string | null;
   /** Drop the pill, listeners and timers (unload / shutdown path). */
@@ -153,6 +161,10 @@ export function createWindowScrollUI(
       close(): void {
         service.stop(currentTab);
         closePill();
+      },
+      autopilot(): boolean {
+        // §2.3's status line: "autopilot · following the timer" (FR-11).
+        return getPref("autopilot");
       },
     };
   }
@@ -361,6 +373,40 @@ export function createWindowScrollUI(
     return toggleTab(active);
   }
 
+  /**
+   * The autopilot's follow command (#19): a running focus interval
+   * scrolls the active reader. A pill already open on it resumes if
+   * paused; otherwise the pill opens (and the run starts) there. A
+   * reader without a scroll container mounts the unavailable pill, which
+   * the next sync leaves alone.
+   */
+  function startActive(): boolean {
+    if (destroyed) {
+      return false;
+    }
+    const active = resolveActiveTabID(win);
+    if (!active) {
+      return false;
+    }
+    if (pill && tabID === active) {
+      if (service.getStatus(active) === "paused") {
+        service.resume(active);
+      }
+      pill.sync();
+      return true;
+    }
+    return toggleTab(active);
+  }
+
+  /** The autopilot's pause command (#19): the active reader's run pauses. */
+  function pauseActive(): void {
+    if (destroyed || !pill || !tabID) {
+      return;
+    }
+    service.pause(tabID);
+    pill.sync();
+  }
+
   function onResize(): void {
     position();
   }
@@ -372,6 +418,8 @@ export function createWindowScrollUI(
     toggleActive,
     toggleTab,
     handleTabEvent,
+    startActive,
+    pauseActive,
     activePillTab: () => tabID,
     destroy(): void {
       if (destroyed) {
@@ -577,4 +625,31 @@ export function unregisterAllScrollUI(): void {
     unregisterScrollUI(win);
   }
   releaseTabObserver();
+}
+
+/**
+ * The autopilot's production host (FR-11 / #19): the follow and pause
+ * commands fan out to every window's scroll UI, so each window's active
+ * reader follows the timer. Wired in onStartup next to the engine.
+ */
+export function autopilotHost(): {
+  isEnabled(): boolean;
+  startActive(): boolean;
+  pauseActive(): void;
+} {
+  return {
+    isEnabled: () => getPref("autopilot"),
+    startActive: () => {
+      let started = false;
+      for (const ui of _windows.values()) {
+        started = ui.startActive() || started;
+      }
+      return started;
+    },
+    pauseActive: () => {
+      for (const ui of _windows.values()) {
+        ui.pauseActive();
+      }
+    },
+  };
 }
