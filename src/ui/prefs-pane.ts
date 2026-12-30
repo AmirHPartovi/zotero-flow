@@ -29,7 +29,7 @@ import { findKeyConflict, SHORTCUT_KEYSET_ID } from "./shortcut-helpers";
  * prefs ride the sound service's pref observers, behavior prefs are
  * read where they matter.
  *
- * The markup contract: a control carrying `data-flow-pref="<key>">` is
+ * The markup contract: a control carrying `data-flow-pref="<key>"` is
  * bound to that pref; `[data-flow-preview]` is a chime preview button;
  * `[data-flow-shortcut]` is a shortcut row (combo display, record and
  * clear buttons, conflict status).
@@ -52,10 +52,12 @@ export const SCROLL_LIMITS = {
 } as const;
 /** The scroll inputs' documented defaults (addon/prefs.js). */
 const SCROLL_FALLBACKS: Record<keyof typeof SCROLL_LIMITS, number> = {
-  scrollDefaultSpeed: 45,
+  scrollDefaultSpeed: 8,
 };
 /** The pill's preset chips: three speeds stored as one comma string. */
 const SCROLL_PRESET_COUNT = 3;
+/** The documented presets (addon/prefs.js): Slow / Steady / Brisk. */
+const SCROLL_PRESET_DEFAULTS = [4, 8, 12] as const;
 
 /** The goal inputs and their FR-6 ranges. */
 export const GOAL_LIMITS = {
@@ -252,16 +254,19 @@ function bindNumberInput(
 
 /**
  * One of the pill's three preset speeds (FR-10 §2.1, #46 item 2): the
- * `scrollPresets` pref is a comma string (`20,45,80`); each input edits
+ * `scrollPresets` pref is a comma string (`4,8,12`); each input edits
  * its own slot, clamped to 1–200, and every sibling re-reads after a
  * write so a clamped value shows clamped everywhere.
  */
 function bindScrollPreset(root: Element, el: Element, index: number): void {
   const input = el as unknown as HTMLInputElement;
   const limits = SCROLL_LIMITS.scrollDefaultSpeed;
+  const fallback = SCROLL_FALLBACKS.scrollDefaultSpeed;
   const show = (): void => {
     const presets = getScrollPresets();
-    input.value = String(presets[index] ?? [20, 45, 80][index] ?? 45);
+    input.value = String(
+      presets[index] ?? SCROLL_PRESET_DEFAULTS[index] ?? fallback,
+    );
   };
   show();
   input.addEventListener("change", () => {
@@ -272,14 +277,14 @@ function bindScrollPreset(root: Element, el: Element, index: number): void {
     }
     const presets = getScrollPresets();
     while (presets.length < SCROLL_PRESET_COUNT) {
-      presets.push(45);
+      presets.push(fallback);
     }
     presets[index] = Math.min(limits.max, Math.max(limits.min, parsed));
     setPref("scrollPresets", presets.slice(0, SCROLL_PRESET_COUNT).join(","));
     for (const sibling of root.querySelectorAll("[data-flow-preset]")) {
       const slot = Number(sibling.getAttribute("data-flow-preset"));
       (sibling as unknown as HTMLInputElement).value = String(
-        getScrollPresets()[slot] ?? 45,
+        getScrollPresets()[slot] ?? fallback,
       );
     }
   });

@@ -167,6 +167,8 @@ export const ICONS = {
     '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" />' +
     '<path d="M12 7.2v4.8l3.4 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
   plus: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />',
+  minus:
+    '<path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />',
   chart:
     '<path d="M5 20v-7M12 20V5M19 20V9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />',
   volume:
@@ -219,7 +221,11 @@ export const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /** An `<svg>` icon element (`aria-hidden`, sized via CSS or `size`). */
-export function icon(doc: Document, name: IconName, size?: number): SVGElement {
+export function icon(
+  doc: Document,
+  name: IconName,
+  size?: number,
+): SVGElement {
   const svg = doc.createElementNS(SVG_NS, "svg") as unknown as SVGElement;
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
