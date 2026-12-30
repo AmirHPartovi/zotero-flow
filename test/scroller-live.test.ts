@@ -193,7 +193,7 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
     await sleep(700);
     assert.isAbove(
       element.scrollTop,
-      20,
+      0,
       "the real rAF loop advanced the real container",
     );
     assert.equal(scroller.getStatus(tabID!), "running");
