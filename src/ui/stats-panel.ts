@@ -1,4 +1,5 @@
 import { config } from "../../package.json";
+import { openLinkedItem } from "../link/item-link";
 import { createStatsSource, type StatsSource } from "../stats/source";
 import { getString } from "../utils/locale";
 import { createStatsView, type StatsViewUI } from "./stats-view";
@@ -134,6 +135,13 @@ function openStatsPanel(win: Window): void {
       doc,
       source: record.source,
       onClose: () => closeStatsPanel(win),
+      // An item row (#21) opens its item the way the log view does
+      // (#12's resolution: the reader tab, else the library selection)
+      // and the dashboard makes room for it.
+      onOpenItem: (key) => {
+        void openLinkedItem(key, record.win);
+        closeStatsPanel(win);
+      },
     });
   }
   record.previouslyFocused = doc.activeElement;
