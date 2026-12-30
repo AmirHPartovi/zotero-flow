@@ -87,6 +87,24 @@ function segmentsOf(bar: { segments: readonly { minutes: number }[] }): number {
   );
 }
 
+/** A week of records: today twice, two earlier days, one last week. */
+const WEEK_RECORDS = [
+  focus(50, at(2026, 2, 15, 9), ["Reading"]),
+  focus(30, at(2026, 2, 15, 9, 30), ["Review"]),
+  focus(40, at(2026, 2, 13, 14), ["Reading", "Review"]),
+  focus(25, at(2026, 2, 10, 16), []),
+  focus(90, at(2026, 2, 3, 8), ["Writing"], false),
+  breakRecord(at(2026, 2, 15, 10)),
+];
+
+/** The night-owl case: 01:30 at a 02:00 day start. */
+const NIGHT_OWL = at(2026, 2, 15, 1, 30);
+const NIGHT_SESSION = focus(20, at(2026, 2, 15, 1));
+
+/** One focus this week and one last week, for the trend. */
+const THIS_WEEK = focus(60, at(2026, 2, 14));
+const LAST_WEEK = focus(40, at(2026, 2, 5));
+
 describe("statistics dashboard (FR-12 / #20)", function () {
   describe("the trailing ranges", function () {
     it("Today is the one FR-6 day window", function () {
@@ -134,17 +152,8 @@ describe("statistics dashboard (FR-12 / #20)", function () {
   });
 
   describe("the stacked bars reconcile with the log", function () {
-    const records = [
-      focus(50, at(2026, 2, 15, 9), ["Reading"]),
-      focus(30, at(2026, 2, 15, 9, 30), ["Review"]),
-      focus(40, at(2026, 2, 13, 14), ["Reading", "Review"]),
-      focus(25, at(2026, 2, 10, 16), []),
-      focus(90, at(2026, 2, 3, 8), ["Writing"], false),
-      breakRecord(at(2026, 2, 15, 10)),
-    ];
-
     it("every bar's segments add up to the bar's total", function () {
-      const dashboard = dash(records, "week");
+      const dashboard = dash(WEEK_RECORDS, "week");
       assert.isFalse(dashboard.empty);
       for (const bar of dashboard.bars) {
         assert.equal(segmentsOf(bar), bar.focusMinutes, bar.key);
@@ -152,7 +161,7 @@ describe("statistics dashboard (FR-12 / #20)", function () {
     });
 
     it("the bars add up to the KPI, and the KPI to the records", function () {
-      const dashboard = dash(records, "week");
+      const dashboard = dash(WEEK_RECORDS, "week");
       const barTotal =
         Math.round(
           dashboard.bars.reduce((sum, bar) => sum + bar.focusMinutes, 0) * 10,
@@ -165,7 +174,7 @@ describe("statistics dashboard (FR-12 / #20)", function () {
     });
 
     it("the week chart has seven day bars, today last", function () {
-      const dashboard = dash(records, "week");
+      const dashboard = dash(WEEK_RECORDS, "week");
       assert.equal(dashboard.bars.length, 7);
       assert.equal(dashboard.granularity, "day");
       assert.equal(
@@ -182,7 +191,7 @@ describe("statistics dashboard (FR-12 / #20)", function () {
     });
 
     it("a Review session contributes a teal segment (the FR-9 acceptance)", function () {
-      const dashboard = dash(records, "week");
+      const dashboard = dash(WEEK_RECORDS, "week");
       const today = dashboard.bars[6]!;
       const review = today.segments.find((s) => s.tag === "Review")!;
       assert.equal(review.color, DEFAULT_TAG_COLORS.Review);
@@ -193,7 +202,7 @@ describe("statistics dashboard (FR-12 / #20)", function () {
     });
 
     it("a multi-tag session splits its minutes evenly between the tags", function () {
-      const dashboard = dash(records, "week");
+      const dashboard = dash(WEEK_RECORDS, "week");
       const thursday = dashboard.bars[4]!;
       assert.equal(thursday.focusMinutes, 40);
       assert.deepEqual(
@@ -206,7 +215,7 @@ describe("statistics dashboard (FR-12 / #20)", function () {
     });
 
     it("untagged and unknown tags land in neutral segments, still named", function () {
-      const dashboard = dash(records, "week");
+      const dashboard = dash(WEEK_RECORDS, "week");
       const untagged = dashboard.bars[1]!.segments.find((s) => s.tag === "")!;
       assert.isNull(untagged.color);
       assert.equal(untagged.minutes, 25);
@@ -221,7 +230,7 @@ describe("statistics dashboard (FR-12 / #20)", function () {
     });
 
     it("the legend totals the range, biggest tag first, untagged last", function () {
-      const legend = dash(records, "week").legend;
+      const legend = dash(WEEK_RECORDS, "week").legend;
       assert.deepEqual(
         legend.map((e) => [e.tag, e.minutes]),
         [
@@ -241,9 +250,6 @@ describe("statistics dashboard (FR-12 / #20)", function () {
   });
 
   describe("the day boundary", function () {
-    const NIGHT_OWL = at(2026, 2, 15, 1, 30);
-    const night = focus(20, at(2026, 2, 15, 1));
-
     function atNight(
       records: SessionRecord[],
       range: StatsRange,
@@ -259,9 +265,9 @@ describe("statistics dashboard (FR-12 / #20)", function () {
     }
 
     it("a 01:00 session at dayStartHour 2 counts in yesterday's bar and window", function () {
-      const today = atNight([night], "today", 2);
+      const today = atNight([NIGHT_SESSION], "today", 2);
       assert.equal(today.focusMinutes, 20);
-      const week = atNight([night], "week", 2);
+      const week = atNight([NIGHT_SESSION], "week", 2);
       const yesterdayBar = week.bars.find(
         (bar) => bar.start.getTime() === at(2026, 2, 14, 2).getTime(),
       )!;
@@ -271,7 +277,7 @@ describe("statistics dashboard (FR-12 / #20)", function () {
     });
 
     it("the same session is today's at dayStartHour 0 — the day's first hour bar", function () {
-      const today = atNight([night], "today", 0);
+      const today = atNight([NIGHT_SESSION], "today", 0);
       assert.equal(today.focusMinutes, 20);
       assert.equal(today.bars[1]!.focusMinutes, 20);
     });
@@ -319,22 +325,19 @@ describe("statistics dashboard (FR-12 / #20)", function () {
   });
 
   describe("the trend badge and the goal", function () {
-    const thisWeek = focus(60, at(2026, 2, 14));
-    const lastWeek = focus(40, at(2026, 2, 5));
-
     it("compares focus time with the previous period", function () {
-      const up = dash([thisWeek, lastWeek], "week");
+      const up = dash([THIS_WEEK, LAST_WEEK], "week");
       assert.equal(up.previousFocusMinutes, 40);
       assert.equal(up.trendPercent, 50);
-      const down = dash([focus(20, at(2026, 2, 14)), lastWeek], "week");
+      const down = dash([focus(20, at(2026, 2, 14)), LAST_WEEK], "week");
       assert.equal(down.trendPercent, -50);
-      const flat = dash([lastWeek, focus(40, at(2026, 2, 14))], "week");
+      const flat = dash([LAST_WEEK, focus(40, at(2026, 2, 14))], "week");
       assert.equal(flat.trendPercent, 0);
     });
 
     it("has no trend against an empty previous period or for All", function () {
-      assert.isNull(dash([thisWeek], "week").trendPercent);
-      const all = dash([thisWeek, lastWeek], "all");
+      assert.isNull(dash([THIS_WEEK], "week").trendPercent);
+      const all = dash([THIS_WEEK, LAST_WEEK], "all");
       assert.isNull(all.trendPercent);
       assert.isNull(all.previousFocusMinutes);
       assert.isNull(all.goalTarget);
