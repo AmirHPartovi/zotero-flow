@@ -204,6 +204,27 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       }
     });
 
+    it("never paints and never takes a pointer — geometry only", function () {
+      // The dock is sized to the whole reader rect; if a stale sheet
+      // ever paints it (a plugin update served by a running Zotero),
+      // it becomes a giant blob over the reader. The inline styles are
+      // the insurance; this pins them.
+      const { pill } = mountedPill({ status: "running", speed: 45 });
+      try {
+        const style = pill.root.style;
+        assert.equal(style.pointerEvents, "none", "the dock is click-through");
+        assert.equal(
+          style.backgroundColor,
+          "transparent",
+          "the dock never paints a background",
+        );
+        assert.equal(style.borderStyle, "none", "the dock draws no border");
+        assert.equal(style.boxShadow, "none", "the dock casts no shadow");
+      } finally {
+        pill.destroy();
+      }
+    });
+
     it("the round button and double-click drive the host toggle", function () {
       const { host, pill } = mountedPill({ status: "running" });
       try {

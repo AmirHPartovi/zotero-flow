@@ -180,6 +180,19 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     "data-flow-pill-collapsed": String(isCollapsed),
   });
 
+  // The dock is geometry only — it never paints and never takes a
+  // pointer (the island and the edge tab re-enable their own). Said
+  // inline, not just in the stylesheet: the sheet arrives by URI, and a
+  // plugin update that leaves Zotero serving a stale one would
+  // otherwise paint this whole-reader-rect dock with the pill styles
+  // of the previous version — a giant blob over the reader (the
+  // hot-reload breakage seen right after the island landed).
+  root.style.backgroundColor = "transparent";
+  root.style.borderStyle = "none";
+  root.style.borderRadius = "0";
+  root.style.boxShadow = "none";
+  root.style.pointerEvents = "none";
+
   const body = htmlEl(doc, "div", {
     class: "flow-pill-body",
     role: "toolbar",
