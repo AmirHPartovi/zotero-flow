@@ -45,7 +45,21 @@ npm run lint:fix
 
 `npm test` launches a real Zotero with a throwaway profile, installs the
 plugin, and runs the Mocha suite from `test/` inside it. On CI it runs
-headless; locally it opens a visible window.
+headless; locally it opens a visible window. Locally `npm test` stays in
+watch mode and re-runs on change — for a one-shot run that exits with the
+suite's result (what CI does), use `npm run test:ci`.
+
+The suite itself is typechecked by `npm run typecheck:tests`. The scaffold
+transpiles `test/` without checking it, so the suite carries a ratcheted
+baseline of pre-existing type errors in `test/.typecheck-baseline`: the
+count may never grow, and when you fix some, lower the baseline in the
+same PR so the gain is locked in.
+
+Several suites open real attachments in Zotero's reader (a generated PDF,
+a snapshot and a generated EPUB). They skip — as *pending*, not failures —
+on a Zotero without the reader APIs; `test/startup.test.ts` asserts those
+APIs exist, so a CI leg where the reader never comes up fails loudly
+instead of passing vacuously.
 
 - Add or extend tests in `test/*.test.ts` for every unit of pure logic you
   touch (timer math, streak aggregation, CSV serialization…).
@@ -61,8 +75,9 @@ headless; locally it opens a visible window.
 1. **Zotero-native.** Items, collections and tags are the data model. No
    parallel task database, no duplicate storage of what Zotero already knows.
 2. **Zero network.** The plugin makes no network calls, ever (FR-16). CI
-   enforces this by grepping `src/` for `fetch`, `XMLHttpRequest` and
-   `WebSocket` — there is no way around the guard, by design.
+   enforces this by grepping the plugin's sources for the network APIs —
+   review is the second line of defense, and a network call in a PR is a
+   hard no.
 3. **All UI strings through Fluent.** User-visible text lives in
    `addon/locale/en-US/*.ftl`, never hardcoded. The build prefixes and wires
    everything; `typings/i10n.d.ts` is generated, so rebuild after editing
@@ -81,7 +96,7 @@ headless; locally it opens a visible window.
 - One issue per PR, reference it in the description (`Closes #12`).
 - Conventional commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`) — the
   changelog of each release is generated from them.
-- CI must be green: lint, typecheck, build, tests, the privacy guard and the
+- CI must be green: lint, typecheck, build, the privacy guard and the
   smoke matrix (Zotero 7 + latest stable) all run on every PR.
 - Keep PRs scoped; big changes are easier to review as a sequence.
 
