@@ -59,7 +59,7 @@ Feature-detected, ordered selector candidates inside the reader iframe document:
 | Reader | Candidates (in order) |
 |---|---|
 | PDF (PDF.js) | `#viewerContainer`, then the closest scrollable ancestor of `.pdfViewer` |
-| EPUB | *pending the flow-mode decision (ROADMAP #18)* — paginated by default (no vertical scroller); in scrolled flow the body becomes the scroller |
+| EPUB | Flow-dependent (#18, option a). **Paginated** (the reader's default — columns behind `overflow: hidden`): no candidate scrolls, and the pill names the fix — "Paginated view — View ▸ Scrolled to auto-scroll" — then completes the command by itself once the reader switches (the mounted pill's sync re-detects). **Scrolled**: the content document's root scroller (`scrollingElement`) — the same range-is-the-proof fallback as the snapshot row. The flow is read from `Reader.flowMode` (`"paginated"` / `"scrolled"`), falling back to the synchronous `flow-mode-paginated` / `flow-mode-scrolled` class on the content body while the reader's debounced view stats are still settling (`epubFlowModeOf`) |
 | Snapshot | `body`/`html` of the snapshot view document; in practice the root scroller (`scrollingElement`) — its computed `overflow-y` reads "visible", so the predicate never names it and the document's scroll range is the proof |
 
 "Scrollable" = computed `overflow-y` in {auto, scroll, overlay} and `scrollHeight > clientHeight`. If no container is found: pill shows "Auto-scroll not available here" and nothing else happens (graceful degradation; logged to debug console).
@@ -86,10 +86,10 @@ Feature-detected, ordered selector candidates inside the reader iframe document:
 
 ## 4. Test checklist (manual, per release)
 
-The automated half runs on every push: `test/scroller-live.test.ts` opens a real PDF in Zotero's reader inside the CI smoke matrix (Zotero 7 + latest stable) and asserts detection, real scrolling, the end-of-document stop, the toolbar button, the pill's anchor, the wheel pause and the quiet stop on tab close; `test/scroller-live-snapshot.test.ts` does the same on a real snapshot. The items below need a person at the screen.
+The automated half runs on every push: `test/scroller-live.test.ts` opens a real PDF in Zotero's reader inside the CI smoke matrix (Zotero 7 + latest stable) and asserts detection, real scrolling, the end-of-document stop, the toolbar button, the pill's anchor, the wheel pause and the quiet stop on tab close; `test/scroller-live-snapshot.test.ts` does the same on a real snapshot, and `test/scroller-live-epub.test.ts` opens a real EPUB (a minimal package written by the suite): the default paginated flow has nothing to scroll and the pill names the fix; View ▸ Scrolled (through the reader's own `flowMode` setter) makes the viewport the scroller, the pill recovers on its own and the engine scrolls it. `test/scroller-epub.test.ts` pins both flow shapes on scratch documents, the synchronous flow signal and the manager's recovery. The items below need a person at the screen.
 
 - [ ] 40-page PDF at 20/45/80 px/s — smooth, no stutter at zoom 100/150/200 %
-- [ ] EPUB novel chapter end-to-end
+- [ ] EPUB novel chapter end-to-end in Scrolled view (a real-world book with fonts and nested CSS; the automated pass uses a generated chapter)
 - [ ] Snapshot (HTML) page with long article
 - [ ] Manual wheel mid-scroll pauses instantly; `Ctrl/Cmd+Alt+S` resumes
 - [ ] Selection + highlight creation while paused; no jump after resume

@@ -61,6 +61,15 @@ export interface ScrollPillHost {
   autopilot?(): boolean;
 }
 
+/**
+ * Why a mounted pill has nothing to scroll (§3.2's graceful state,
+ * #18). `paginated`: an EPUB in the reader's paginated flow lays the
+ * text out in columns behind `overflow: hidden` — nothing scrolls
+ * until the reader switches to its Scrolled view, and the hint says
+ * so instead of a bare "not available".
+ */
+export type PillUnavailableReason = "paginated";
+
 export interface ScrollPillOptions {
   doc: Document;
   host: ScrollPillHost;
@@ -76,6 +85,11 @@ export interface ScrollPillOptions {
    * and the "not available here" hint shows (§3.2's graceful state).
    */
   unavailable?: boolean;
+  /**
+   * The known cause behind `unavailable` — names the hint the status
+   * line shows (the generic one when absent).
+   */
+  unavailableReason?: PillUnavailableReason | null;
   /** Idle-fade delay (default 3000 ms; the suite shortens it). */
   idleMs?: number;
 }
@@ -106,6 +120,7 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     presets,
     resumeKey = "",
     unavailable = false,
+    unavailableReason = null,
     idleMs = PILL_IDLE_MS,
   } = options;
   const win = doc.defaultView;
@@ -399,7 +414,13 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
     } else if (ended) {
       hint.textContent = getString("pill-ended-hint");
     } else if (unavailable) {
-      hint.textContent = getString("pill-unavailable-hint");
+      // #18: a paginated EPUB names its fix; everything else reads the
+      // generic "not available here".
+      hint.textContent = getString(
+        unavailableReason === "paginated"
+          ? "pill-paginated-hint"
+          : "pill-unavailable-hint",
+      );
     } else {
       hint.textContent = "";
     }

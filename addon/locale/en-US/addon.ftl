@@ -134,6 +134,10 @@ pill-paused = Paused
 pill-ended-hint = Reached the end
 pill-unavailable-hint = Auto-scroll not available here
 
+# EPUB in the reader's paginated flow (FR-10 / #18): nothing scrolls
+# until the reader's View ▸ Scrolled is chosen — the hint names the fix.
+pill-paginated-hint = Paginated view — View ▸ Scrolled to auto-scroll
+
 # Reading autopilot (FR-11 / #19)
 pill-autopilot-hint = Autopilot · following the timer
 autopilot-toggle = Reading autopilot

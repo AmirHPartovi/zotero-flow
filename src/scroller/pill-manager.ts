@@ -6,10 +6,12 @@ import {
   parseShortcutPref,
   setScrollSpeedFor,
 } from "../store/prefs";
+import { epubFlowModeOf, resolveViewDocument } from "./containers";
 import type { ScrollerService } from "./scroller-service";
 import {
   createScrollPill,
   PILL_HEIGHT_PX,
+  type PillUnavailableReason,
   type ScrollPill,
   type ScrollPillHost,
 } from "./pill";
@@ -72,6 +74,12 @@ export interface WindowScrollUIOptions {
   ) => ReaderRect | null;
   /** The reader type key behind the per-type speed pref (§2.1). */
   resolveReaderType?: (tabID: string) => string;
+  /**
+   * The reader's flow mode (§3.2's EPUB row, #18): `"paginated"` while
+   * an EPUB lays its text out in columns (nothing scrolls until the
+   * reader switches to Scrolled), `"scrolled"` or undefined otherwise.
+   */
+  resolveFlowMode?: (tabID: string) => string | undefined;
   /** The sync cadence (default 250 ms; the suite shortens it). */
   syncMs?: number;
 }
@@ -105,6 +113,7 @@ export function createWindowScrollUI(
     resolveActiveTabID = defaultResolveActiveTabID,
     resolveReaderRect = defaultResolveReaderRect,
     resolveReaderType = defaultResolveReaderType,
+    resolveFlowMode = defaultResolveFlowMode,
     syncMs = SYNC_MS,
   } = options;
   const doc = win.document;
@@ -113,6 +122,8 @@ export function createWindowScrollUI(
   let pill: ScrollPill | null = null;
   let syncHandle: number | null = null;
   let destroyed = false;
+  /** Why the mounted pill is unavailable (#18); null while it scrolls. */
+  let unavailableReason: PillUnavailableReason | null = null;
 
   /** The pill's host — every command lands on this window's tab. */
   function host(): ScrollPillHost {
@@ -183,6 +194,7 @@ export function createWindowScrollUI(
     pill?.destroy();
     pill = null;
     tabID = null;
+    unavailableReason = null;
   }
 
   /** Anchor the pill bottom-center over the reader's on-screen rect. */
@@ -229,7 +241,13 @@ export function createWindowScrollUI(
     }
     if (pill.root.getAttribute("data-flow-pill-state") === "unavailable") {
       // A reader without a scroll container has nothing to track —
-      // the pill waits for close or the next toggle.
+      // the pill waits for close or the next toggle. A paginated EPUB
+      // is the one case with a known way out (#18): the moment the
+      // reader switches to Scrolled, the container appears and the
+      // command that opened the pill completes itself.
+      if (unavailableReason === "paginated" && service.start(tabID)) {
+        openPill(tabID);
+      }
       return;
     }
     if (effectiveStatus(tabID) === null) {
@@ -289,6 +307,8 @@ export function createWindowScrollUI(
     const readerType = resolveReaderType(forTab);
     const speed = getScrollSpeedFor(readerType);
     const started = service.start(forTab);
+    unavailableReason =
+      !started && resolveFlowMode(forTab) === "paginated" ? "paginated" : null;
     if (started) {
       // §2.1: the reader type starts at its remembered speed (the
       // service's default-speed path covers the unset case, this makes
@@ -301,13 +321,15 @@ export function createWindowScrollUI(
       presets: getScrollPresets(),
       resumeKey: resumeKeyHint(),
       unavailable: !started,
+      unavailableReason,
     });
     doc.documentElement!.appendChild(pill.root);
     position();
     pill.sync();
     // An unavailable reader has nothing to sync — the pill idles until
-    // its close (or the next toggle) collects it.
-    if (started) {
+    // its close (or the next toggle) collects it — unless the cause is
+    // a paginated EPUB, whose sync watches for the switch to Scrolled.
+    if (started || unavailableReason !== null) {
       syncHandle = win.setInterval(sync, syncMs);
     }
   }
@@ -487,8 +509,9 @@ function defaultResolveReaderRect(
 /**
  * The reader type behind the per-type speed pref (§2.1: PDF / EPUB /
  * snapshot each remember their last speed): the attachment's content
- * type, feature-detected end to end. Unresolvable → "pdf" (the only
- * type #16 ships; EPUB/snapshot keys arrive with #18).
+ * type, feature-detected end to end. Unresolvable → "pdf" (the
+ * per-type memory is a convenience, never a correctness boundary — an
+ * unknown attachment simply shares the PDF's remembered speed).
  */
 function defaultResolveReaderType(tabID: string): string {
   try {
@@ -512,9 +535,42 @@ function defaultResolveReaderType(tabID: string): string {
     if (contentType === "text/html") {
       return "snapshot";
     }
-    return "pdf"; // the PDF case and every unresolvable one (#18 refines)
+    return "pdf"; // the PDF case and every unresolvable one
   } catch {
     return "pdf";
+  }
+}
+
+/**
+ * The reader's flow mode (§3.2's EPUB row, #18): Zotero's `Reader`
+ * exposes `flowMode` on EPUB readers (`"paginated"` by default — the
+ * text lays out in columns behind `overflow: hidden`; `"scrolled"`
+ * once the reader's View ▸ Scrolled is chosen) and `undefined` on every
+ * other type. Feature-detected: absent internals read as undefined.
+ */
+function defaultResolveFlowMode(tabID: string): string | undefined {
+  try {
+    const reader = (
+      Zotero as unknown as {
+        Reader?: { getByTabID?: (tabID: string) => unknown };
+      }
+    ).Reader?.getByTabID?.(tabID) as
+      { flowMode?: string; _iframe?: Element } | undefined;
+    if (typeof reader?.flowMode === "string") {
+      return reader.flowMode;
+    }
+    // The reader reports `flowMode` through debounced view stats — in
+    // the first moments after an EPUB opens it is still undefined. The
+    // content body's flow class is the synchronous truth.
+    const readerDoc =
+      (reader?._iframe as HTMLIFrameElement | undefined)?.contentDocument ??
+      null;
+    if (!readerDoc) {
+      return undefined;
+    }
+    return epubFlowModeOf(resolveViewDocument(readerDoc).doc);
+  } catch {
+    return undefined;
   }
 }
 

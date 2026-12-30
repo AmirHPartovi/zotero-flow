@@ -11,9 +11,12 @@
  * Nothing found → null: the caller degrades gracefully ("Auto-scroll
  * not available here", §3.2) instead of throwing.
  *
- * The candidate order is §3.2's table. The PDF rows are #15's scope;
- * the EPUB row lands with #18 — this function is the single place it
- * will grow, keeping the per-type knowledge out of the engine.
+ * The candidate order is §3.2's table: the PDF rows (#15), then the
+ * root-scroller fallback the snapshot and the EPUB's Scrolled flow both
+ * resolve through (#18). An EPUB in the reader's default paginated flow
+ * has no scrolling candidate at all — `epubFlowModeOf` below names that
+ * case so the UI can say why. Per-type knowledge stays here, never in
+ * the engine.
  */
 
 /** §3.2's scrollable predicate (false for anything not laid out). */
@@ -85,9 +88,10 @@ export function resolveViewDocument(readerDoc: Document): {
 /**
  * The scroll container of a reader document (§3.2's ordered
  * candidates): PDF.js's `#viewerContainer`, then the closest
- * scrollable ancestor of `.pdfViewer`, then — the snapshot-style
- * documents #18 will formalize — the body/documentElement when the
- * document itself scrolls. Null when nothing scrollable is found.
+ * scrollable ancestor of `.pdfViewer`, then the body/documentElement
+ * when the document itself scrolls, then — the snapshot and the EPUB's
+ * Scrolled flow (#18) — the root scroller, proven by its range. Null
+ * when nothing scrollable is found.
  */
 export function detectScrollContainer(doc: Document): Element | null {
   const viewer = doc.querySelector("#viewerContainer");
@@ -116,4 +120,32 @@ export function detectScrollContainer(doc: Document): Element | null {
     return root;
   }
   return null;
+}
+
+/**
+ * The flow mode Zotero's EPUB reader applies to a view document (§3.2's
+ * EPUB row, #18): the reader's flow constructor tags the content body
+ * `flow-mode-paginated` (its default — columns behind `overflow: hidden`,
+ * nothing scrolls) or `flow-mode-scrolled` (the viewport scrolls).
+ * Undefined for every other reader type — PDF, snapshots — and for a
+ * document that has not laid out yet.
+ *
+ * This is the synchronous signal; `Reader.flowMode` reports the same
+ * fact through debounced view stats, which read as undefined during the
+ * first moments after an EPUB opens.
+ */
+export function epubFlowModeOf(
+  doc: Document | null,
+): "paginated" | "scrolled" | undefined {
+  const body = doc?.body ?? null;
+  if (!body) {
+    return undefined;
+  }
+  if (body.classList.contains("flow-mode-paginated")) {
+    return "paginated";
+  }
+  if (body.classList.contains("flow-mode-scrolled")) {
+    return "scrolled";
+  }
+  return undefined;
 }
