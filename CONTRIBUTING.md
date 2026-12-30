@@ -27,8 +27,7 @@ development and tests.
 ```bash
 git clone https://github.com/AmirHPartovi/zotero-flow.git
 cd zotero-flow
-npm ci                # installs exactly package-lock.json; use npm install
-                      # only when you change dependencies (then commit the lockfile)
+npm install
 
 # Hot-reload dev loop against your Zotero (auto-restarts Zotero on change).
 # Configure paths in .env (copy .env.example).
