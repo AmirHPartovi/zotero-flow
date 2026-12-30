@@ -348,10 +348,62 @@
 
   <groupbox>
     <label><html:h2 data-l10n-id="prefpane-section-autoscroll" /></label>
-    <html:p
-      class="prefpane-placeholder"
-      data-l10n-id="prefpane-placeholder-autoscroll"
-    />
+    <html:p class="prefpane-hint" data-l10n-id="prefpane-autoscroll-hint" />
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-scroll-default-speed"
+        data-l10n-id="prefpane-scroll-default-speed"
+      />
+      <html:input
+        id="zoteroflow-pref-scroll-default-speed"
+        class="flow-pref-number"
+        type="number"
+        min="1"
+        max="200"
+        step="1"
+        data-flow-scroll-default="true"
+      />
+      <html:span class="flow-pref-unit" data-l10n-id="prefpane-unit-pxps" />
+    </hbox>
+    <hbox class="flow-pref-row" align="center">
+      <html:label
+        class="flow-pref-label"
+        for="zoteroflow-pref-scroll-preset-0"
+        data-l10n-id="prefpane-scroll-presets"
+      />
+      <html:input
+        id="zoteroflow-pref-scroll-preset-0"
+        class="flow-pref-number"
+        type="number"
+        min="1"
+        max="200"
+        step="1"
+        data-flow-preset="0"
+        aria-label="Slow"
+      />
+      <html:input
+        id="zoteroflow-pref-scroll-preset-1"
+        class="flow-pref-number"
+        type="number"
+        min="1"
+        max="200"
+        step="1"
+        data-flow-preset="1"
+        aria-label="Steady"
+      />
+      <html:input
+        id="zoteroflow-pref-scroll-preset-2"
+        class="flow-pref-number"
+        type="number"
+        min="1"
+        max="200"
+        step="1"
+        data-flow-preset="2"
+        aria-label="Brisk"
+      />
+    </hbox>
+    <checkbox data-flow-pref="autopilot" data-l10n-id="prefpane-autopilot" />
   </groupbox>
 
   <groupbox>

@@ -53,6 +53,12 @@ export interface ScrollPillHost {
   toggle(): "started" | "resumed" | "paused" | false;
   /** Close: stop the run and unmount (the pill's close glyph). */
   close(): void;
+  /**
+   * Whether reading autopilot is on (FR-11): the status line then
+   * reads "autopilot · following the timer" while the run is live.
+   * Optional — a host without it never shows the line.
+   */
+  autopilot?(): boolean;
 }
 
 export interface ScrollPillOptions {
@@ -386,6 +392,10 @@ export function createScrollPill(options: ScrollPillOptions): ScrollPill {
         resumeKey.trim() !== ""
           ? getString("pill-paused-hint", { args: { key: resumeKey } })
           : getString("pill-paused");
+    } else if (running && host.autopilot?.()) {
+      // FR-11 / §2.3: the autopilot status line while the run follows
+      // the timer.
+      hint.textContent = getString("pill-autopilot-hint");
     } else if (ended) {
       hint.textContent = getString("pill-ended-hint");
     } else if (unavailable) {

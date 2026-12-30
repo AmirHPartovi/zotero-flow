@@ -81,8 +81,15 @@ prefpane-shortcut-conflict =
     combination.
 
 prefpane-section-autoscroll = Auto-scroll
-prefpane-placeholder-autoscroll =
-    Default speed, presets and reading autopilot — arriving later in Phase 3.
+prefpane-autoscroll-hint =
+    Each reader type remembers the speed you last used on it; the
+    default applies the first time. Presets are the pill's Slow / Steady
+    / Brisk chips.
+prefpane-scroll-default-speed = Default scroll speed
+prefpane-unit-pxps = px/s
+prefpane-scroll-presets = Preset speeds (Slow · Steady · Brisk)
+prefpane-autopilot =
+    .label = Reading autopilot — scroll during focus, pause during breaks
 
 prefpane-section-data = Data
 prefpane-placeholder-data =

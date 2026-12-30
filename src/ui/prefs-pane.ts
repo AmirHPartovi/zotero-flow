@@ -5,6 +5,7 @@ import {
   formatShortcutDisplay,
   getPercentPref,
   getPref,
+  getScrollPresets,
   parseShortcutPref,
   setPref,
   SHORTCUT_PREFS,
@@ -45,6 +46,17 @@ type ChimeId = (typeof CHIME_IDS)[number];
 type NumberPref = keyof typeof TIMER_LIMITS;
 const NUMBER_LIMITS = TIMER_LIMITS;
 
+/** The auto-scroll inputs and their FR-10 ranges (§2.1: 1–200 px/s). */
+export const SCROLL_LIMITS = {
+  scrollDefaultSpeed: { min: 1, max: 200 },
+} as const;
+/** The scroll inputs' documented defaults (addon/prefs.js). */
+const SCROLL_FALLBACKS: Record<keyof typeof SCROLL_LIMITS, number> = {
+  scrollDefaultSpeed: 45,
+};
+/** The pill's preset chips: three speeds stored as one comma string. */
+const SCROLL_PRESET_COUNT = 3;
+
 /** The goal inputs and their FR-6 ranges. */
 export const GOAL_LIMITS = {
   goalMinutes: { min: 15, max: 480 },
@@ -69,7 +81,8 @@ type BoolPref =
   | "titleCountdown"
   | "toastNotifications"
   | "systemNotifications"
-  | "commitmentMode";
+  | "commitmentMode"
+  | "autopilot";
 
 const BOOL_PREFS = new Set<string>([
   "autoStartBreaks",
@@ -81,6 +94,7 @@ const BOOL_PREFS = new Set<string>([
   "toastNotifications",
   "systemNotifications",
   "commitmentMode",
+  "autopilot",
 ]);
 
 function isChimeId(value: string): value is ChimeId {
@@ -127,6 +141,21 @@ export function onPrefsPaneLoad(win: Window): void {
     } else if (BOOL_PREFS.has(pref)) {
       bindCheckbox(el, pref as BoolPref);
     }
+  }
+
+  // The auto-scroll section (#46 item 2): the default speed rides its
+  // own hook so the generic pref loop stays the data-model mirror.
+  for (const el of root.querySelectorAll("[data-flow-scroll-default]")) {
+    bindNumberInput(
+      el,
+      "scrollDefaultSpeed",
+      SCROLL_LIMITS.scrollDefaultSpeed,
+      SCROLL_FALLBACKS.scrollDefaultSpeed,
+    );
+  }
+
+  for (const el of root.querySelectorAll("[data-flow-preset]")) {
+    bindScrollPreset(root, el, Number(el.getAttribute("data-flow-preset")));
   }
 
   for (const button of root.querySelectorAll("[data-flow-preview]")) {
@@ -218,6 +247,41 @@ function bindNumberInput(
     const clamped = Math.min(max, Math.max(min, parsed));
     show(clamped);
     setPref(pref as never, clamped as never);
+  });
+}
+
+/**
+ * One of the pill's three preset speeds (FR-10 §2.1, #46 item 2): the
+ * `scrollPresets` pref is a comma string (`20,45,80`); each input edits
+ * its own slot, clamped to 1–200, and every sibling re-reads after a
+ * write so a clamped value shows clamped everywhere.
+ */
+function bindScrollPreset(root: Element, el: Element, index: number): void {
+  const input = el as unknown as HTMLInputElement;
+  const limits = SCROLL_LIMITS.scrollDefaultSpeed;
+  const show = (): void => {
+    const presets = getScrollPresets();
+    input.value = String(presets[index] ?? [20, 45, 80][index] ?? 45);
+  };
+  show();
+  input.addEventListener("change", () => {
+    const parsed = Number.parseInt(String(input.value ?? ""), 10);
+    if (!Number.isFinite(parsed)) {
+      show(); // Not a number — revert to the stored presets.
+      return;
+    }
+    const presets = getScrollPresets();
+    while (presets.length < SCROLL_PRESET_COUNT) {
+      presets.push(45);
+    }
+    presets[index] = Math.min(limits.max, Math.max(limits.min, parsed));
+    setPref("scrollPresets", presets.slice(0, SCROLL_PRESET_COUNT).join(","));
+    for (const sibling of root.querySelectorAll("[data-flow-preset]")) {
+      const slot = Number(sibling.getAttribute("data-flow-preset"));
+      (sibling as unknown as HTMLInputElement).value = String(
+        getScrollPresets()[slot] ?? 45,
+      );
+    }
   });
 }
 
