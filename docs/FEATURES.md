@@ -111,14 +111,16 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 
 Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 
-- Continuous auto-scroll for the **PDF, EPUB and snapshot** readers at 1–200 px/s (default 45), zoom-compensated
-- Floating control pill (play/pause, slider, presets 20/45/80, direction, auto-hide); keyboard shortcuts
+- Continuous auto-scroll for the **PDF, EPUB and snapshot** readers at 1–200 px/s (default 8 — the Steady preset), zoom-compensated
+- Floating control island (play/pause, a − / + stepper, slider, presets 4/8/12, direction, collapse to a bottom-edge tab, close, auto-hide); keyboard shortcuts
 - **Smart pause** on any manual input; one-key resume; auto-stop at document end
 - Independent of the pomodoro timer (works with or without a running session)
 
 ## FR-11 Reading autopilot
 
-- Optional mode tying scrolling to the pomodoro cycle: scroll during focus intervals, pause during breaks, resume on the next focus interval
+- Auto-scroll is independent of the timer: with no session started it runs and stops on its own
+- **A run ends with the focus interval** (always on): when a running focus interval completes, is reset or is paused, every live run pauses; the pill names the timer, and one key restarts the run
+- **Reading autopilot** (optional, default off): a running focus interval also starts or resumes scrolling the active reader of every window, and the next focus interval resumes it again — the reader breathes with the pomodoro cycle
 - One toggle in the popover and in preferences; a status line in the pill shows "autopilot · following timer"
 
 **Acceptance:** with autopilot ON, scrolling pauses within 1 s of a break starting and resumes with the next focus interval.
