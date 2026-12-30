@@ -102,6 +102,7 @@ log-detail-planned = planned { $minutes } min
 log-detail-interrupted = { $minutes } min interrupted
 log-detail-completed = completed
 log-detail-ended-early = ended early
+log-detail-broken = ended by the 3-second hold
 
 # Commitment mode (FR-5 / #10) — the lock, the 3-second hold, the honest exit
 commitment-lock = Commitment lock on
