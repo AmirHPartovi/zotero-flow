@@ -20,6 +20,7 @@ import {
   type Heatmap,
 } from "../stats/lookback";
 import type { StatsSource } from "../stats/source";
+import type { SessionRecord } from "../store/session-store";
 import { getDayStartHour } from "../store/prefs";
 import { readTagColors } from "../store/tags";
 import { getString } from "../utils/locale";
@@ -55,6 +56,10 @@ export interface StatsViewOptions {
   onClose?: () => void;
   /** An item row's click (FR-12 / #21): the host opens the item (#12). */
   onOpenItem?: (itemId: string) => void;
+  /** The export row's CSV button (FR-13 / #22): the range's records. */
+  onExportCsv?: (records: readonly SessionRecord[], range: StatsRange) => void;
+  /** The export row's backup button (FR-13 / #22). */
+  onBackup?: () => void;
 }
 
 export interface StatsViewUI {
@@ -195,11 +200,15 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
     now: nowFn = () => new Date(),
     onClose,
     onOpenItem,
+    onExportCsv,
+    onBackup,
   } = options;
 
   let range: StatsRange = "week";
   /** Guards against an older read rendering over a newer one. */
   let syncToken = 0;
+  /** The current range's records — what the CSV button exports. */
+  let rangeRecords: readonly SessionRecord[] = [];
 
   // ------------------------------------------------------------------
   // DOM
@@ -273,6 +282,18 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
     const row = target.closest("button[data-flow-item]");
     if (row) {
       onOpenItem?.(row.getAttribute("data-flow-item") ?? "");
+      return;
+    }
+    // The export row (FR-13): the range's records as CSV, or a backup.
+    const action = target
+      .closest("button[data-flow-action]")
+      ?.getAttribute("data-flow-action");
+    if (action === "export-csv") {
+      onExportCsv?.(rangeRecords, range);
+      return;
+    }
+    if (action === "backup") {
+      onBackup?.();
       return;
     }
     // "Show all" / "Show top 10" toggles one table's long tail.
@@ -652,6 +673,38 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
     if (lookback.heat.activeDays > 0) {
       children.push(renderHeatmap(lookback.heat));
     }
+    // The export row (§2.6: CSV primary, JSON backup secondary).
+    children.push(
+      htmlEl(
+        doc,
+        "div",
+        { class: "flow-stats-export", role: "group" },
+        htmlEl(
+          doc,
+          "button",
+          {
+            class: "flow-stats-btn flow-stats-btn-primary",
+            type: "button",
+            "data-flow-action": "export-csv",
+            title: getString("stats-export-title"),
+            // Nothing in the range: the button stays, inert.
+            ...(dashboard.empty ? { disabled: "true" } : {}),
+          },
+          getString("stats-export-csv"),
+        ),
+        htmlEl(
+          doc,
+          "button",
+          {
+            class: "flow-stats-btn",
+            type: "button",
+            "data-flow-action": "backup",
+            title: getString("stats-backup-title"),
+          },
+          getString("stats-backup"),
+        ),
+      ),
+    );
     body.replaceChildren(...children);
   }
 
@@ -984,14 +1037,13 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
       });
       // The look-back surfaces (#21): the 12-week heatmap over the
       // whole read, the breakdown tables over the range's records.
+      const inRange = recordsInWindow(records, window);
       const lookback = {
         heat: computeHeatmap(records, { now, dayStartHour: hour, goal }),
-        collections: computeBreakdown(
-          recordsInWindow(records, window),
-          "collection",
-        ),
-        items: computeBreakdown(recordsInWindow(records, window), "item"),
+        collections: computeBreakdown(inRange, "collection"),
+        items: computeBreakdown(inRange, "item"),
       };
+      rangeRecords = inRange;
       let firstRun = false;
       if (dashboard.empty && range !== "all") {
         // Distinguish "nothing in this range" from "nothing at all".
