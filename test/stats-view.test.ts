@@ -89,8 +89,18 @@ function text(view: StatsViewUI, selector: string): string {
   return view.view.querySelector(selector)?.textContent?.trim() ?? "";
 }
 
+/** A week of records: three today, one yesterday, one last week. */
+const WEEK_RECORDS = [
+  focus(50, 1, ["Reading"]),
+  focus(30, 3, ["Review"]),
+  focus(25, 26, []),
+  focus(40, 50, ["Writing"]),
+  focus(90, 8 * 24, ["Reading"]),
+];
+
 describe("statistics view (FR-12 / #20)", function () {
   let view: StatsViewUI | null = null;
+
   afterEach(function () {
     view?.view.remove();
     view = null;
@@ -107,16 +117,8 @@ describe("statistics view (FR-12 / #20)", function () {
   });
 
   describe("a week of records", function () {
-    const records = [
-      focus(50, 1, ["Reading"]),
-      focus(30, 3, ["Review"]),
-      focus(25, 26, []),
-      focus(40, 50, ["Writing"]),
-      focus(90, 8 * 24, ["Reading"]),
-    ];
-
     it("renders the three KPI cards", async function () {
-      view = mount(scriptedSource(records));
+      view = mount(scriptedSource(WEEK_RECORDS));
       await view.sync();
       assert.equal(
         text(view, '[data-flow-kpi="focus"] .flow-stats-kpi-label'),
@@ -151,7 +153,7 @@ describe("statistics view (FR-12 / #20)", function () {
     });
 
     it("shows the trend badge against the previous week", async function () {
-      view = mount(scriptedSource(records));
+      view = mount(scriptedSource(WEEK_RECORDS));
       await view.sync();
       const badge = view.view.querySelector(".flow-stats-trend")!;
       assert.equal(badge.getAttribute("data-flow-trend"), "up");
@@ -170,7 +172,7 @@ describe("statistics view (FR-12 / #20)", function () {
     });
 
     it("colors the chart's segments by tag — Review teal", async function () {
-      view = mount(scriptedSource(records));
+      view = mount(scriptedSource(WEEK_RECORDS));
       await view.sync();
       const bars = view.view.querySelectorAll(".flow-stats-bar");
       assert.equal(bars.length, 7);
@@ -214,7 +216,7 @@ describe("statistics view (FR-12 / #20)", function () {
     });
 
     it("switches ranges on click — the month chart has 30 day bars", async function () {
-      view = mount(scriptedSource(records));
+      view = mount(scriptedSource(WEEK_RECORDS));
       await view.sync();
       const month = view.view.querySelector(
         '[data-flow-range="month"]',

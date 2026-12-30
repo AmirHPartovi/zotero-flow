@@ -28,8 +28,13 @@ const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("statistics panel (FR-12 / #20)", function () {
-  const win = mainWin();
-  const doc = win.document;
+  let win: _ZoteroTypes.MainWindow;
+  let doc: Document;
+
+  before(function () {
+    win = mainWin();
+    doc = win.document;
+  });
 
   beforeEach(function () {
     assert.isNotNull(host(), "Zotero.Flow.api.stats");
