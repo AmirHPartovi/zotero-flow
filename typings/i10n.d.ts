@@ -70,6 +70,7 @@ export type FluentMessageId =
   | 'pill-direction-up'
   | 'pill-ended-hint'
   | 'pill-label'
+  | 'pill-paginated-hint'
   | 'pill-pause'
   | 'pill-paused'
   | 'pill-paused-hint'
