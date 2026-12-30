@@ -109,11 +109,20 @@ export class ScrollerService {
     return this.getController(tabID)?.getStatus() ?? null;
   }
 
+  /** Every tab with a live controller, after the stale sweep (#46). */
+  liveTabs(): string[] {
+    this.sweep();
+    return [...this.controllers.keys()];
+  }
+
   /**
    * Start (or keep) scrolling a tab. False when the reader exposes no
    * scroll container (§3.2's graceful state) — nothing is created.
+   * `speed` seeds a fresh controller (#47): the manager hands over the
+   * reader type's remembered speed so a restart after the document edge
+   * never falls back to the global default; omitted, the pref's default.
    */
-  start(tabID: string): boolean {
+  start(tabID: string, speed?: number): boolean {
     this.sweep();
     const existing = this.controllers.get(tabID);
     if (existing) {
@@ -130,7 +139,7 @@ export class ScrollerService {
     const controller = this.createController({
       container: context.container,
       frame: context.frame,
-      speed: this.defaultSpeed(),
+      speed: speed ?? this.defaultSpeed(),
       onEnd: () => this.handleEnd(tabID),
     });
     this.controllers.set(tabID, controller);
@@ -183,13 +192,16 @@ export class ScrollerService {
   /**
    * Play/pause in one call (the shortcut and the pill's button, §2.1):
    * "started" / "resumed" / "paused" — or false when the reader has no
-   * scroll container.
+   * scroll container. `speed` seeds a controller created here (#47).
    */
-  toggle(tabID: string): "started" | "resumed" | "paused" | false {
+  toggle(
+    tabID: string,
+    speed?: number,
+  ): "started" | "resumed" | "paused" | false {
     this.sweep();
     const controller = this.controllers.get(tabID);
     if (!controller) {
-      return this.start(tabID) ? "started" : false;
+      return this.start(tabID, speed) ? "started" : false;
     }
     const status = controller.getStatus();
     if (status === "running") {

@@ -80,6 +80,8 @@ export interface WindowScrollUI {
   toggleActive(): boolean;
   /** Toggle a specific reader tab (the reader-toolbar button). */
   toggleTab(tabID: string): boolean;
+  /** A `Zotero.Notifier` "tab" event (`select` / `close`) for this window. */
+  handleTabEvent(event: string, ids: readonly string[]): void;
   /** The pill's tab, while one is mounted (tests read it). */
   activePillTab(): string | null;
   /** Drop the pill, listeners and timers (unload / shutdown path). */
@@ -140,7 +142,13 @@ export function createWindowScrollUI(
         service.setDirection(currentTab, direction);
       },
       toggle(): "started" | "resumed" | "paused" | false {
-        return service.toggle(currentTab);
+        // #47: a fresh controller (the play after the document edge) is
+        // seeded with the reader type's remembered speed, never the
+        // global default.
+        return service.toggle(
+          currentTab,
+          getScrollSpeedFor(resolveReaderType(currentTab)),
+        );
       },
       close(): void {
         service.stop(currentTab);
@@ -297,12 +305,52 @@ export function createWindowScrollUI(
       return false;
     }
     if (pill && tabID === forTab) {
-      const result = service.toggle(forTab);
+      // #47: the ended → play path creates a controller inside the
+      // service; hand it the remembered speed like openPill does.
+      const result = service.toggle(
+        forTab,
+        getScrollSpeedFor(resolveReaderType(forTab)),
+      );
       pill.sync();
       return result !== false;
     }
     openPill(forTab);
     return true;
+  }
+
+  /**
+   * A `Zotero.Notifier` "tab" event for this window (#46 item 1):
+   * `select` with another tab selected pauses this reader's run and
+   * unmounts the pill at once (the 250 ms sync stays as the fallback);
+   * `close` of a reader tab drops its controller and watcher eagerly
+   * instead of waiting for the next sweep.
+   */
+  function handleTabEvent(event: string, ids: readonly string[]): void {
+    if (destroyed) {
+      return;
+    }
+    if (event === "select") {
+      // No cross-tab scrolling: everything but the newly selected tab
+      // pauses (a controller without a pill is one left paused by an
+      // earlier switch — pausing it again is a no-op).
+      for (const live of service.liveTabs()) {
+        if (!ids.includes(live)) {
+          service.pause(live);
+        }
+      }
+      if (pill && tabID && !ids.includes(tabID)) {
+        closePill();
+      }
+      return;
+    }
+    if (event === "close") {
+      for (const id of ids) {
+        service.stop(id);
+      }
+      if (pill && tabID && ids.includes(tabID)) {
+        closePill();
+      }
+    }
   }
 
   function toggleActive(): boolean {
@@ -323,6 +371,7 @@ export function createWindowScrollUI(
   return {
     toggleActive,
     toggleTab,
+    handleTabEvent,
     activePillTab: () => tabID,
     destroy(): void {
       if (destroyed) {
@@ -427,6 +476,68 @@ function defaultResolveReaderType(tabID: string): string {
 
 const _windows = new Map<Window, WindowScrollUI>();
 
+/**
+ * #46 item 1 (ARCHITECTURE §7 risk 2): the `Zotero.Notifier` "tab"
+ * observer. Zotero's own reader listens to exactly these events
+ * (`select` / `close`) in `Zotero.Reader`'s observer, so the pill
+ * manager reacts to a tab switch or close the moment it happens; the
+ * 250 ms sync stays as the belt-and-braces fallback (repositioning, a
+ * reader reload that fires no tab event). One observer for every
+ * window, registered with the first window's scroll UI and dropped on
+ * shutdown — zero work while idle.
+ */
+let tabObserverID: string | null = null;
+
+/** Structural view of `Zotero.Notifier` (feature-detected, §5). */
+interface NotifierLike {
+  registerObserver?: (
+    observer: {
+      notify(event: string, type: string, ids: string[]): void;
+    },
+    types: string[],
+    id: string,
+  ) => string;
+  unregisterObserver?: (id: string) => void;
+}
+
+function ensureTabObserver(): void {
+  if (tabObserverID !== null) {
+    return;
+  }
+  const notifier = (Zotero as unknown as { Notifier?: NotifierLike }).Notifier;
+  if (typeof notifier?.registerObserver !== "function") {
+    return; // no notifier — the sync poll covers the lifecycle alone
+  }
+  tabObserverID = notifier.registerObserver(
+    {
+      notify(event, type, ids) {
+        if (type !== "tab") {
+          return;
+        }
+        for (const ui of _windows.values()) {
+          ui.handleTabEvent(event, ids);
+        }
+      },
+    },
+    ["tab"],
+    `${addon.data.config.addonID}:scroll-tabs`,
+  );
+}
+
+function releaseTabObserver(): void {
+  if (tabObserverID === null) {
+    return;
+  }
+  try {
+    (
+      Zotero as unknown as { Notifier?: NotifierLike }
+    ).Notifier?.unregisterObserver?.(tabObserverID);
+  } catch {
+    // already unregistered by Zotero (shutdown)
+  }
+  tabObserverID = null;
+}
+
 /** Mount the scroll UI in a main window (onMainWindowLoad). */
 export function registerScrollUI(win: _ZoteroTypes.MainWindow): void {
   if (_windows.has(win)) {
@@ -438,6 +549,7 @@ export function registerScrollUI(win: _ZoteroTypes.MainWindow): void {
     return;
   }
   _windows.set(win, createWindowScrollUI({ win, service }));
+  ensureTabObserver();
 }
 
 /** The shortcutScroll keyset action + the reader-toolbar button. */
@@ -459,9 +571,10 @@ export function unregisterScrollUI(win: Window): void {
   _windows.delete(win);
 }
 
-/** Remove every window's scroll UI (onShutdown). */
+/** Remove every window's scroll UI and the tab observer (onShutdown). */
 export function unregisterAllScrollUI(): void {
   for (const [win] of [..._windows]) {
     unregisterScrollUI(win);
   }
+  releaseTabObserver();
 }
