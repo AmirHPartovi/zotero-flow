@@ -5,6 +5,7 @@ import type {
   TimerPhaseChangeEvent,
   TimerStatusChangeEvent,
 } from "../core/timer";
+import { config } from "../../package.json";
 import {
   getMixPref,
   getPref,
@@ -137,7 +138,7 @@ export function createSoundService(
 
   const observerSymbols = LIVE_SOUND_PREFS.map((key) =>
     Zotero.Prefs.registerObserver(
-      `extensions.zotero.flow.${key}`,
+      `${config.prefsPrefix}.${key}`,
       () => refresh(),
       true,
     ),
