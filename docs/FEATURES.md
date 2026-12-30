@@ -143,6 +143,8 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 - **JSON backup/restore**: full export/import of preferences + session log (schema-versioned), used also for migration between machines
 - Files saved via the system save dialog; UTF-8 with BOM for Excel-friendly CSV
 
+**Implementation (#22, landed):** `toCsv` writes one row per session — the column set above, local dates and times, RFC 4180 quoting, a UTF-8 BOM, CRLF line ends; the dashboard's export row exports the range it shows (so the focus rows sum to the KPI — the Phase 4 exit criterion, pinned by `test/export.test.ts`) and Preferences ▸ Data exports the whole log. The JSON backup carries every preference and the whole log in one `schemaVersion`-ed file; a restore re-adopts each record through the store's reader (older backups migrate on import), after a confirmation that offers the policy: **merge** adds the sessions the log lacks and changes nothing else, **replace** moves the current log into a `replaced-<timestamp>` folder (nothing deleted) and applies the backup's settings live.
+
 ## FR-14 Zen mode & focus HUD
 
 **Flow parity:** the floating, distraction-free timer experience.
@@ -167,4 +169,4 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 
 - Fluent (`.ftl`) locale files; en-US is the source locale; fa-IR ships in v1; locale contributions accepted via PR
 - **All data local:** preferences in `extensions.zotero.flow.*`; session log as monthly JSONL files under `[profile]/zotero-flow/`. No network calls, no telemetry, no accounts — verified by CI test that greps for network APIs
-- Data location documented in the README and in preferences ("Open data folder")
+- Data location documented in the README and in preferences ("Open data folder" — Preferences ▸ Data shows the path and reveals the folder; #22)

@@ -28,6 +28,12 @@ import type { TimerPhase } from "../core/timer";
  * - A file that cannot be read at all is *quarantined* (renamed to
  *   `*.corrupt-<timestamp>`) — never deleted (ARCHITECTURE §3). A single
  *   malformed line is skipped without touching the rest of the month.
+ * - The backup/restore path (FR-13 / #22) reuses the same machinery:
+ *   `listAllSessions` reads the whole log, a restore re-adopts every
+ *   record through `parseSessionLine` (so an older backup migrates on
+ *   import exactly like a startup), and "replace" moves the previous
+ *   month files into a `replaced-<timestamp>` folder rather than
+ *   deleting them.
  * - Item/collection/title fields exist in the schema from day one; Phase 1
  *   writes them empty (item linking is FR-7 / Phase 2), so the log format
  *   never has to migrate.
@@ -506,4 +512,80 @@ export async function getSessionsBetween(
   }
   records.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   return records;
+}
+
+/** `sessions-YYYY-MM.jsonl` files of the data directory, in name order. */
+async function listMonthFiles(dir?: string): Promise<string[]> {
+  const dataDir = sessionDataDir(dir);
+  if (!(await IOUtils.exists(dataDir))) {
+    return [];
+  }
+  let children: string[];
+  try {
+    children = await IOUtils.getChildren(dataDir);
+  } catch {
+    return [];
+  }
+  return children
+    .filter((child) => /sessions-\d{4}-\d{2}\.jsonl$/.test(child))
+    .sort();
+}
+
+/** Every record of the whole log, oldest first (FR-13 backup). */
+export async function listAllSessions(dir?: string): Promise<SessionRecord[]> {
+  const records: SessionRecord[] = [];
+  for (const file of await listMonthFiles(dir)) {
+    const monthKey = /sessions-(\d{4}-\d{2})\.jsonl$/.exec(file)?.[1] ?? "";
+    records.push(...(await readMonthSessions(monthKey, dir)));
+  }
+  records.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  return records;
+}
+
+/**
+ * Replace one month's file with exactly these records, atomically
+ * (the restore path, FR-13): the current-schema serialization of each
+ * record, written through the same temp-file-and-rename the edits use.
+ * A restore that moves a record into a month rewrites only that month.
+ */
+export async function replaceMonthSessions(
+  monthKey: string,
+  records: readonly SessionRecord[],
+  dir?: string,
+): Promise<void> {
+  const lines: LogLine[] = records.map((record) => ({
+    kind: "session",
+    record,
+    canonical: true,
+    legacy: false,
+  }));
+  lines.sort((a, b) =>
+    a.kind === "session" && b.kind === "session"
+      ? a.record.startedAt.localeCompare(b.record.startedAt)
+      : 0,
+  );
+  await writeMonthLines(monthKey, lines, dir);
+}
+
+/**
+ * Move every monthly log file into `targetDir` (created if needed) —
+ * the restore-in-place path's way of setting the current log aside
+ * without deleting anything (FR-13 "replace": the previous log stays
+ * recoverable by hand). Returns how many files were moved; a missing
+ * data directory or an empty log is a no-op.
+ */
+export async function moveMonthFilesAside(
+  targetDir: string,
+  dir?: string,
+): Promise<number> {
+  const files = await listMonthFiles(dir);
+  if (files.length === 0) {
+    return 0;
+  }
+  await IOUtils.makeDirectory(targetDir, { ignoreExisting: true });
+  for (const file of files) {
+    const name = PathUtils.filename(file);
+    await IOUtils.move(file, PathUtils.join(targetDir, name));
+  }
+  return files.length;
 }

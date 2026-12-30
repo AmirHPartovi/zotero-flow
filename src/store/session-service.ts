@@ -11,7 +11,13 @@ import {
   type GoalConfig,
   type StreakInfo,
 } from "../stats/aggregate";
-import { getPref } from "./prefs";
+import {
+  restoreBackup,
+  type RestoreMode,
+  type RestoreReport,
+  type SessionBackup,
+} from "./backup";
+import { getPref, type PrefSnapshot } from "./prefs";
 import { collectTagSuggestions, normalizeTags } from "./tags";
 import {
   detectActiveItemKey as defaultDetectActiveItemKey,
@@ -24,6 +30,7 @@ import {
   createSessionId,
   deleteSession as deleteStoredSession,
   getSessionsBetween,
+  listAllSessions,
   readMonthSessions,
   toMinutes,
   updateSession as updateStoredSession,
@@ -618,6 +625,48 @@ export class SessionService {
    */
   public async addSession(record: SessionRecord): Promise<void> {
     await this.enqueueWrite(() => appendSession(record, this.dir), undefined);
+  }
+
+  // ------------------------------------------------------------------
+  // The export / backup surface (FR-13 / #22)
+  // ------------------------------------------------------------------
+
+  /** The whole log, oldest first, read after the write tail flushed. */
+  public async listAll(): Promise<SessionRecord[]> {
+    await this.flush();
+    return listAllSessions(this.dir);
+  }
+
+  /**
+   * Run a log mutation behind the engine appends' own tail — the
+   * restore path (FR-13), which rewrites whole months and must never
+   * interleave with an append. Unlike `enqueueWrite` the error is the
+   * caller's to handle: a restore the user asked for has to report
+   * why it did not happen.
+   */
+  public exclusive<T>(op: () => Promise<T>): Promise<T> {
+    const result = this.writes.then(op);
+    this.writes = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  /**
+   * Restore a backup into this service's log (FR-13 / #22) behind the
+   * write tail — merge appends what the log lacks, replace sets the
+   * current months aside and writes the backup's. Errors propagate:
+   * the pane reports why a restore did not happen.
+   */
+  public restore(
+    backup: SessionBackup,
+    mode: RestoreMode,
+    applyPreferences?: (prefs: PrefSnapshot) => number,
+  ): Promise<RestoreReport> {
+    return this.exclusive(() =>
+      restoreBackup(backup, mode, { dir: this.dir, applyPreferences }),
+    );
   }
 
   /**
