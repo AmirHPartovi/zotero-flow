@@ -84,7 +84,7 @@ Flow is a Pomodoro-based focus timer for iPhone, iPad, Mac, Apple Vision and App
 | Pomodoro intervals, cycles, auto-start | Same, in a preference pane | P1 |
 | Menu bar countdown | **Toolbar chip** + optional window-title countdown | P1 |
 | Main timer UI (ring, session dots) | Timer popover anchored to the chip | P1 |
-| End-of-interval sounds, metronome | Same (bundled CC0 sounds) | P1 |
+| End-of-interval sounds, metronome | Same — synthesized at runtime, nothing bundled (the #4 spike outcome; see SOUNDS.md) | P1 |
 | — (premium: soundscapes) | **Ambient soundscape library, free** | P1 |
 | Commitment mode | Same: skip/stop locked, 3-second-hold emergency exit, session marked broken | P2 |
 | — (premium: streaks) | **Streaks, free**, recalculated from the log | P2 |
@@ -110,7 +110,7 @@ Flow is a Pomodoro-based focus timer for iPhone, iPad, Mac, Apple Vision and App
 
 1. **Reader internals are not a public API.** The scroll container lives inside the reader iframe (PDF.js `#viewerContainer` and equivalents). Mitigation: isolate behind `ScrollerService`, feature-detect selector candidates per reader type, graceful degradation, watch zotero-dev for Zotero 9 changes.
 2. **Audio in a chrome-privileged window.** `new Audio(...)` is unproven in Zotero's main window. Mitigation: P1 spike with fallback chain (HTMLAudioElement + blob URL from `IOUtils.read` → WebAudio `AudioContext` decode → drop to system notification without sound). Nothing in P1 blocks on the spike succeeding — worst case, chimes ship one patch later.
-3. **Faster Zotero majors.** Mitigation: wide `strict_min_version`–`strict_max_version` ("7.0"–"10.*"), CI smoke matrix, avoid non-public APIs except behind feature detection.
+3. **Faster Zotero majors.** Mitigation: wide `strict_min_version`–`strict_max_version` ("7.0"–"11.*", the ceiling bumped with each release after the CI matrix goes green), CI smoke matrix, avoid non-public APIs except behind feature detection.
 4. **Multi-window & split readers.** Mitigation: all controllers keyed by window/tab; never assume a single main window.
 
 ## 5. Sources
