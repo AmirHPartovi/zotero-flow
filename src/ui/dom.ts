@@ -167,6 +167,8 @@ export const ICONS = {
     '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8" />' +
     '<path d="M12 7.2v4.8l3.4 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
   plus: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />',
+  chart:
+    '<path d="M5 20v-7M12 20V5M19 20V9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />',
   volume:
     '<path d="M11.5 4.5L6.5 9H3v6h3.5l5 4.5v-15z" fill="currentColor" stroke="none" />' +
     '<path d="M15 8.5a5.2 5.2 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
