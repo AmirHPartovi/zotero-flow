@@ -142,3 +142,53 @@ pill-paginated-hint = Paginated view — View ▸ Scrolled to auto-scroll
 pill-autopilot-hint = Autopilot · following the timer
 autopilot-toggle = Reading autopilot
 autopilot-toggle-hint = Scroll during focus, pause during breaks
+
+# Statistics dashboard (FR-12 / #20) — the range control, the KPI cards,
+# the tag-colored chart and the empty states
+stats-title = Statistics
+stats-open = View statistics
+stats-menu-label = Zotero Flow Statistics
+stats-range-label = Range
+stats-range-today = Today
+stats-range-week = Week
+stats-range-month = Month
+stats-range-all = All
+stats-focus-today = Focus today
+stats-focus-week = Focus this week
+stats-focus-month = Focus this month
+stats-focus-all = Focus, all time
+stats-focus-previous = Previous period: { $duration }
+stats-kpi-sessions = Sessions
+stats-kpi-streak = Streak
+stats-sessions-of-goal = of { $target } goal
+stats-minutes-of-goal = of { $target } min goal
+stats-active-days =
+    { $count ->
+        [one] 1 day with focus
+       *[other] { $count } days with focus
+    }
+stats-streak-days =
+    { $count ->
+        [one] { $count } day
+       *[other] { $count } days
+    }
+stats-streak-best =
+    { $count ->
+        [one] Best: { $count } day
+       *[other] Best: { $count } days
+    }
+stats-trend-up = ▲ { $percent }%
+    .hint = More focus than the previous period
+stats-trend-down = ▼ { $percent }%
+    .hint = Less focus than the previous period
+stats-trend-flat = 0%
+    .hint = The same focus as the previous period
+stats-chart-hour = Focus by hour today, colored by tag
+stats-chart-day = Focus by day, colored by tag
+stats-chart-month = Focus by month, colored by tag
+stats-legend-label = Tags
+stats-untagged = Untagged
+stats-empty-first-run = No sessions yet. Your first focus is one click away.
+stats-empty-range = No focus in this range.
+stats-unavailable = The session log is unavailable.
+stats-load-failed = Could not read the session log.
