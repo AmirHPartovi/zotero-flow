@@ -28,6 +28,71 @@ export function setPref<K extends PrefKey>(key: K, value: PrefValue<K>): void {
   Zotero.Prefs.set(`${PREFS_PREFIX}.${key}`, value, true);
 }
 
+/** A preference as the JSON backup carries it (FR-13): a JSON primitive. */
+export type PrefSnapshotValue = string | number | boolean;
+export type PrefSnapshot = Record<string, PrefSnapshotValue>;
+
+/**
+ * Every preference under the plugin's branch, key → value — the
+ * backup's settings half (FR-13 / #22). Enumerated from the pref
+ * branch rather than a hand-kept list, so a pref added later is backed
+ * up the day it lands; non-primitive values (none exist today) are
+ * skipped rather than stringified.
+ */
+export function snapshotPrefs(): PrefSnapshot {
+  const snapshot: PrefSnapshot = {};
+  const prefix = `${PREFS_PREFIX}.`;
+  const childList: string[] =
+    Zotero.Prefs.rootBranch.getChildList(PREFS_PREFIX);
+  for (const full of childList) {
+    const key = full.slice(prefix.length);
+    if (!isSnapshotKey(key)) {
+      continue;
+    }
+    const value: unknown = Zotero.Prefs.get(full, true);
+    if (
+      typeof value === "string" ||
+      typeof value === "number" ||
+      typeof value === "boolean"
+    ) {
+      snapshot[key] = value;
+    }
+  }
+  return snapshot;
+}
+
+/**
+ * Write a snapshot back (the restore path): every primitive value under
+ * a well-formed key is set, which fires the same pref observers the
+ * pane's edits fire — the engine, the shortcuts and the sounds apply
+ * the restored settings live. Keys the build does not know are kept
+ * too: they cost nothing and are already there when a newer build
+ * reads them. Returns how many preferences were written.
+ */
+export function restorePrefs(snapshot: PrefSnapshot): number {
+  let written = 0;
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (
+      !isSnapshotKey(key) ||
+      !(
+        typeof value === "string" ||
+        typeof value === "number" ||
+        typeof value === "boolean"
+      )
+    ) {
+      continue;
+    }
+    Zotero.Prefs.set(`${PREFS_PREFIX}.${key}`, value, true);
+    written += 1;
+  }
+  return written;
+}
+
+/** A key that can only name a preference — never a branch path. */
+function isSnapshotKey(key: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9]*$/.test(key);
+}
+
 /**
  * Clamp a percentage pref (0–100). Preference panes can save strings
  * (Zotero's `preference=` binding writes element values verbatim), so
