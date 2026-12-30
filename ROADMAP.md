@@ -105,8 +105,8 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 **Goal:** Flow-grade insight, sliced the Zotero way.
 
 **Scope**
-- [ ] Statistics view: Today / Week / Month / All ranges; KPI cards (focus time, sessions vs goal, streak, trend badge)
-- [ ] Bar charts color-coded by session tag (Flow's categorized chart)
+- [x] Statistics view (#20): the window-level dashboard opens from the popover's header button and Tools ▸ "Zotero Flow Statistics" (`Zotero.Flow.api.stats.toggle(win)` from the console); ranges Today / Week / Month / All are trailing day-windows on the `dayStartHour` boundary (the one FR-6 day window, the last 7, the last 30, the whole log); KPI cards — focus time with its trend badge against the equally long previous period (none for All, none against an empty period), sessions against the range's goal (the daily goal × its days; All shows the day spread instead), and the current streak reusing the FR-6 aggregates; every number comes from the pure `src/stats/dashboard.ts`, so the view reconciles with the log by construction
+- [x] Bar charts color-coded by session tag (#20): stacked SVG bars — the day's hours for Today, 7 / 30 day bars for Week / Month, monthly bars for All (the most recent 24) — colored by the `tagColors` mapping, a legend with totals, native tooltips; a session with several tags splits its minutes evenly between them and untagged sessions take the neutral segment, so a bar's segments always add up to its honest total
 - [ ] Reading heatmap (GitHub-style, 12 weeks)
 - [ ] Per-collection and per-item focus tables with spark bars
 - [ ] CSV export with Flow's column set (tags, total time and interruptions) + extended Zotero columns (item, collection)
