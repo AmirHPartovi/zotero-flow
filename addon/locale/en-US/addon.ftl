@@ -133,3 +133,8 @@ pill-paused-hint = Paused — { $key } to resume
 pill-paused = Paused
 pill-ended-hint = Reached the end
 pill-unavailable-hint = Auto-scroll not available here
+
+# Reading autopilot (FR-11 / #19)
+pill-autopilot-hint = Autopilot · following the timer
+autopilot-toggle = Reading autopilot
+autopilot-toggle-hint = Scroll during focus, pause during breaks
