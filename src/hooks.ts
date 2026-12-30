@@ -36,9 +36,14 @@ import {
   registerReaderToolbarButton,
   unregisterReaderToolbarButton,
 } from "./scroller/reader-toolbar";
+import { createAutopilot } from "./scroller/autopilot";
+import { autopilotHost } from "./scroller/pill-manager";
+import { config } from "../package.json";
 
 /** Disposer for the timer-pref observer (see onStartup). */
 let disposeTimerPrefs: (() => void) | null = null;
+/** Disposer for the autopilot pref observer (FR-11 / #19). */
+let disposeAutopilotPref: (() => void) | null = null;
 
 async function onStartup() {
   await Promise.all([
@@ -100,6 +105,18 @@ async function onStartup() {
   // happen inside the handler).
   registerReaderToolbarButton();
 
+  // Reading autopilot (FR-11 / #19): the active reader follows the
+  // engine while the pref is on. The pref observer re-syncs the moment
+  // it flips (the popover toggle or the pane), so turning autopilot on
+  // mid-focus starts scrolling now; turning it off leaves the current
+  // run alone — autopilot never interrupts a session or a scroll.
+  addon.api.autopilot = createAutopilot({
+    timer,
+    host: autopilotHost(),
+  });
+  disposeAutopilotPref = watchAutopilotPref();
+  addon.api.autopilot.sync();
+
   // Keyboard shortcuts (#9): the pref observer rebuilds every window's
   // keyset the moment a shortcut pref changes; onMainWindowLoad (called
   // for already-open windows below, and by Zotero for new ones) adds
@@ -148,6 +165,18 @@ function onPrefsEvent(type: string, ev: { window: Window }): void {
   }
 }
 
+/** Re-sync the autopilot the moment its pref changes (FR-11 / #19). */
+function watchAutopilotPref(): () => void {
+  const symbol = Zotero.Prefs.registerObserver(
+    `${config.prefsPrefix}.autopilot`,
+    () => addon.api.autopilot?.sync(),
+    true,
+  );
+  return () => {
+    Zotero.Prefs.unregisterObserver(symbol);
+  };
+}
+
 function onShutdown(): void {
   // Checkpoint & stop the engine's timers. On APP_SHUTDOWN Zotero skips
   // plugin shutdown entirely (addon/bootstrap.js) — the engine's per-tick
@@ -159,6 +188,10 @@ function onShutdown(): void {
   unregisterAllFocusWatch();
   unregisterAllScrollUI();
   unregisterReaderToolbarButton();
+  disposeAutopilotPref?.();
+  disposeAutopilotPref = null;
+  addon.api.autopilot?.dispose();
+  addon.api.autopilot = undefined;
   addon.api.notifier?.dispose();
   addon.api.sound?.dispose();
   addon.api.scroller?.disposeAll();
