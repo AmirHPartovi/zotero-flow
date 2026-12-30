@@ -253,18 +253,38 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
   });
 
   it("anchors the pill inside the reader's on-screen rect", function () {
-    const pill = win!.document.querySelector(
+    const dock = win!.document.querySelector(
       ".flow-pill",
     ) as HTMLElement | null;
-    assert.isNotNull(pill, "the pill is mounted in the main window");
-    const left = Number.parseInt(pill!.style.left, 10);
-    const top = Number.parseInt(pill!.style.top, 10);
+    assert.isNotNull(dock, "the pill is mounted in the main window");
     const rect = reader!._iframe!.getBoundingClientRect();
     assert.isAbove(rect.width, 100, "the reader <browser> has a real rect");
     assert.isAbove(rect.height, 100);
-    assert.approximately(left, rect.left + rect.width / 2, 2);
-    assert.isAtLeast(top, rect.top);
-    assert.isBelow(top, rect.bottom);
+    // The dock is the reader's on-screen rect (it clips the island as it
+    // sinks behind the bottom edge)…
+    assert.approximately(Number.parseInt(dock!.style.left, 10), rect.left, 2);
+    assert.approximately(Number.parseInt(dock!.style.top, 10), rect.top, 2);
+    assert.approximately(Number.parseInt(dock!.style.width, 10), rect.width, 2);
+    assert.approximately(
+      Number.parseInt(dock!.style.height, 10),
+      rect.height,
+      2,
+    );
+    // …and the island floats bottom-center inside it (§2.3).
+    const island = dock!
+      .querySelector(".flow-pill-body")!
+      .getBoundingClientRect();
+    assert.approximately(
+      island.left + island.width / 2,
+      rect.left + rect.width / 2,
+      2,
+    );
+    assert.isAbove(island.top, rect.top);
+    assert.isBelow(
+      island.bottom,
+      rect.bottom,
+      "the island stays inside the reader",
+    );
   });
 
   it("stops at the document edge with the end hook, no leaked frames", async function () {

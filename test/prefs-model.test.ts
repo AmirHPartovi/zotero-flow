@@ -46,10 +46,11 @@ const PREFS_MODEL: Record<string, string | number | boolean> = {
   goalSessions: 8,
   dayStartHour: 0,
   titleCountdown: false,
-  scrollDefaultSpeed: 45,
-  scrollPresets: "20,45,80",
+  scrollDefaultSpeed: 8,
+  scrollPresets: "4,8,12",
   scrollSpeeds: "{}",
   autopilot: false,
+  scrollPillCollapsed: false,
   accent: "ember",
   reducedMotion: "system",
 };

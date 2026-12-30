@@ -53,6 +53,9 @@ function recorderHost(enabled: () => boolean): AutopilotHost & {
     pauseActive: () => {
       calls.push("pause");
     },
+    pauseAll: () => {
+      calls.push("pauseAll");
+    },
   };
 }
 
@@ -72,15 +75,42 @@ describe("reading autopilot (FR-11 / #19)", function () {
   });
 
   describe("the engine → scroll tie", function () {
-    it("with the pref off, nothing is wired", function () {
+    it("with the pref off, nothing starts by itself — a run only ends with the focus interval", function () {
       const clock = new ManualClock();
       const timer = createEngine(clock);
       const host = recorderHost(() => false);
       const autopilot = createAutopilot({ timer, host });
       try {
         timer.start();
+        assert.deepEqual(
+          host.calls,
+          [],
+          "starting a focus interval never starts a scroll without the pref",
+        );
+        // The focus completes → a break: the always-on tie pauses every
+        // live run, and nothing else happens.
         clock.advance(30 * MIN);
-        assert.deepEqual(host.calls, [], "no follow without the pref");
+        assert.deepEqual(host.calls, ["pauseAll"]);
+        timer.skip(); // → the next focus, paused (auto-start off)
+        assert.deepEqual(host.calls, ["pauseAll"], "no pause without a run");
+        timer.resume();
+        assert.deepEqual(host.calls, ["pauseAll"], "resuming never starts");
+        timer.pause();
+        assert.deepEqual(
+          host.calls,
+          ["pauseAll", "pauseAll"],
+          "pausing the focus ends the run's tie too",
+        );
+        timer.resume();
+        timer.reset();
+        assert.deepEqual(
+          host.calls,
+          ["pauseAll", "pauseAll", "pauseAll"],
+          "a reset ends it",
+        );
+        // The next engine move from idle is not a "focus ended".
+        timer.start();
+        assert.lengthOf(host.calls, 3);
       } finally {
         autopilot.dispose();
         timer.dispose();
@@ -97,13 +127,14 @@ describe("reading autopilot (FR-11 / #19)", function () {
         timer.start(); // focus, running
         assert.deepEqual(host.calls, ["start"]);
         timer.pause();
+        // The always-on tie fires first (pauseAll), then the follow.
         assert.deepEqual(
           host.calls,
-          ["start", "pause"],
+          ["start", "pauseAll", "pause"],
           "a paused timer pauses",
         );
         timer.resume();
-        assert.deepEqual(host.calls, ["start", "pause", "start"]);
+        assert.deepEqual(host.calls, ["start", "pauseAll", "pause", "start"]);
         // Manual scroll pauses are the host's business — the autopilot
         // never re-resumes mid-interval on its own.
         clock.advance(30 * MIN); // the focus completes → a break (auto-start off)
@@ -221,6 +252,69 @@ describe("reading autopilot (FR-11 / #19)", function () {
           "Autopilot · following the timer",
         );
       } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+
+    it("the always-on tie: a standalone run ends with the focus interval and says so", function () {
+      setPref("autopilot", false);
+      const h = harness(() => "tab-a");
+      const scroller = scrollContainer();
+      h.contexts.set("tab-a", { container: scroller.container, frame: win });
+      h.rects.set("tab-a", RECT);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const autopilot = createAutopilot({
+        timer,
+        host: {
+          isEnabled: () => false,
+          startActive: () => h.ui.startActive(),
+          pauseActive: () => h.ui.pauseActive(),
+          pauseAll: () => h.ui.pauseAllRuns(),
+        },
+      });
+      const hint = (): string =>
+        doc.querySelector(".flow-pill-hint")?.textContent ?? "";
+      try {
+        // Standalone: no timer, the run is the user's alone.
+        h.ui.toggleActive();
+        assert.equal(h.service.getStatus("tab-a"), "running");
+        timer.start(); // the user starts a focus interval mid-read
+        assert.equal(
+          h.service.getStatus("tab-a"),
+          "running",
+          "starting the timer leaves the run alone",
+        );
+        assert.equal(hint(), "");
+        clock.advance(30 * MIN); // the focus completes → a break
+        assert.equal(
+          h.service.getStatus("tab-a"),
+          "paused",
+          "the run ends with the focus interval",
+        );
+        assert.match(hint(), /Paused with the focus timer/);
+        // One key brings it back, on the user's own call.
+        h.ui.toggleActive();
+        assert.equal(h.service.getStatus("tab-a"), "running");
+        assert.equal(hint(), "", "the note clears once the user resumes");
+        // A run started during a break is standalone again until the
+        // next focus interval ends.
+        h.ui.toggleActive(); // pause
+        h.ui.toggleActive(); // resume
+        timer.skip(); // → the next focus, paused (auto-start off)
+        timer.resume();
+        assert.equal(h.service.getStatus("tab-a"), "running");
+        timer.reset();
+        assert.equal(
+          h.service.getStatus("tab-a"),
+          "paused",
+          "resetting the timer ends the run",
+        );
+        assert.match(hint(), /Paused with the focus timer/);
+      } finally {
+        autopilot.dispose();
+        timer.dispose();
         h.cleanup();
         scroller.remove();
       }
@@ -355,8 +449,8 @@ describe("reading autopilot (FR-11 / #19)", function () {
 
     after(function () {
       host?.remove();
-      setPref("scrollDefaultSpeed", 45);
-      setPref("scrollPresets", "20,45,80");
+      setPref("scrollDefaultSpeed", 8);
+      setPref("scrollPresets", "4,8,12");
     });
 
     it("binds the default speed, the three presets and the autopilot toggle", function () {
@@ -365,7 +459,11 @@ describe("reading autopilot (FR-11 / #19)", function () {
         "[data-flow-scroll-default]",
       ) as unknown as HTMLInputElement;
       assert.isOk(speed, "the default-speed input");
-      assert.equal(speed.value, "45");
+      assert.equal(
+        speed.value,
+        "8",
+        "the documented default (the Steady preset)",
+      );
       speed.value = "999";
       speed.dispatchEvent(new win.Event("change", { bubbles: true }));
       assert.equal(getPref("scrollDefaultSpeed"), 200, "clamped to 1–200");
@@ -376,12 +474,13 @@ describe("reading autopilot (FR-11 / #19)", function () {
       assert.lengthOf(presets, 3);
       assert.deepEqual(
         presets.map((input) => input.value),
-        ["20", "45", "80"],
+        ["4", "8", "12"],
+        "Slow / Steady / Brisk",
       );
-      presets[1]!.value = "60";
+      presets[1]!.value = "6";
       presets[1]!.dispatchEvent(new win.Event("change", { bubbles: true }));
-      assert.equal(getPref("scrollPresets"), "20,60,80");
-      assert.equal(presets[1]!.value, "60", "the sibling re-reads");
+      assert.equal(getPref("scrollPresets"), "4,6,12");
+      assert.equal(presets[1]!.value, "6", "the sibling re-reads");
 
       const autopilot = host.querySelector(
         '[data-flow-pref="autopilot"]',
