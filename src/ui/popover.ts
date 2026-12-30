@@ -92,6 +92,11 @@ export interface TimerPopoverOptions {
    * seconds.
    */
   holdMs?: number;
+  /**
+   * The header's statistics button (FR-12 / #20) — the toolbar wires
+   * it to the window's dashboard overlay (`stats-panel.ts`).
+   */
+  onOpenStats?: () => void;
 }
 
 export interface TimerPopover {
@@ -175,6 +180,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     stats = null,
     searchCandidates = defaultSearchCandidates,
     holdMs = COMMITMENT_HOLD_MS,
+    onOpenStats,
   } = options;
   const doc = win.document;
   const { radius: ringRadius, circumference: ringLength } = ringGeometry(
@@ -621,6 +627,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       "data-flow-action": "log",
     });
     logButton.append(icon(doc, "history", 16));
+    // The statistics dashboard (FR-12 / #20): its own window overlay,
+    // wider than the popover — the button hands over to the toolbar.
+    const statsButton = htmlEl(doc, "button", {
+      class: "flow-btn-ghost",
+      type: "button",
+      title: getString("stats-open"),
+      "aria-label": getString("stats-open"),
+      "data-flow-action": "stats",
+    });
+    statsButton.append(icon(doc, "chart", 16));
     const prefsButton = htmlEl(doc, "button", {
       class: "flow-btn-ghost",
       type: "button",
@@ -644,6 +660,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       title,
       titleLock,
       logButton,
+      statsButton,
       prefsButton,
       closeButton,
     );
@@ -1082,6 +1099,12 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         break;
       case "log":
         showView("log");
+        break;
+      case "stats":
+        // FR-12: the dashboard is a window overlay, so the popover
+        // makes room — the host window owns what opens next.
+        onOpenStats?.();
+        close();
         break;
       case "back":
         showView("timer");

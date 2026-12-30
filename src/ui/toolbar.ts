@@ -3,6 +3,7 @@ import type { PomodoroTimer } from "../core/timer";
 import { isFocusLocked } from "../store/prefs";
 import { getString } from "../utils/locale";
 import { type MixerHost } from "./mixer";
+import { toggleStatsPanel } from "./stats-panel";
 import {
   createTimerPopover,
   type GoalStatsSource,
@@ -71,6 +72,9 @@ export function registerTimerUI(win: _ZoteroTypes.MainWindow): void {
     log: addon.api.session ?? null,
     // The goal footer reads the same service (FR-6 / #11).
     stats: addon.api.session ?? null,
+    // The header's statistics button opens the window's dashboard
+    // overlay (FR-12 / #20).
+    onOpenStats: () => toggleStatsPanel(win),
   });
   let chipButton: Element | null = null;
   const chip = createTimerChip({
