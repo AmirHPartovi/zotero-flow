@@ -26,9 +26,10 @@ import {
  * own attached-container guard when the tab closes or the reader
  * reloads mid-scroll (a closed document stops its iframe's rAF with
  * it — no zombie scrolling, §3.3). Tab switches are the pill manager's
- * (#16/#17): its 250 ms sync pauses the run and unmounts the pill the
- * moment another tab is selected, and the shortcut resumes the paused
- * controller on return; a sweep on every service call drops entries
+ * (#16/#17, #46): a `Zotero.Notifier` "tab" observer pauses the run and
+ * unmounts the pill the moment another tab is selected (the 250 ms
+ * sync as the fallback), and the shortcut resumes the paused controller
+ * on return; a sweep on every service call drops entries
  * whose container left the document (a dead wrapper reads as
  * detached), so the map never grows unbounded. Each controller owns one
  * smart-pause watcher (#17) over the same view — see smart-pause.ts.
@@ -251,7 +252,8 @@ export class ScrollerService {
   /**
    * Drop entries whose container left the document (tab closed, reader
    * reloaded) — the loop already stopped itself; this keeps the map
-   * honest without a lifecycle watcher (which lands with the pill, #16).
+   * honest even where no lifecycle event fires (the pill manager's
+   * `Zotero.Notifier` tab observer handles the announced cases, #46).
    */
   private sweep(): void {
     for (const [tabID, controller] of this.controllers) {
@@ -285,7 +287,7 @@ export class ScrollerService {
 }
 
 // ---------------------------------------------------------------------
-// Production adapters — the §5 isolation (reader internals live here)
+// Production adapters — the §5's isolation (reader internals live here)
 // ---------------------------------------------------------------------
 
 /**

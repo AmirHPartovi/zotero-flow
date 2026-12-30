@@ -65,7 +65,7 @@ a given sound always sounds identical. Base layers are noise generators
 | `pink` | pink noise low-passed at 6 kHz |
 | `cafe` | two pink-noise murmur beds (240 Hz–1.4 kHz, ≤700 Hz) + sparse resonant cup clinks |
 | `fireplace` | brown-noise bed ≤ 480 Hz with swell + random short noise crackles |
-| `forest` | pink-noise wind ≤ 700 kHz with gust envelope + occasional multi-note descending bird chirps |
+| `forest` | pink-noise wind ≤ 700 Hz with gust envelope + occasional multi-note descending bird chirps |
 | `waves` | brown-noise swell body ≤ 850 Hz + foam hiss gated by the swell envelope |
 | `wind` | steady pink bed ≤ 500 Hz + gusting band 400 Hz–1.8 kHz |
 | `crickets` | two chirping individuals (4.3 kHz & 3.7 kHz pulse trains) over a dark bed |

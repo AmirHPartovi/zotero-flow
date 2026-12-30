@@ -17,11 +17,11 @@ function initZToolkit(_ztoolkit: ReturnType<typeof createZToolkit>) {
 }
 
 /**
- * On-demand toolkit: only the modules used by this plugin are bundled.
- *
- * Add modules as the phases land, e.g. for Phase 1: `Keyboard:
- * KeyboardManager` (shortcuts), `ProgressWindow: ProgressWindowHelper`
- * (toasts). See the zotero-plugin-toolkit docs.
+ * On-demand toolkit: only `BasicTool` is used (logging through
+ * `ztoolkit.log`). The plugin's other surfaces are its own — shortcuts
+ * ride XUL keysets (`src/ui/shortcuts.ts`), toasts are `src/ui/toast.ts`
+ * — so no toolkit manager module is registered. Add one here only when a
+ * real use appears; see the zotero-plugin-toolkit docs.
  */
 class ZoteroFlowToolkit extends BasicTool {
   constructor() {
