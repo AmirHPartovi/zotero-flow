@@ -95,6 +95,8 @@ Empty month: one calm line — "No sessions logged this month." Keyboard: the §
 
 Per wireframe: header + range segmented control (Today/Week/Month/All) → KPI row (3 cards) → tag-colored bar chart → heatmap → per-collection table → per-item table → export row (CSV primary, JSON backup secondary). Empty state: a single calm line — "No sessions yet. Your first focus is one click away."
 
+Implementation notes (#20): the dashboard is a window-level overlay (~760 px, `addon/content/stats.css`, composing the §1 tokens), opened from the popover header's chart button and Tools ▸ "Zotero Flow Statistics". The ranges are trailing day-windows on the FR-6 day boundary (Today, the last 7, the last 30, everything); the chart shows the day's hours for Today, day bars for Week / Month and month bars for All, with the trend badge comparing the equally long previous period. A session with several tags splits its minutes evenly between them (untagged sessions take the neutral segment), so every bar adds up to the log's honest total.
+
 ### 2.7 Preference pane
 
 Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metronome, soundscapes, master) · **Auto-scroll** (default speed, presets, autopilot toggle) · **Behavior** (commitment default, daily goal — mode, minutes/sessions, day start — notifications, window-title countdown) · **Data** (folder link, export/import). Standard Zotero pane styling; our tokens only for the accent.
