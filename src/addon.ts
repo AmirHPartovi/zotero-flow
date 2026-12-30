@@ -6,6 +6,7 @@ import type { SessionService } from "./store/session-service";
 import type { ScrollerService } from "./scroller/scroller-service";
 import type { Autopilot } from "./scroller/autopilot";
 import type { Notifier } from "./ui/notifications";
+import type { StatsPanelHost } from "./ui/stats-panel";
 import { createZToolkit } from "./utils/ztoolkit";
 
 class Addon {
@@ -36,6 +37,8 @@ class Addon {
     scroller?: ScrollerService;
     /** Reading autopilot — the active reader follows the timer (FR-11 / #19). */
     autopilot?: Autopilot;
+    /** The statistics dashboard's window host (FR-12 / #20). */
+    stats?: StatsPanelHost;
   };
 
   constructor() {

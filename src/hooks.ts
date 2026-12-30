@@ -36,6 +36,12 @@ import {
   registerReaderToolbarButton,
   unregisterReaderToolbarButton,
 } from "./scroller/reader-toolbar";
+import {
+  registerStatsPanel,
+  statsPanelHost,
+  unregisterAllStatsPanels,
+  unregisterStatsPanel,
+} from "./ui/stats-panel";
 import { createAutopilot } from "./scroller/autopilot";
 import { autopilotHost } from "./scroller/pill-manager";
 import { config } from "../package.json";
@@ -123,6 +129,10 @@ async function onStartup() {
   // the keysets themselves.
   initShortcutPrefObservers();
 
+  // The statistics dashboard (FR-12 / #20): its window host, exposed
+  // for the console and the live suite; the windows register below.
+  addon.api.stats = statsPanelHost;
+
   // Register UI in every already-open main window (multi-window safe).
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
@@ -145,6 +155,8 @@ function onMainWindowLoad(win: _ZoteroTypes.MainWindow): void {
   registerFocusWatch(win);
   // FR-10 / #16: the reader scroll pill + its Alt+arrow keys.
   registerScrollUI(win);
+  // FR-12 / #20: the statistics dashboard overlay + its Tools-menu item.
+  registerStatsPanel(win);
 }
 
 function onMainWindowUnload(win: Window): void {
@@ -152,6 +164,7 @@ function onMainWindowUnload(win: Window): void {
   unregisterTimerUI(win);
   unregisterFocusWatch(win);
   unregisterScrollUI(win);
+  unregisterStatsPanel(win);
 }
 
 /**
@@ -188,6 +201,8 @@ function onShutdown(): void {
   unregisterAllFocusWatch();
   unregisterAllScrollUI();
   unregisterReaderToolbarButton();
+  unregisterAllStatsPanels();
+  addon.api.stats = undefined;
   disposeAutopilotPref?.();
   disposeAutopilotPref = null;
   addon.api.autopilot?.dispose();
