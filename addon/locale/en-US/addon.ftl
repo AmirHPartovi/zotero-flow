@@ -192,3 +192,27 @@ stats-empty-first-run = No sessions yet. Your first focus is one click away.
 stats-empty-range = No focus in this range.
 stats-unavailable = The session log is unavailable.
 stats-load-failed = Could not read the session log.
+# Reading heatmap & breakdown tables (FR-12 / #21)
+stats-heatmap-caption = Last { $weeks } weeks
+stats-heatmap-legend-less = Less
+stats-heatmap-legend-more = More
+stats-heatmap-cell = { $date } · { $duration } · { $sessions }
+stats-sessions-count =
+    { $count ->
+        [one] 1 session
+       *[other] { $count } sessions
+    }
+stats-by-collection = Focus by collection
+stats-by-item = Focus by item
+stats-table-focus = Focus
+stats-table-sessions = Sessions
+stats-table-share = Share
+stats-show-all = Show all ({ $count })
+stats-show-top = Show top 10
+stats-unlinked = Not linked
+stats-open-item = Open in library or reader
+stats-items-count =
+    { $count ->
+        [one] { $count } item
+       *[other] { $count } items
+    }

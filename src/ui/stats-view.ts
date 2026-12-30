@@ -10,6 +10,15 @@ import {
   type StatsGranularity,
   type StatsRange,
 } from "../stats/dashboard";
+import {
+  computeBreakdown,
+  computeHeatmap,
+  HEATMAP_WEEKS,
+  recordsInWindow,
+  type Breakdown,
+  type BreakdownRow,
+  type Heatmap,
+} from "../stats/lookback";
 import type { StatsSource } from "../stats/source";
 import { getDayStartHour } from "../store/prefs";
 import { readTagColors } from "../store/tags";
@@ -44,6 +53,8 @@ export interface StatsViewOptions {
   now?: () => Date;
   /** The close button routes here (the panel manager closes itself). */
   onClose?: () => void;
+  /** An item row's click (FR-12 / #21): the host opens the item (#12). */
+  onOpenItem?: (itemId: string) => void;
 }
 
 export interface StatsViewUI {
@@ -71,6 +82,13 @@ const HOUR_LABEL_EVERY = 6;
 const MONTH_DAY_LABEL_EVERY = 5;
 /** Monthly bars denser than this are labeled every other bar. */
 const MONTH_LABEL_LIMIT = 12;
+/** Heatmap cells: GitHub-style squares with a 3 px gutter. */
+const HEAT_CELL = 11;
+const HEAT_GAP = 3;
+/** Weekday labels sit in a gutter left of the grid. */
+const HEAT_GUTTER = 30;
+/** Breakdown tables show this many rows before "show all". */
+const TABLE_TOP = 10;
 
 const RANGE_LABEL: Record<StatsRange, FluentMessageId> = {
   today: "stats-range-today",
@@ -176,6 +194,7 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
     dayStartHour = getDayStartHour,
     now: nowFn = () => new Date(),
     onClose,
+    onOpenItem,
   } = options;
 
   let range: StatsRange = "week";
@@ -248,6 +267,27 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
   function onClick(event: Event): void {
     const target = event.target as Element | null;
     if (!target) {
+      return;
+    }
+    // An item row opens its item (#12's resolution, through the host).
+    const row = target.closest("button[data-flow-item]");
+    if (row) {
+      onOpenItem?.(row.getAttribute("data-flow-item") ?? "");
+      return;
+    }
+    // "Show all" / "Show top 10" toggles one table's long tail.
+    const more = target.closest('button[data-flow-action="show-all"]');
+    if (more) {
+      const table = more.closest(".flow-stats-table");
+      const all = table?.getAttribute("data-flow-all") !== "true";
+      table?.setAttribute("data-flow-all", all ? "true" : "false");
+      more.textContent = getString(all ? "stats-show-top" : "stats-show-all", {
+        args: { count: Number(table?.getAttribute("data-flow-rows") ?? 0) },
+      });
+      for (const item of table?.querySelectorAll("[data-flow-row]") ?? []) {
+        const index = Number(item.getAttribute("data-flow-row"));
+        (item as HTMLElement).hidden = !all && index >= TABLE_TOP;
+      }
       return;
     }
     // The close button first; then the range buttons (the root itself
@@ -565,6 +605,11 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
     dashboard: StatsDashboard,
     streak: StreakInfo,
     firstRun: boolean,
+    lookback: {
+      heat: Heatmap;
+      collections: Breakdown;
+      items: Breakdown;
+    },
   ): void {
     view.setAttribute("data-flow-range", dashboard.range);
     for (const button of rangeGroup.querySelectorAll("[data-flow-range]")) {
@@ -599,8 +644,293 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
           renderLegend(dashboard),
         ),
       );
+      children.push(renderTable(lookback.collections));
+      children.push(renderTable(lookback.items));
+    }
+    // The heatmap is range-independent: shown whenever the 12-week
+    // horizon holds any focus (also under an empty range).
+    if (lookback.heat.activeDays > 0) {
+      children.push(renderHeatmap(lookback.heat));
     }
     body.replaceChildren(...children);
+  }
+
+  /** The 12-week heatmap (#21): a GitHub-style grid with tooltips. */
+  function renderHeatmap(heat: Heatmap): HTMLElement {
+    const step = HEAT_CELL + HEAT_GAP;
+    const width = HEAT_GUTTER + heat.weeks * step;
+    const height = 7 * step + 14;
+    const svg = svgEl(doc, "svg", {
+      class: "flow-stats-svg flow-stats-heatmap",
+      width,
+      height,
+      viewBox: `0 0 ${width} ${height}`,
+      role: "img",
+      "aria-label": `${getString("stats-heatmap-caption", { args: { weeks: heat.weeks } })} · ${formatFocusDuration(heat.totalMinutes)}`,
+      "data-flow-active-days": String(heat.activeDays),
+      // The chart's 100 % width must not stretch this small grid.
+      style: `width: ${width}px; height: ${height}px;`,
+    });
+    // Weekday labels for Mon / Wed / Fri (rows 0, 2, 4).
+    for (const row of [0, 2, 4]) {
+      const probe = new Date(2026, 0, 5 + row); // a Monday + row
+      svg.append(
+        svgEl(
+          doc,
+          "text",
+          {
+            class: "flow-stats-axis",
+            x: 0,
+            y: row * step + HEAT_CELL - 1,
+            "text-anchor": "start",
+          },
+          probe.toLocaleDateString(undefined, { weekday: "short" }),
+        ),
+      );
+    }
+    let lastMonth = -1;
+    for (const cell of heat.cells) {
+      const day = cell.start.getDay();
+      const column = Math.floor(
+        (cell.start.getTime() - heat.cells[0]!.start.getTime()) /
+          (7 * 86_400_000),
+      );
+      const row = (day + 6) % 7;
+      const x = HEAT_GUTTER + column * step;
+      const y = row * step + 14;
+      // Month labels over the first week that touches a new month.
+      if (row === 0 && cell.start.getMonth() !== lastMonth) {
+        lastMonth = cell.start.getMonth();
+        svg.append(
+          svgEl(
+            doc,
+            "text",
+            { class: "flow-stats-axis", x, y: 10, "text-anchor": "start" },
+            cell.start.toLocaleDateString(undefined, { month: "short" }),
+          ),
+        );
+      }
+      svg.append(
+        svgEl(
+          doc,
+          "rect",
+          {
+            class: "flow-stats-heat-cell",
+            "data-flow-level": String(cell.level),
+            "data-flow-day": cell.key,
+            x,
+            y,
+            width: HEAT_CELL,
+            height: HEAT_CELL,
+            rx: 2,
+          },
+          svgEl(
+            doc,
+            "title",
+            {},
+            getString("stats-heatmap-cell", {
+              args: {
+                date: cell.start.toLocaleDateString(undefined, {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                }),
+                duration: formatFocusDuration(cell.focusMinutes),
+                sessions: getString("stats-sessions-count", {
+                  args: { count: cell.sessions },
+                }),
+              },
+            }),
+          ),
+        ),
+      );
+    }
+    const section = htmlEl(
+      doc,
+      "div",
+      {
+        class: "flow-stats-section flow-stats-section-with-heatmap",
+        role: "region",
+      },
+      htmlEl(
+        doc,
+        "div",
+        { class: "flow-stats-caption" },
+        getString("stats-heatmap-caption", { args: { weeks: heat.weeks } }),
+      ),
+      svg,
+      htmlEl(
+        doc,
+        "div",
+        { class: "flow-stats-heat-legend" },
+        getString("stats-heatmap-legend-less"),
+        ...[0, 1, 2, 3, 4].map((level) =>
+          svgEl(
+            doc,
+            "svg",
+            {
+              class: "flow-stats-heat-sample",
+              viewBox: `0 0 ${HEAT_CELL} ${HEAT_CELL}`,
+              "aria-hidden": "true",
+              "data-flow-level": String(level),
+              width: HEAT_CELL,
+              height: HEAT_CELL,
+            },
+            svgEl(doc, "rect", { width: HEAT_CELL, height: HEAT_CELL, rx: 2 }),
+          ),
+        ),
+        getString("stats-heatmap-legend-more"),
+      ),
+    );
+    return section;
+  }
+
+  /** A per-collection / per-item table (#21): top 10 + "show all". */
+  function renderTable(table: Breakdown): HTMLElement {
+    const isItem = table.kind === "item";
+    const rows: BreakdownRow[] = [...table.rows];
+    const total = rows.length;
+    const head = htmlEl(
+      doc,
+      "div",
+      { class: "flow-stats-tr flow-stats-th", role: "row" },
+      htmlEl(doc, "div", {
+        class: "flow-stats-td flow-stats-td-name",
+        role: "columnheader",
+      }),
+      htmlEl(
+        doc,
+        "div",
+        { class: "flow-stats-td flow-stats-td-num", role: "columnheader" },
+        getString("stats-table-focus"),
+      ),
+      htmlEl(
+        doc,
+        "div",
+        { class: "flow-stats-td flow-stats-td-num", role: "columnheader" },
+        getString("stats-table-sessions"),
+      ),
+      htmlEl(
+        doc,
+        "div",
+        { class: "flow-stats-td flow-stats-td-num", role: "columnheader" },
+        getString("stats-table-share"),
+      ),
+    );
+    const body = htmlEl(doc, "div", {
+      class: "flow-stats-tbody",
+      role: "rowgroup",
+    });
+    const renderRow = (
+      row: BreakdownRow,
+      index: number,
+      unlinked: boolean,
+    ): void => {
+      const attrs: Record<string, string> = {
+        class: "flow-stats-tr" + (unlinked ? " flow-stats-tr-unlinked" : ""),
+        role: "row",
+        "data-flow-row": String(index),
+      };
+      const el = unlinked
+        ? htmlEl(doc, "div", attrs)
+        : htmlEl(doc, "button", {
+            ...attrs,
+            type: "button",
+            class: attrs.class + " flow-stats-tr-link",
+            title: isItem ? getString("stats-open-item") : "",
+            // Only item rows open something; collection rows are inert.
+            ...(isItem ? { "data-flow-item": row.key } : {}),
+          });
+      el.hidden = index >= TABLE_TOP;
+      const name = htmlEl(
+        doc,
+        "div",
+        { class: "flow-stats-td flow-stats-td-name", role: "cell" },
+        htmlEl(
+          doc,
+          "span",
+          { class: "flow-stats-td-title" },
+          unlinked ? getString("stats-unlinked") : row.name || row.key,
+        ),
+      );
+      if (!isItem && !unlinked && row.items > 0) {
+        name.append(
+          htmlEl(
+            doc,
+            "span",
+            { class: "flow-stats-td-sub" },
+            getString("stats-items-count", { args: { count: row.items } }),
+          ),
+        );
+      }
+      const spark = htmlEl(doc, "span", {
+        class: "flow-stats-spark",
+        "aria-hidden": "true",
+      });
+      const fill = htmlEl(doc, "span", { class: "flow-stats-spark-fill" });
+      fill.style.width = `${table.maxMinutes > 0 ? Math.round((row.focusMinutes / table.maxMinutes) * 100) : 0}%`;
+      spark.append(fill);
+      el.append(
+        name,
+        spark,
+        htmlEl(
+          doc,
+          "div",
+          { class: "flow-stats-td flow-stats-td-num", role: "cell" },
+          formatFocusDuration(row.focusMinutes),
+        ),
+        htmlEl(
+          doc,
+          "div",
+          { class: "flow-stats-td flow-stats-td-num", role: "cell" },
+          String(row.sessions),
+        ),
+        htmlEl(
+          doc,
+          "div",
+          { class: "flow-stats-td flow-stats-td-num", role: "cell" },
+          `${Math.round(row.share * 100)}%`,
+        ),
+      );
+      body.append(el);
+    };
+    rows.forEach((row, index) => renderRow(row, index, false));
+    if (table.unlinked) {
+      renderRow(table.unlinked, rows.length, true);
+    }
+    const section = htmlEl(
+      doc,
+      "div",
+      {
+        class: "flow-stats-section flow-stats-table",
+        role: "table",
+        "data-flow-all": "false",
+        "data-flow-rows": String(total),
+      },
+      htmlEl(
+        doc,
+        "div",
+        { class: "flow-stats-caption" },
+        getString(isItem ? "stats-by-item" : "stats-by-collection"),
+      ),
+      head,
+      body,
+    );
+    if (total > TABLE_TOP) {
+      section.append(
+        htmlEl(
+          doc,
+          "button",
+          {
+            class: "flow-stats-more",
+            type: "button",
+            "data-flow-action": "show-all",
+          },
+          getString("stats-show-all", { args: { count: total } }),
+        ),
+      );
+    }
+    return section;
   }
 
   function renderMessage(message: FluentMessageId): void {
@@ -626,20 +956,42 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
       const hour = dayStartHour();
       const window = resolveStatsWindow(range, now, hour);
       const previous = previousStatsWindow(range, window, hour);
+      // The heatmap always looks back 12 weeks, whatever the range —
+      // so the read covers both the range (+ its previous period) and
+      // that horizon in one pass.
+      const horizon = new Date(
+        now.getTime() - (HEATMAP_WEEKS * 7 + 1) * 86_400_000,
+      );
+      const rangeStart = previous?.start ?? window.start;
+      const from =
+        rangeStart === null
+          ? null
+          : new Date(Math.min(rangeStart.getTime(), horizon.getTime()));
       const [records, snapshot] = await Promise.all([
-        source.listRange(previous?.start ?? window.start, now),
+        source.listRange(from, now),
         source.getGoalSnapshot(),
       ]);
       if (token !== syncToken) {
         return;
       }
+      const goal = source.getGoalConfig();
       const dashboard = computeDashboard(records, {
         range,
         now,
         dayStartHour: hour,
-        goal: source.getGoalConfig(),
+        goal,
         colors: colors(),
       });
+      // The look-back surfaces (#21): the 12-week heatmap over the
+      // whole read, the breakdown tables over the range's records.
+      const lookback = {
+        heat: computeHeatmap(records, { now, dayStartHour: hour, goal }),
+        collections: computeBreakdown(
+          recordsInWindow(records, window),
+          "collection",
+        ),
+        items: computeBreakdown(recordsInWindow(records, window), "item"),
+      };
       let firstRun = false;
       if (dashboard.empty && range !== "all") {
         // Distinguish "nothing in this range" from "nothing at all".
@@ -649,7 +1001,7 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
         }
         firstRun = !all.some((record) => record.type === "focus");
       }
-      render(dashboard, snapshot.streak, firstRun);
+      render(dashboard, snapshot.streak, firstRun, lookback);
     } catch {
       renderMessage("stats-load-failed");
     } finally {

@@ -295,3 +295,205 @@
     transition: none;
   }
 }
+
+/* Reading heatmap (§2.6, #21): GitHub-style squares, accent at four
+   opacities (0 = no focus, 4 = the daily goal met). */
+.flow-stats-heatmap {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+}
+
+.flow-stats-heat-cell[data-flow-level="0"] {
+  fill: var(--flow-border);
+}
+
+.flow-stats-heat-cell[data-flow-level="1"] {
+  fill: var(--flow-accent);
+  opacity: 0.25;
+}
+
+.flow-stats-heat-cell[data-flow-level="2"] {
+  fill: var(--flow-accent);
+  opacity: 0.5;
+}
+
+.flow-stats-heat-cell[data-flow-level="3"] {
+  fill: var(--flow-accent);
+  opacity: 0.75;
+}
+
+.flow-stats-heat-cell[data-flow-level="4"] {
+  fill: var(--flow-accent);
+}
+
+.flow-stats-heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--flow-text-3);
+}
+
+.flow-stats-heat-legend .flow-stats-axis {
+  fill: var(--flow-text-3);
+}
+
+.flow-stats-heat-sample rect {
+  fill: var(--flow-border);
+}
+
+.flow-stats-heat-sample[data-flow-level="1"] rect {
+  fill: var(--flow-accent);
+  opacity: 0.25;
+}
+
+.flow-stats-heat-sample[data-flow-level="2"] rect {
+  fill: var(--flow-accent);
+  opacity: 0.5;
+}
+
+.flow-stats-heat-sample[data-flow-level="3"] rect {
+  fill: var(--flow-accent);
+  opacity: 0.75;
+}
+
+.flow-stats-heat-sample[data-flow-level="4"] rect {
+  fill: var(--flow-accent);
+}
+
+/* Breakdown tables (#21): name + spark bar, then the numbers. */
+.flow-stats-table {
+  gap: 4px;
+}
+
+.flow-stats-tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 72px 64px 56px;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--flow-text);
+}
+
+.flow-stats-tr[hidden] {
+  display: none;
+}
+
+.flow-stats-th {
+  white-space: nowrap;
+  min-height: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--flow-text-3);
+}
+
+.flow-stats-td-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.flow-stats-td-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-stats-td-sub {
+  font-size: 11px;
+  color: var(--flow-text-3);
+}
+
+.flow-stats-td-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--flow-text-2);
+}
+
+.flow-stats-spark {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--flow-border);
+  overflow: hidden;
+}
+
+.flow-stats-spark-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--flow-accent);
+}
+
+button.flow-stats-tr-link {
+  -moz-appearance: none;
+  appearance: none;
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+button.flow-stats-tr-link:hover,
+button.flow-stats-tr-link:focus-visible {
+  background: var(--flow-surface-2);
+}
+
+button.flow-stats-tr-link:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+.flow-stats-tr-unlinked {
+  color: var(--flow-text-3);
+}
+
+.flow-stats-tr-unlinked .flow-stats-spark-fill {
+  background: var(--flow-text-3);
+  opacity: 0.55;
+}
+
+.flow-stats-more {
+  -moz-appearance: none;
+  appearance: none;
+  align-self: flex-start;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--flow-text-2);
+  font-size: 11px;
+  cursor: default;
+  transition:
+    background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-stats-more:hover {
+  background: var(--flow-surface-2);
+  color: var(--flow-text);
+}
+
+.flow-stats-more:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.flow-stats-tr-link,
+  .flow-stats-more {
+    transition: none;
+  }
+}
