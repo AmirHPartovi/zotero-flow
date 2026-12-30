@@ -13,6 +13,8 @@ import {
   type ShortcutSpec,
 } from "../store/prefs";
 import { getString } from "../utils/locale";
+import { zoteroDataHost } from "./file-dialogs";
+import { bindDataSection } from "./prefs-data";
 import { findKeyConflict, SHORTCUT_KEYSET_ID } from "./shortcut-helpers";
 
 /**
@@ -32,7 +34,8 @@ import { findKeyConflict, SHORTCUT_KEYSET_ID } from "./shortcut-helpers";
  * The markup contract: a control carrying `data-flow-pref="<key>">` is
  * bound to that pref; `[data-flow-preview]` is a chime preview button;
  * `[data-flow-shortcut]` is a shortcut row (combo display, record and
- * clear buttons, conflict status).
+ * clear buttons, conflict status); `[data-flow-action]` is a Data
+ * section button (prefs-data.ts).
  */
 
 const PANE_ID = `zotero-prefpane-${config.addonRef}`;
@@ -184,6 +187,9 @@ export function onPrefsPaneLoad(win: Window): void {
   for (const pref of SHORTCUT_PREFS) {
     bindShortcutRow(win, root, pref);
   }
+
+  // The Data section (FR-13 / #22): folder, CSV export, backup, restore.
+  bindDataSection(root, zoteroDataHost(win));
 }
 
 /**
