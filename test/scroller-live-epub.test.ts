@@ -217,7 +217,7 @@ describe("scroller — live EPUB reader (FR-10 / #18, AUTO-SCROLL §4)", functio
     )?.contentDocument ?? null;
 
   const bodyClass = (name: string): boolean =>
-    Boolean(viewDoc()?.body.classList.contains(name));
+    Boolean(viewDoc()?.body?.classList.contains(name));
 
   const pill = (): HTMLElement | null =>
     (win?.document.querySelector(".flow-pill") as HTMLElement | null) ?? null;
@@ -338,7 +338,7 @@ describe("scroller — live EPUB reader (FR-10 / #18, AUTO-SCROLL §4)", functio
       "the scrolled chapter overflows the viewport",
     );
     assert.strictEqual(
-      detectScrollContainer(viewDoc()),
+      detectScrollContainer(viewDoc()!),
       root,
       "the content viewport is now the scroll container",
     );

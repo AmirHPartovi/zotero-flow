@@ -53,7 +53,7 @@ function scratchIframeDoc(win: _ZoteroTypes.MainWindow): {
  * leaves the body's overflow visible and lets the viewport scroll.
  */
 function epubChapter(doc: Document, flow: "paginated" | "scrolled"): void {
-  doc.body.setAttribute("class", `flow-mode-${flow}`);
+  doc.body!.setAttribute("class", `flow-mode-${flow}`);
   const style = doc.createElement("style");
   style.textContent =
     "html,body{margin:0 !important;padding:0 !important}" +
@@ -62,7 +62,7 @@ function epubChapter(doc: Document, flow: "paginated" | "scrolled"): void {
     "body.flow-mode-scrolled,body.flow-mode-scrolled>.sections{overflow-x:visible}" +
     "body.flow-mode-scrolled>.sections{margin-inline:40px}" +
     "body.flow-mode-scrolled>.sections>.section-container{margin-block-end:100px}";
-  doc.head.append(style);
+  doc.head!.append(style);
   const sections = doc.createElement("div");
   sections.setAttribute("class", "sections");
   for (let i = 0; i < 12; i += 1) {
@@ -78,7 +78,7 @@ function epubChapter(doc: Document, flow: "paginated" | "scrolled"): void {
     }
     sections.append(container);
   }
-  doc.body.append(sections);
+  doc.body!.append(sections);
 }
 
 describe("EPUB flow modes (FR-10 / #18, §3.2's EPUB row)", function () {
@@ -101,7 +101,7 @@ describe("EPUB flow modes (FR-10 / #18, §3.2's EPUB row)", function () {
         );
         const sections = view.querySelector(".sections") as HTMLElement;
         assert.equal(
-          view.defaultView!.getComputedStyle(sections).overflowY,
+          view.defaultView!.getComputedStyle(sections!)!.overflowY,
           "hidden",
           "the fixture reproduces the reader's hidden overflow",
         );
@@ -136,9 +136,9 @@ describe("EPUB flow modes (FR-10 / #18, §3.2's EPUB row)", function () {
       const { iframe, doc: view } = scratchIframeDoc(win);
       try {
         assert.isUndefined(epubFlowModeOf(view), "no flow class yet");
-        view.body.setAttribute("class", "flow-mode-paginated");
+        view.body!.setAttribute("class", "flow-mode-paginated");
         assert.equal(epubFlowModeOf(view), "paginated");
-        view.body.setAttribute("class", "flow-mode-scrolled");
+        view.body!.setAttribute("class", "flow-mode-scrolled");
         assert.equal(epubFlowModeOf(view), "scrolled");
         assert.isUndefined(epubFlowModeOf(null));
       } finally {
