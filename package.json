@@ -1,7 +1,7 @@
 {
   "name": "zotero-flow",
   "type": "module",
-  "version": "v0.6.0-beta",
+  "version": "0.6.1-beta",
   "description": "A Flow-inspired focus & reading companion for Zotero — a Pomodoro timer, streaks and statistics, ambient soundscapes, and auto-scroll, inside the reader where your papers already live.",
   "config": {
     "addonName": "Zotero Flow",
