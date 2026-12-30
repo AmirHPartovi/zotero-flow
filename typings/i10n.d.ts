@@ -35,6 +35,7 @@ export type FluentMessageId =
   | 'log-day-yesterday'
   | 'log-delete'
   | 'log-delete-confirm'
+  | 'log-detail-broken'
   | 'log-detail-completed'
   | 'log-detail-ended-early'
   | 'log-detail-interrupted'

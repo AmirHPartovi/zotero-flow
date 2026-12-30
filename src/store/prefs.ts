@@ -239,6 +239,24 @@ export function isFocusLocked(timer: PomodoroTimer): boolean {
 }
 
 // ---------------------------------------------------------------------
+// Day boundary (FR-6 / #11, #50)
+// ---------------------------------------------------------------------
+
+/**
+ * `dayStartHour` clamped to the FR-6 range (00:00–06:00; a foreign or
+ * unusable value reads as midnight). The one reader every day-scoped
+ * surface goes through — the streak math, the goal snapshot and the
+ * session log's day groups agree on it by construction.
+ */
+export function getDayStartHour(): number {
+  const hour = Number(getPref("dayStartHour"));
+  if (Number.isFinite(hour)) {
+    return Math.min(6, Math.max(0, Math.round(hour)));
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------------
 // Shortcut recording & display (preference pane, #9)
 // ---------------------------------------------------------------------
 

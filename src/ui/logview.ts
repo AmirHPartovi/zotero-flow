@@ -1,6 +1,8 @@
 import type { FluentMessageId } from "../../typings/i10n";
 import { openLinkedItem } from "../link/item-link";
-import { getPref } from "../store/prefs";
+import { getDayStartHour, getPref } from "../store/prefs";
+import { dayKey } from "../stats/aggregate";
+import { computeDayWindow } from "../store/session-service";
 import { readTagColors, resolveTagColor } from "../store/tags";
 import {
   createSessionId,
@@ -54,16 +56,31 @@ const PHASE_LABEL_KEY: Record<SessionType, FluentMessageId> = {
   longBreak: "interval-long-break",
 };
 
-/** Local `YYYY-MM-DD` key of a record's start (the grouping key). */
-function dayKey(date: Date): string {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+/**
+ * The row's task line (FR-7): the frozen item title — else the linked
+ * collection's name — else the free-text note — else the interval type.
+ * One definition for the row and for the detail's "is the note already
+ * the title?" check (#52).
+ */
+function rowTitleOf(record: SessionRecord, typeLabel: string): string {
+  return (
+    record.itemTitle.trim() ||
+    (record.collectionId ? record.collectionName.trim() : "") ||
+    record.note.trim() ||
+    typeLabel
+  );
 }
 
-/** "Today" / "Yesterday" / the local short date (§2.5). */
-function dayLabel(date: Date): string {
+/**
+ * "Today" / "Yesterday" / the local short date (§2.5) — the day is the
+ * one FR-6 boundary (`computeDayWindow`), so a 01:00 session at
+ * `dayStartHour` 2 labels as yesterday exactly where the streak counts
+ * it (#50).
+ */
+function dayLabel(date: Date, dayStartHour: number): string {
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = computeDayWindow(now, dayStartHour).start;
+  const day = computeDayWindow(date, dayStartHour).start;
   const diffDays = Math.round((today.getTime() - day.getTime()) / 86_400_000);
   if (diffDays === 0) {
     return getString("log-day-today");
@@ -369,22 +386,6 @@ export function createLogView(options: {
     }
   });
 
-  // Keyboard parity for the row title's link affordance (FR-7): the
-  // row buttons activate on Enter natively; the title span needs the
-  // key forwarded. Escaping focus/blur does not touch the log.
-  view.addEventListener("keydown", (event: KeyboardEvent) => {
-    if (event.key !== "Enter") {
-      return;
-    }
-    const link = (event.target as Element).closest?.(
-      '[data-flow-action="log-open-item"]',
-    );
-    if (link) {
-      event.preventDefault();
-      openLinkedRecord(link.getAttribute("data-flow-id") ?? null);
-    }
-  });
-
   /**
    * Click-through (FR-7): open the item a past session was linked to
    * — its reader tab if open, else selected in the library (all
@@ -438,14 +439,19 @@ export function createLogView(options: {
       label: string;
       records: SessionRecord[];
     }> = [];
+    const dayStartHour = getDayStartHour();
     for (const record of sorted) {
       const started = new Date(record.startedAt);
-      const key = dayKey(started);
+      const key = dayKey(started, dayStartHour);
       const last = groups[groups.length - 1];
       if (last && last.key === key) {
         last.records.push(record);
       } else {
-        groups.push({ key, label: dayLabel(started), records: [record] });
+        groups.push({
+          key,
+          label: dayLabel(started, dayStartHour),
+          records: [record],
+        });
       }
     }
     for (const group of groups) {
@@ -525,14 +531,9 @@ export function createLogView(options: {
     const ended = new Date(record.endedAt);
     const time = `${clockOf(started)}–${clockOf(ended)}`;
     const typeLabel = getString(PHASE_LABEL_KEY[record.type]);
-    // The task line (FR-7): the frozen item title — else the linked
-    // collection's name — else the free-text note — else the interval
-    // type. Titles survive item deletion/rename by construction.
-    const title =
-      record.itemTitle.trim() ||
-      (record.collectionId ? record.collectionName.trim() : "") ||
-      record.note.trim() ||
-      typeLabel;
+    // The task line (FR-7) through `rowTitleOf` — titles survive item
+    // deletion/rename by construction.
+    const title = rowTitleOf(record, typeLabel);
     const row = htmlEl(doc, "button", {
       class: "flow-log-row",
       type: "button",
@@ -555,15 +556,16 @@ export function createLogView(options: {
     // Click-through (FR-7): a linked session's title opens its item —
     // the already-open reader tab, else selected in the library. A
     // resolved affordance only: a deleted item renders frozen text and
-    // no link, exactly the honest record.
+    // no link, exactly the honest record. The title is plain text
+    // inside the row button (#51: no interactive role nested in a
+    // button); the keyboard path is the detail's "Open in library"
+    // button.
     const titleAttrs: Record<string, string> = {
       class: "flow-log-row-title",
     };
     if (record.itemId) {
       titleAttrs["data-flow-action"] = "log-open-item";
       titleAttrs["data-flow-id"] = record.id;
-      titleAttrs["role"] = "link";
-      titleAttrs["tabindex"] = "0";
     }
     main.append(
       htmlEl(doc, "span", titleAttrs, title),
@@ -612,14 +614,46 @@ export function createLogView(options: {
     }
     if (record.broken) {
       // The commitment-mode exit marker (#10 sets it) — kept in the log,
-      // honest but quiet (§3: no red flash).
-      meta.append(htmlEl(doc, "span", { class: "flow-log-meta-broken" }, "⚠"));
+      // honest but quiet (§3: no red flash). The glyph never carries the
+      // meaning alone (FR-15 / #51): the label rides along.
+      meta.append(
+        htmlEl(
+          doc,
+          "span",
+          { class: "flow-log-meta-broken" },
+          `⚠ ${getString("log-detail-broken")}`,
+        ),
+      );
     } else if (record.completed) {
       meta.append(htmlEl(doc, "span", {}, getString("log-detail-completed")));
     } else {
       meta.append(htmlEl(doc, "span", {}, getString("log-detail-ended-early")));
     }
     detail.append(meta);
+
+    // The session's note (#52): the row title falls through to the note
+    // only when nothing is linked, so a linked session's note would
+    // otherwise be editable yet never shown — it rides the detail.
+    const typeLabel = getString(PHASE_LABEL_KEY[record.type]);
+    if (
+      record.note.trim() &&
+      record.note.trim() !== rowTitleOf(record, typeLabel)
+    ) {
+      // A second muted meta line — the detail's existing row style.
+      detail.append(
+        htmlEl(
+          doc,
+          "div",
+          { class: "flow-log-meta", "data-flow-note": "" },
+          htmlEl(
+            doc,
+            "span",
+            { class: "flow-log-meta-item" },
+            record.note.trim(),
+          ),
+        ),
+      );
+    }
 
     // The linked line (FR-7 / #12): the frozen snapshot the record was
     // attributed to — item title · primary collection, both as stored.
@@ -739,13 +773,17 @@ export function createLogView(options: {
       "aria-label": getString("log-field-start"),
       "data-flow-field": "time",
     });
+    // The form's one "minutes" field edits the session's *actual*
+    // duration (#49): the plan is history and never rewritten. The
+    // engine's measurement can be fractional (25.2); the field shows
+    // the rounded value, and an untouched field keeps the fraction.
     const minutesInput = htmlEl(doc, "input", {
       class: "flow-log-input flow-log-input-minutes",
       type: "number",
       min: "1",
       max: "480",
       step: "1",
-      value: String(record?.plannedMinutes ?? 25),
+      value: String(Math.round(record?.actualMinutes ?? 25)),
       "aria-label": getString("log-field-minutes"),
       "data-flow-field": "minutes",
     });
@@ -810,16 +848,31 @@ export function createLogView(options: {
     if (!values) {
       return; // Invalid input — keep the form open, write nothing.
     }
+    // #49: the minutes field edits `actualMinutes`. An untouched field
+    // (the user only corrected the note or the tags) keeps the measured
+    // fraction.
+    const minutesChanged =
+      values.minutes !== Math.round(previous.actualMinutes);
+    const actualMinutes = minutesChanged
+      ? values.minutes
+      : previous.actualMinutes;
+    // A completed session's duration *is* its plan (the interval ran to
+    // its end), so correcting one corrects both; a session that ended
+    // early — or was broken out of — keeps the plan the engine set.
+    const plannedMinutes =
+      minutesChanged && previous.completed
+        ? values.minutes
+        : previous.plannedMinutes;
     const next: SessionRecord = {
       ...previous,
       note: values.task.trim(),
       tags: parseTags(values.tags),
       startedAt: values.start.toISOString(),
       endedAt: new Date(
-        values.start.getTime() + values.minutes * 60_000,
+        values.start.getTime() + actualMinutes * 60_000,
       ).toISOString(),
-      plannedMinutes: values.minutes,
-      actualMinutes: values.minutes,
+      plannedMinutes,
+      actualMinutes,
     };
     await source.updateSession(previous, next);
     editingId = null;
