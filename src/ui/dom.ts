@@ -221,11 +221,7 @@ export const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /** An `<svg>` icon element (`aria-hidden`, sized via CSS or `size`). */
-export function icon(
-  doc: Document,
-  name: IconName,
-  size?: number,
-): SVGElement {
+export function icon(doc: Document, name: IconName, size?: number): SVGElement {
   const svg = doc.createElementNS(SVG_NS, "svg") as unknown as SVGElement;
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
