@@ -16,7 +16,7 @@ Non-goals for v1: horizontal scrolling (scanned spreads), column-aware jumps, pa
 ### 2.1 Activation & control
 
 - Toggle: keyboard shortcut (default `Ctrl/Cmd+Alt+S`, user-configurable) and a small button injected into the reader toolbar (via the public `renderToolbar` reader event)
-- The **control island** (see [UI spec §2.3](UI-UX-DESIGN.md#23-reader-scroll-pill)) floats bottom-center: play/pause · a − / + stepper around the live px/s readout (±1 px/s a press, hold to repeat) · slider (1–200 px/s) · presets **4 / 8 / 12** ("Slow / Steady / Brisk") · direction flip (down/up) · collapse (the island sinks behind the reader's bottom edge, leaving an edge tab — one press raises it; remembered) · close
+- The **control island** (see [UI spec §2.3](UI-UX-DESIGN.md#23-reader-scroll-pill)) floats bottom-center: play/pause · a − / + stepper around the live px/s readout (±1 px/s a press, hold to repeat) · slider (1–200 px/s) · presets **4 / 16 / 64** ("Slow / Steady / Brisk") · direction flip (down/up) · collapse (the island sinks behind the reader's bottom edge, leaving an edge tab — one press raises it; remembered) · close
 - Keyboard while active: `Ctrl/Cmd+Alt+S` toggle · `Alt+↑/↓` speed ±5 · `Alt+←/→` direction
 - Speed persists per reader type (PDF/EPUB/snapshot remember their last speed); slider supports wheel for ±1 fine tuning
 - Direction: down (default) or up; the flip button and `Alt+↑` reverse instantly without stopping

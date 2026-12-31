@@ -116,7 +116,7 @@ zotero-flow/
 - *Shortcuts (#9)*: `shortcutStartPause="accel shift F"`, `shortcutSkip="accel shift N"`, `shortcutPopover="accel shift D"`, `shortcutScroll="accel alt S"` (#16 — Ctrl/⌘+Alt+S per AUTO-SCROLL §2.1; space-separated XUL tokens, last token = the key `F` or a keycode `VK_F5`/`VK_SPACE`, `"none"` disables)
 - *Behavior*: `commitmentMode=false`, `goalMode=minutes`, `goalMinutes=120`, `goalSessions=8`, `dayStartHour=0`, `titleCountdown=false`
 - *Session tags (FR-9)*: `tagColors='{"Reading":"#FF5A36","Writing":"#7C6BFF","Review":"#2FB8A8","Admin":"#F5A623"}'` (tag → hex JSON, the FR-12/13 color contract; corrupt values fall back to the default palette)
-- *Auto-scroll (FR-10)*: `scrollDefaultSpeed=8` (the Steady preset), `scrollPresets=[4,8,12]` (comma string — Slow / Steady / Brisk), `scrollSpeeds="{}"` (the per-reader-type last speed as JSON — #16; PDF, snapshot and EPUB), `autopilot=false`, `scrollPillCollapsed=false` (the island opens sunk to its edge tab)
+- *Auto-scroll (FR-10)*: `scrollDefaultSpeed=16` (the Steady preset), `scrollPresets=[4,16,64]` (comma string — Slow / Steady / Brisk; #70), `scrollSpeeds="{}"` (the per-reader-type last speed as JSON — #16; PDF, snapshot and EPUB), `autopilot=false`, `scrollPillCollapsed=false` (the island opens sunk to its edge tab)
 - *Appearance (FR-15)*: `accent="ember"`, `reducedMotion="system"`
 
 Foreign writes (about:config, or contexts still using Zotero's `preference=` binding) can land verbatim strings; all read paths go through the typed helpers in `src/store/prefs.ts`, which parse, clamp and fall back to documented defaults.

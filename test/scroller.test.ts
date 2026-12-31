@@ -694,11 +694,11 @@ describe("scroll engine (FR-10 / #15)", function () {
       try {
         assert.equal(
           getPref("scrollDefaultSpeed"),
-          8,
-          "the scaffold-seeded default must be present",
+          16,
+          "the scaffold-seeded default must be present (#70)",
         );
         assert.isTrue(s.service.start("tab-a"));
-        assert.equal(s.created[0].controller.getSpeed(), 8);
+        assert.equal(s.created[0].controller.getSpeed(), 16);
         s.service.stop("tab-a");
         setPref("scrollDefaultSpeed", 9999);
         assert.isTrue(s.service.start("tab-a"));

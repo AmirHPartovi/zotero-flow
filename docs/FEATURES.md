@@ -111,8 +111,8 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 
 Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 
-- Continuous auto-scroll for the **PDF, EPUB and snapshot** readers at 1–200 px/s (default 8 — the Steady preset), zoom-compensated
-- Floating control island (play/pause, a − / + stepper, slider, presets 4/8/12, direction, collapse to a bottom-edge tab, close, auto-hide); keyboard shortcuts
+- Continuous auto-scroll for the **PDF, EPUB and snapshot** readers at 1–200 px/s (default 16 — the Steady preset), zoom-compensated
+- Floating control island (play/pause, a − / + stepper, slider, presets 4/16/64, direction, collapse to a bottom-edge tab, close, auto-hide); keyboard shortcuts
 - **Smart pause** on any manual input; one-key resume; auto-stop at document end
 - Independent of the pomodoro timer (works with or without a running session)
 
