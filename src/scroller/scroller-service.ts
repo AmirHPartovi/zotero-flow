@@ -15,7 +15,7 @@ import {
  * The scroll engine's service (FR-10 / #15, ARCHITECTURE §3): one
  * ScrollController per reader tab, keyed by tab ID, plus the single
  * adapter over Zotero's reader surface (§5's isolation rule — every
- * internal reader-frame access lives here, feature-detected, so a future
+ * internal `_iframe` access lives here, feature-detected, so a future
  * Zotero breakage is a one-file fix, exactly like
  * `src/link/item-link.ts`).
  *
@@ -160,6 +160,13 @@ export class ScrollerService {
       );
     }
     controller.start();
+    // §2.2's grace window rides a fresh start too: a reader still
+    // settling its own layout (Zotero 11's snapshot view runs a late
+    // pass — style mutations and a real resize — right after open)
+    // would otherwise pause the run it just began. The resize trigger
+    // exists for the user's sidebar drags and pane resizes, not for
+    // the reader's startup settle.
+    this.armGrace(tabID);
     return true;
   }
 
@@ -293,8 +300,8 @@ export class ScrollerService {
 /**
  * The live reader's scroll surfaces: `Zotero.Reader.getByTabID` (the
  * public getter, the same pattern `item-link.ts` uses) → the reader's
- * active `_iframeWindow` document (falling back to `_iframe.contentDocument`)
- * → the view iframe nested under `#primary-view`
+ * `_iframe` (internal, feature-detected; a XUL `<browser>`) → its
+ * document → the view iframe nested under `#primary-view`
  * (`resolveViewDocument`: pdf.js's `viewer.html` lives there, so that
  * is where §3.2's detection runs) → the container and the frame whose
  * rAF drives the loop. Null anywhere along the way — the graceful
@@ -307,20 +314,17 @@ function resolveReaderScrollContext(tabID: string): ReaderScrollContext | null {
         Reader?: { getByTabID?: (tabID: string) => unknown };
       }
     ).Reader?.getByTabID?.(tabID);
-    const readerView = reader as
-      | {
-          _iframeWindow?: Window | null;
-          _iframe?: {
-            contentWindow?: Window | null;
-            contentDocument?: Document | null;
-          };
-        }
-      | undefined;
-    const iframeEl = readerView?._iframe;
-    // Snapshot readers can leave `_iframe.contentDocument` stale while the
-    // active reader window already points at the current view.
-    const readerDoc =
-      readerView?._iframeWindow?.document ?? iframeEl?.contentDocument ?? null;
+    const iframeEl = (
+      reader as
+        | {
+            _iframe?: {
+              contentWindow?: Window | null;
+              contentDocument?: Document | null;
+            };
+          }
+        | undefined
+    )?._iframe;
+    const readerDoc = iframeEl?.contentDocument ?? null;
     if (!readerDoc) {
       return null;
     }
