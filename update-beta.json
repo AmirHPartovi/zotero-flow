@@ -3,9 +3,9 @@
     "zotero-flow@amirhpartovi.dev": {
       "updates": [
         {
-          "version": "0.7.2-beta",
-          "update_link": "https://github.com/AmirHPartovi/zotero-flow/releases/download/v0.7.2-beta/zotero-flow.xpi",
-          "update_hash": "sha512:c635456ac298c382a8e7bdea1bf70ed4d112245f7170b611339a045f0bad7907b97a4d62b05113b1b4800f1541d52cc6afc989480380965b9d0d50d362af9146",
+          "version": "0.7.3-beta",
+          "update_link": "https://github.com/AmirHPartovi/zotero-flow/releases/download/v0.7.3-beta/zotero-flow.xpi",
+          "update_hash": "sha512:08d9f119f807f2bbcbc5ecef43431b1deaba0884fba2610913290f6e1b863945989412c1e7195c25ea418fb979f03bdd383811645b11da5b403a2e2d2e08bae3",
           "applications": {
             "zotero": {
               "strict_min_version": "7.0",
