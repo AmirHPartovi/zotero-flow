@@ -1,6 +1,6 @@
 # Auto-scroll specification
 
-Auto-scroll is the plugin's flagship capability **beyond Flow parity**: continuous, speed-adjustable scrolling inside all of Zotero's built-in readers (PDF, EPUB, snapshot). Today Zotero has no auto-scroll at all — a long-standing community request ([Zotero forums](https://forums.zotero.org/discussion/110301/the-automatic-scroll-button-of-the-mouse-is-not-available-in-zetero-can-it-be-improved)).
+Auto-scroll is the plugin's flagship capability **beyond Flow parity**: continuous, speed-adjustable scrolling inside all of Zotero's built-in readers (PDF, EPUB, snapshot). Today Zotero has no auto-scroll at all — a long-standing community request ([Zotero forums](https://forums.zotero.org/discussion/110301/the-automatic-scroll-reading-button-of-the-mouse-is-not-available-in-zetero-can-it-be-improved)).
 
 ## 1. Goals
 

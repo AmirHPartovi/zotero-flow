@@ -113,7 +113,7 @@ zotero-flow/
 - *Timer (FR-1)*: `focusMinutes=25`, `shortBreakMinutes=5`, `longBreakMinutes=15`, `cycleLength=4`, `autoStartBreaks=true`, `autoStartFocus=false`, `resumeOnRestart=true`
 - *Sound engine (FR-3)*: `chimeFocus="bell"`, `chimeBreak="chime"` (ids: `bell | digital | woodblock | chime | none`), `chimeVolume=70`, `metronome=false`, `metronomeVolume=40`, `muteAll=false`
 - *Notifications (FR-3)*: `toastNotifications=true`, `systemNotifications=true`
-- *Soundscape mixer (FR-4)*: `masterVolume=70`, `soundVolumes="{}"`, `mixFocus="{}"`, `mixBreak="{}"` (JSON maps `{"rain":40}` — a sound is on when its volume is > 0), `duckingEnabled=true`
+- *Soundscape mixer (FR-4)*: `masterVolume=70`, `soundVolumes="{}"` (the live-mix record — kept in lockstep by the mixer UI and by the service's `applyMix`), `mixFocus="{}"`, `mixBreak="{}"` (JSON maps `{"rain":40}` — a sound is on when its volume is > 0), `duckingEnabled=true`
 - *Shortcuts (#9)*: `shortcutStartPause="accel shift F"`, `shortcutSkip="accel shift N"`, `shortcutPopover="accel shift D"`, `shortcutScroll="accel alt S"` (#16 — Ctrl/⌘+Alt+S per AUTO-SCROLL §2.1; space-separated XUL tokens, last token = the key `F` or a keycode `VK_F5`/`VK_SPACE`, `"none"` disables)
 - *Behavior*: `commitmentMode=false`, `goalMode=minutes`, `goalMinutes=120`, `goalSessions=8`, `dayStartHour=0`, `titleCountdown=false`
 - *Session tags (FR-9)*: `tagColors='{"Reading":"#FF5A36","Writing":"#7C6BFF","Review":"#2FB8A8","Admin":"#F5A623"}'` (tag → hex JSON, the FR-12/13 color contract; corrupt values fall back to the default palette)
@@ -167,7 +167,7 @@ Titles/names are frozen into the record so the log survives item deletion. Aggre
 ## 5. Compatibility strategy
 
 - Manifest: `"strict_min_version": "7.0"`, `"strict_max_version": "11.*"` — mirrors how actively maintained plugins ride Zotero's rapid major-release cadence. The policy: the ceiling is the newest major verified by the CI smoke matrix, and it is bumped with each release after the matrix goes green.
-- **Public APIs only**, where one exists: `Zotero.PreferencePanes.register`, `Zotero.Reader.registerEventListener` (for reader toolbar injection), `Zotero.Reader.getByTabID`; everything internal (`_iframe`, DOM selectors) is wrapped in one adapter module with feature detection, so a Zotero 9 breakage is a one-file fix
+- **Public APIs only**, where one exists: `Zotero.PreferencePanes.register`, `Zotero.Reader.registerEventListener` (for reader toolbar injection), `Zotero.Reader.getByTabID; everything internal (`_iframe`, DOM selectors) is wrapped in one adapter module with feature detection, so a Zotero 9 breakage is a one-file fix
 - No `localStorage`/`sessionStorage` (unsupported in Zotero plugins); ESM-friendly imports only (Zotero 8 removed legacy JSM patterns); standard promises only (Bluebird is gone in Z8)
 - CI smoke matrix: the latest patch release of the Zotero 7 line (pinned in `ci.yml`, bumped by hand — the oldest supported major) + the current stable major (Zotero 11 as of 2026-12), resolved live from Zotero's download redirect; a pre-release channel for upcoming betas is planned but not yet part of the matrix
 
