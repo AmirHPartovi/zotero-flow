@@ -1,4 +1,5 @@
 import type { PomodoroTimer } from "../core/timer";
+import { getString } from "../utils/locale";
 
 /**
  * Reading autopilot (FR-11 / #19, AUTO-SCROLL §2.4): the tie between
@@ -26,6 +27,15 @@ import type { PomodoroTimer } from "../core/timer";
  * manager's per-window UI), never the timer — starting or stopping
  * scrolling can never interrupt a session's timing.
  *
+ * #72 — the toggle never does nothing silently. `sync` reports what the
+ * follow could do (`AutopilotOutcome`), and `autopilotHint` turns the
+ * two quiet outcomes into the calm toast that names the reason (the
+ * pref observer shows it when the user turns autopilot on; engine
+ * events, tab events and startup stay quiet). A document that is
+ * already at its end says so on the pill's own status line, and the
+ * pill manager follows the engine on tab events too, so the newly
+ * active reader starts scrolling during a running focus interval.
+ *
  * Pure over the injected engine and host, so the acceptance suite
  * drives a ManualClock engine and a recorder host.
  */
@@ -52,33 +62,55 @@ export interface AutopilotOptions {
   host: AutopilotHost;
 }
 
+/**
+ * What the follow could do (#72) — `sync`'s answer. `disabled`: the
+ * pref is off. `following`: a running focus interval scrolls the active
+ * reader. `not-focusing`: the timer is idle, paused or on a break — the
+ * next focus interval starts the run. `no-reader`: a focus interval
+ * runs, but no reader tab is selected anywhere.
+ */
+export type AutopilotOutcome =
+  "disabled" | "following" | "not-focusing" | "no-reader";
+
 export interface Autopilot {
   /**
    * Apply the timer's current state now — called when the pref turns
    * on and at startup: a running focus interval starts scrolling, a
-   * break or idle pauses.
+   * break or idle pauses. Returns what the follow could do (#72).
    */
-  sync(): void;
+  sync(): AutopilotOutcome;
   /** Drop the engine subscription. */
   dispose(): void;
+}
+
+/**
+ * The calm toast for a follow that could not act (#72): the reason in
+ * words, or null when the run follows the timer or the pref is off.
+ */
+export function autopilotHint(outcome: AutopilotOutcome): {
+  title: string;
+  body: string;
+} | null {
+  switch (outcome) {
+    case "not-focusing":
+      return {
+        title: getString("autopilot-hint-title"),
+        body: getString("autopilot-hint-not-focusing"),
+      };
+    case "no-reader":
+      return {
+        title: getString("autopilot-hint-title"),
+        body: getString("autopilot-hint-no-reader"),
+      };
+    default:
+      return null;
+  }
 }
 
 /** Whether the engine is in a running focus interval right now. */
 function isFocusRunning(timer: PomodoroTimer): boolean {
   const { phase, status } = timer.getSnapshot();
   return phase === "focus" && status === "running";
-}
-
-/**
- * Follow the engine's current state: a running focus interval scrolls,
- * everything else (a paused timer, a break, idle) pauses.
- */
-function follow(timer: PomodoroTimer, host: AutopilotHost): void {
-  if (isFocusRunning(timer)) {
-    host.startActive();
-  } else {
-    host.pauseActive();
-  }
 }
 
 export function createAutopilot(options: AutopilotOptions): Autopilot {
@@ -88,33 +120,38 @@ export function createAutopilot(options: AutopilotOptions): Autopilot {
   // on the transition out of a running focus interval, never on a state.
   let wasFocusRunning = isFocusRunning(timer);
 
-  const onEngine = (): void => {
+  const onEngine = (): AutopilotOutcome => {
     const focusRunning = isFocusRunning(timer);
     const focusEnded = wasFocusRunning && !focusRunning;
     wasFocusRunning = focusRunning;
     if (disposed) {
-      return;
+      return "disabled";
     }
     // Rule 1 — a run that was live during the focus interval ends with
     // it, whatever the autopilot pref says.
     if (focusEnded) {
       host.pauseAll();
     }
-    // Rule 2 — the pref-gated follow. Interval boundaries and the
-    // timer's own pause / resume are the only triggers: nothing
-    // re-resumes mid-interval on its own, so a manual scroll pause wins
-    // until the engine moves.
-    if (host.isEnabled()) {
-      follow(timer, host);
+    // Rule 2 — the pref-gated follow. Interval boundaries, the timer's
+    // own pause / resume and the tab events that change the active
+    // reader (#72) are the triggers: nothing re-resumes mid-interval on
+    // its own, so a manual scroll pause wins until the engine moves.
+    if (!host.isEnabled()) {
+      return "disabled";
     }
+    if (!focusRunning) {
+      host.pauseActive();
+      return "not-focusing";
+    }
+    return host.startActive() ? "following" : "no-reader";
   };
 
   timer.on("phaseChange", onEngine);
   timer.on("statusChange", onEngine);
 
   return {
-    sync(): void {
-      onEngine();
+    sync(): AutopilotOutcome {
+      return onEngine();
     },
     dispose(): void {
       if (disposed) {

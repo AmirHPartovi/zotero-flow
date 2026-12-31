@@ -42,8 +42,10 @@ import {
   unregisterAllStatsPanels,
   unregisterStatsPanel,
 } from "./ui/stats-panel";
-import { createAutopilot } from "./scroller/autopilot";
+import { autopilotHint, createAutopilot } from "./scroller/autopilot";
 import { autopilotHost } from "./scroller/pill-manager";
+import { showFlowToast } from "./ui/toast";
+import { getPref } from "./store/prefs";
 import { config } from "../package.json";
 
 /** Disposer for the timer-pref observer (see onStartup). */
@@ -178,11 +180,28 @@ function onPrefsEvent(type: string, ev: { window: Window }): void {
   }
 }
 
-/** Re-sync the autopilot the moment its pref changes (FR-11 / #19). */
+/**
+ * Re-sync the autopilot the moment its pref changes (FR-11 / #19) — and
+ * when the follow could not act, say why (#72): the toggle (popover or
+ * pane) never does nothing silently. Only this path speaks; engine
+ * events, tab events and the startup sync follow quietly.
+ */
 function watchAutopilotPref(): () => void {
   const symbol = Zotero.Prefs.registerObserver(
     `${config.prefsPrefix}.autopilot`,
-    () => addon.api.autopilot?.sync(),
+    () => {
+      // The user's toast switch (FR-3) governs this toast too.
+      if (!getPref("toastNotifications")) {
+        return;
+      }
+      const hint = autopilotHint(addon.api.autopilot?.sync() ?? "disabled");
+      if (!hint) {
+        return;
+      }
+      for (const win of Zotero.getMainWindows()) {
+        showFlowToast({ win, title: hint.title, body: hint.body });
+      }
+    },
     true,
   );
   return () => {
