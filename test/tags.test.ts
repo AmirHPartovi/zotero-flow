@@ -523,6 +523,56 @@ describe("session tags (FR-9 / #14)", function () {
       }
     });
 
+    it("a suggestion press adopts the tag — no blur race closes the editor mid-press", async function () {
+      // The real pointer path: Gecko moves focus to the pressed row
+      // (pointerdown's default), the input blurs, the editor closes
+      // and empties the list — the row is detached before its click
+      // can land, so a suggestion only ever adopted by keystroke. The
+      // popover suppresses that default (the picker's rows solved the
+      // same race the same way): focus stays put and the click rides
+      // the command switch. The press is dispatched as a MouseEvent
+      // typed pointerdown — this base's synthetic PointerEvents are
+      // cancelable yet keep defaultPrevented false — the same vehicle
+      // the link suite drives the picker's rows with.
+      const sink = new TagSink();
+      const { host, timer, chip, popover } = build(sink);
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        clearChips(panel);
+        (panel.querySelector(".flow-tag-add") as HTMLElement).click();
+        await new Promise((resolve) => win.setTimeout(resolve, 30));
+        const input = panel.querySelector(
+          ".flow-tag-input",
+        ) as HTMLInputElement;
+        input.focus();
+        const row = panel.querySelector(
+          ".flow-tag-suggest:not(.flow-tag-manage)",
+        ) as HTMLElement;
+        const press = new win.MouseEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+        });
+        row.dispatchEvent(press);
+        assert.isTrue(
+          press.defaultPrevented,
+          "the press's default — the focus move — is suppressed",
+        );
+        assert.equal(
+          doc.activeElement,
+          input,
+          "the input keeps focus; the editor cannot blur-close mid-press",
+        );
+        row.click();
+        assert.deepEqual(sink.tags, ["Admin"], "the click adopted the tag");
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
     it("#66: a long recently used tail never pushes a palette tag out", async function () {
       const sink = new TagSink();
       sink.usedTags = Array.from({ length: 12 }, (_, i) => `used-${i + 1}`);
