@@ -57,7 +57,7 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 **Flow parity:** commitment mode for self-control.
 
 - Off by default; when ON, during **focus** intervals the skip and stop controls are disabled
-- Emergency exit exists (never trap the user): a "End session early" affordance appears on hover, requiring a **3-second press-and-hold"; the session is then logged with `broken: true`
+- Emergency exit exists (never trap the user): a "End session early" affordance appears on hover, requiring a **3-second press-and-hold**; the session is then logged with `broken: true`
 - Breaks are always skippable (matches pomodoro practice; Flow's commitment applies to focus)
 - The chip shows a lock glyph while active
 

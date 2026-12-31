@@ -1558,7 +1558,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       const fill = bar?.querySelector(".flow-goal-fill");
       if (bar && fill) {
         bar.setAttribute("aria-valuemin", "0");
-       .setAttribute("aria-valuemax", String(target));
+        bar.setAttribute("aria-valuemax", String(target));
         bar.setAttribute("aria-valuenow", String(done));
         (fill as HTMLElement).style.width = `${Math.round(fraction * 100)}%`;
       }
