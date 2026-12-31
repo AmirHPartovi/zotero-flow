@@ -8,6 +8,7 @@ import {
   setScrollSpeedFor,
 } from "../store/prefs";
 import { epubFlowModeOf, resolveViewDocument } from "./containers";
+import type { AutopilotOutcome } from "./autopilot";
 import type { ScrollerService } from "./scroller-service";
 import {
   createScrollPill,
@@ -24,14 +25,23 @@ import type { ScrollDirection, ScrollStatus } from "./controller";
  * bottom-center of that rect, exactly where §2.3 draws it, and the dock
  * clips it as it sinks behind the reader's bottom edge when collapsed.
  *
+ * Presence (#67): the auto-scroll tab sits in every open reader, with
+ * or without a Flow session — mounted collapsed (the §2.3 edge tab)
+ * when a reader tab is opened or selected, or when the window
+ * registers with a reader already open, and taken away when the reader
+ * closes or a non-reader tab is selected. No run starts with it and
+ * nothing scrolls before play; the idle tab runs no timer (§8) — tab
+ * events and the window's resize reposition it. The `scrollPillAutoShow`
+ * pref (default on) decides presence only.
+ *
  * Activation (§2.1): the `shortcutScroll` keyset key and the
  * reader-toolbar button (registered by `reader-toolbar.ts`) both land
- * in `toggleScrollForWindow` / `toggleScrollForTab`. While a pill is
- * open, a 250 ms sync keeps it honest with the engine (it catches the
- * end-of-run drop and repositions on sidebar/pane resizes) and stops
- * the moment the pill closes — zero timers while idle (§8). While a
- * run is live, `Alt+↑/↓` steps the speed ±5 and `Alt+←/→` flips the
- * direction — one capture-phase listener on the main window, inert
+ * in `toggleScrollForWindow` / `toggleScrollForTab`. While a run is
+ * live, a 250 ms sync keeps the pill honest with the engine (it catches
+ * the end-of-run drop and repositions on sidebar/pane resizes) and
+ * stops when nothing is left to track — zero timers while idle (§8).
+ * While a run is live, `Alt+↑/↓` steps the speed ±5 and `Alt+←/→` flips
+ * the direction — one capture-phase listener on the main window, inert
  * unless this window has a live run (keyboard events from the reader
  * iframe reach the chrome window in the same process).
  *
@@ -54,6 +64,16 @@ const SYNC_MS = 250;
 
 /** The px/s step for the Alt+↑/↓ speed keys (§2.1). */
 const SPEED_KEY_STEP = 5;
+
+/**
+ * How long an unavailable pill keeps retrying container detection
+ * (#72): a reader whose document is still loading (pdf.js rendering,
+ * a snapshot settling) has no scroll container yet, and the generic
+ * "not available" state used to give up for good. Bounded, so an idle
+ * pill never polls (§8): the retries stop after this long and the
+ * pill waits for the next command.
+ */
+const LOAD_RETRY_MS = 4000;
 
 /** A plain rect — production copies the iframe's numbers into it. */
 export interface ReaderRect {
@@ -85,6 +105,17 @@ export interface WindowScrollUIOptions {
   resolveFlowMode?: (tabID: string) => string | undefined;
   /** The sync cadence (default 250 ms; the suite shortens it). */
   syncMs?: number;
+  /** The container-retry budget for a loading document (#72; default 4 s). */
+  retryMs?: number;
+  /**
+   * The autopilot's follow command (#72 — production:
+   * `addon.api.autopilot.sync()`): run after the tab event that makes
+   * a reader active, so a running focus interval starts scrolling the
+   * newly active reader instead of waiting for the next engine event.
+   * The pref decides inside the follow; the tab left behind stays
+   * paused. Absent (the suite) the tab events only pause and unmount.
+   */
+  follow?: () => void;
 }
 
 export interface WindowScrollUI {
@@ -108,6 +139,12 @@ export interface WindowScrollUI {
   pauseAllRuns(): void;
   /** The pill's tab, while one is mounted (tests read it). */
   activePillTab(): string | null;
+  /**
+   * #67: mount the auto-scroll tab on the window's active reader when
+   * no pill is mounted (the window-registration path; tab events do it
+   * themselves).
+   */
+  autoMountActive(): void;
   /** Drop the pill, listeners and timers (unload / shutdown path). */
   destroy(): void;
 }
@@ -123,6 +160,8 @@ export function createWindowScrollUI(
     resolveReaderType = defaultResolveReaderType,
     resolveFlowMode = defaultResolveFlowMode,
     syncMs = SYNC_MS,
+    retryMs = LOAD_RETRY_MS,
+    follow,
   } = options;
   const doc = win.document;
 
@@ -134,6 +173,23 @@ export function createWindowScrollUI(
   let unavailableReason: PillUnavailableReason | null = null;
   /** The mounted run was paused by the focus timer ending (FR-11). */
   let pausedByTimer = false;
+  /**
+   * Container retries left for a generically unavailable pill (#72);
+   * zero once the bounded wait is over.
+   */
+  let retryTicks = 0;
+  /**
+   * #67: the reader the auto-scroll tab is waiting for — its document
+   * is still loading, so there is nothing to scroll yet. The wait is
+   * bounded (`retryTicks`) and polls nothing once it is over.
+   */
+  let awaitingTab: string | null = null;
+  /**
+   * #67: this mount has seen a run. With no controller, a mount that
+   * ran renders the end state ("Reached the end"); one that never did
+   * is simply idle — the auto-mounted tab before its first play.
+   */
+  let sawRun = false;
 
   /** The pill's host — every command lands on this window's tab. */
   function host(): ScrollPillHost {
@@ -145,12 +201,17 @@ export function createWindowScrollUI(
         }
         const status = service.getStatus(currentTab);
         if (status !== null) {
+          sawRun = true;
           return status;
         }
         // No controller: the run either completed (the service dropped
-        // it at the document edge) or the reader is gone. The reader's
-        // own rect tells them apart — §2.3's end state vs unmount.
-        return resolveReaderRect(win, currentTab) ? "ended" : null;
+        // it at the document edge), nothing ever ran on this mount
+        // (#67's idle tab), or the reader is gone. The reader's own
+        // rect tells "gone" apart — §2.3's end state vs idle vs unmount.
+        if (!resolveReaderRect(win, currentTab)) {
+          return null;
+        }
+        return sawRun ? "ended" : null;
       },
       getSpeed(): number {
         return (
@@ -175,10 +236,14 @@ export function createWindowScrollUI(
         // #47: a fresh controller (the play after the document edge) is
         // seeded with the reader type's remembered speed, never the
         // global default.
-        return service.toggle(
+        const result = service.toggle(
           currentTab,
           getScrollSpeedFor(resolveReaderType(currentTab)),
         );
+        // The idle tab (#67) runs no sync; a live run needs its honesty
+        // tick — the play that starts one brings it back.
+        ensureSync();
+        return result;
       },
       close(): void {
         service.stop(currentTab);
@@ -210,6 +275,16 @@ export function createWindowScrollUI(
     tabID = null;
     unavailableReason = null;
     pausedByTimer = false;
+    retryTicks = 0;
+    awaitingTab = null;
+    sawRun = false;
+  }
+
+  /** Start the honesty tick if none runs (a run or a wait needs it). */
+  function ensureSync(): void {
+    if (syncHandle === null && !destroyed) {
+      syncHandle = win.setInterval(sync, syncMs);
+    }
   }
 
   /**
@@ -241,12 +316,51 @@ export function createWindowScrollUI(
     if (status !== null) {
       return status;
     }
-    return resolveReaderRect(win, forTab) ? "ended" : null;
+    return resolveReaderRect(win, forTab) ? (sawRun ? "ended" : "idle") : null;
+  }
+
+  /**
+   * #67: the bounded wait for a reader whose document is still loading
+   * — the auto-scroll tab appears the moment the container exists, and
+   * the wait stops (timer included) after the budget.
+   */
+  function syncAwaitedTab(): void {
+    if (awaitingTab === null) {
+      return;
+    }
+    if (
+      service.canScroll(awaitingTab) &&
+      resolveActiveTabID(win) === awaitingTab &&
+      getPref("scrollPillAutoShow")
+    ) {
+      const ready = awaitingTab;
+      awaitingTab = null;
+      stopSync();
+      mountIdle(ready);
+      return;
+    }
+    retryTicks -= 1;
+    if (retryTicks <= 0) {
+      awaitingTab = null;
+      stopSync();
+    }
+  }
+
+  /** Stop the honesty tick (nothing left to track). */
+  function stopSync(): void {
+    if (syncHandle !== null) {
+      win.clearInterval(syncHandle);
+      syncHandle = null;
+    }
   }
 
   /** The 250 ms honesty tick: render, reposition, unmount when gone. */
   function sync(): void {
-    if (!pill || !tabID || destroyed) {
+    if (destroyed) {
+      return;
+    }
+    if (!pill || !tabID) {
+      syncAwaitedTab();
       return;
     }
     // §3.1/§3.4 (no cross-tab scrolling): the pill belongs to the selected
@@ -259,13 +373,22 @@ export function createWindowScrollUI(
       return;
     }
     if (pill.root.getAttribute("data-flow-pill-state") === "unavailable") {
-      // A reader without a scroll container has nothing to track —
-      // the pill waits for close or the next toggle. A paginated EPUB
-      // is the one case with a known way out (#18): the moment the
-      // reader switches to Scrolled, the container appears and the
-      // command that opened the pill completes itself.
-      if (unavailableReason === "paginated" && service.start(tabID)) {
+      // A reader without a scroll container has nothing to track. Two
+      // ways out, both "the container appeared, so the command that
+      // opened the pill completes itself": a paginated EPUB switched to
+      // Scrolled (#18 — watched for as long as the pill is open), and a
+      // document that was still loading (#72 — retried for a bounded
+      // time, then the pill waits for close or the next toggle).
+      if (service.start(tabID)) {
         openPill(tabID);
+        return;
+      }
+      if (unavailableReason !== "paginated" && retryTicks > 0) {
+        retryTicks -= 1;
+        if (retryTicks === 0) {
+          win.clearInterval(syncHandle!);
+          syncHandle = null;
+        }
       }
       return;
     }
@@ -323,6 +446,7 @@ export function createWindowScrollUI(
     }
     closePill();
     tabID = forTab;
+    sawRun = true;
     const readerType = resolveReaderType(forTab);
     const speed = getScrollSpeedFor(readerType);
     const started = service.start(forTab);
@@ -351,11 +475,84 @@ export function createWindowScrollUI(
     doc.documentElement!.appendChild(pill.root);
     position();
     pill.sync();
-    // An unavailable reader has nothing to sync — the pill idles until
-    // its close (or the next toggle) collects it — unless the cause is
-    // a paginated EPUB, whose sync watches for the switch to Scrolled.
+    // An unavailable reader has nothing to track. A paginated EPUB
+    // keeps its sync for as long as the pill is open (it watches for
+    // the switch to Scrolled); a generically unavailable reader — most
+    // likely still loading — retries for a bounded time only (#72),
+    // then the pill idles until its close (or the next toggle).
     if (started || unavailableReason !== null) {
-      syncHandle = win.setInterval(sync, syncMs);
+      ensureSync();
+    } else {
+      retryTicks = Math.max(1, Math.ceil(retryMs / syncMs));
+      ensureSync();
+    }
+  }
+
+  /**
+   * #67: mount the auto-scroll tab on a reader — present in every open
+   * reader, with or without a Flow session. The tab is the collapsed
+   * edge tab: presence, not intrusion. No run starts, nothing scrolls,
+   * and no timer runs while it idles (§8) — tab events and the window's
+   * resize reposition it, and play starts the honesty tick. A reader
+   * with nothing to scroll shows no tab; one whose document is still
+   * loading is waited for, boundedly (`syncAwaitedTab`).
+   */
+  function autoMount(forTab: string): void {
+    if (destroyed || pill || !getPref("scrollPillAutoShow")) {
+      return;
+    }
+    if (!resolveReaderRect(win, forTab)) {
+      return; // no reader on screen
+    }
+    if (!service.canScroll(forTab)) {
+      if (resolveFlowMode(forTab) === "paginated") {
+        return; // the known non-scrollable state — no tab
+      }
+      if (awaitingTab === forTab) {
+        return;
+      }
+      awaitingTab = forTab;
+      retryTicks = Math.max(1, Math.ceil(retryMs / syncMs));
+      ensureSync();
+      return;
+    }
+    mountIdle(forTab);
+  }
+
+  /** Mount the idle, collapsed tab on a reader that can scroll (#67). */
+  function mountIdle(forTab: string): void {
+    closePill();
+    tabID = forTab;
+    pill = createScrollPill({
+      doc,
+      host: host(),
+      presets: getScrollPresets(),
+      resumeKey: resumeKeyHint(),
+      // Always the edge tab: the remembered raise/collapse choice
+      // (`scrollPillCollapsed`) is how the shortcut opens the island,
+      // and a raised island in every reader would be the intrusion the
+      // "tab" wording avoids. Raising it writes the choice back as
+      // before.
+      collapsed: true,
+      onCollapseChange: (collapsed) =>
+        setPref("scrollPillCollapsed", collapsed),
+    });
+    doc.documentElement!.appendChild(pill.root);
+    position();
+    pill.sync();
+    // A run that is already live on this tab (API-started, or left
+    // paused by an earlier switch) is something to track: the honesty
+    // tick comes back for it.
+    if (service.getStatus(forTab) !== null) {
+      ensureSync();
+    }
+  }
+
+  /** #67: the active reader's tab, if the window shows none yet. */
+  function autoMountActive(): void {
+    const active = resolveActiveTabID(win);
+    if (active !== null) {
+      autoMount(active);
     }
   }
 
@@ -383,24 +580,35 @@ export function createWindowScrollUI(
    * `select` with another tab selected pauses this reader's run and
    * unmounts the pill at once (the 250 ms sync stays as the fallback);
    * `close` of a reader tab drops its controller and watcher eagerly
-   * instead of waiting for the next sweep.
+   * instead of waiting for the next sweep. #72: the events that make a
+   * reader active — `select`, and `load` once Zotero's reader finished
+   * loading a tab selected while still loading — also trigger the
+   * autopilot's follow, so the newly active reader starts scrolling
+   * during a running focus interval instead of waiting for the next
+   * engine event.
    */
   function handleTabEvent(event: string, ids: readonly string[]): void {
     if (destroyed) {
       return;
     }
-    if (event === "select") {
-      // No cross-tab scrolling: everything but the newly selected tab
-      // pauses (a controller without a pill is one left paused by an
-      // earlier switch — pausing it again is a no-op).
-      for (const live of service.liveTabs()) {
-        if (!ids.includes(live)) {
-          service.pause(live);
+    if (event === "select" || event === "add" || event === "load") {
+      if (event === "select") {
+        // No cross-tab scrolling: everything but the newly selected tab
+        // pauses (a controller without a pill is one left paused by an
+        // earlier switch — pausing it again is a no-op).
+        for (const live of service.liveTabs()) {
+          if (!ids.includes(live)) {
+            service.pause(live);
+          }
+        }
+        if (pill && tabID && !ids.includes(tabID)) {
+          closePill();
         }
       }
-      if (pill && tabID && !ids.includes(tabID)) {
-        closePill();
-      }
+      follow?.();
+      // #67: the tab is present in every open reader — the newly
+      // active one included, when the follow did not already open it.
+      autoMountActive();
       return;
     }
     if (event === "close") {
@@ -424,9 +632,10 @@ export function createWindowScrollUI(
   /**
    * The autopilot's follow command (#19): a running focus interval
    * scrolls the active reader. A pill already open on it resumes if
-   * paused; otherwise the pill opens (and the run starts) there. A
-   * reader without a scroll container mounts the unavailable pill, which
-   * the next sync leaves alone.
+   * paused, or plays if nothing runs there yet; otherwise the pill
+   * opens (and the run starts) there. A reader without a scroll
+   * container mounts the unavailable pill, which retries the container
+   * for a bounded time (#72) and then waits.
    */
   function startActive(): boolean {
     if (destroyed) {
@@ -437,8 +646,13 @@ export function createWindowScrollUI(
       return false;
     }
     if (pill && tabID === active) {
-      if (service.getStatus(active) === "paused") {
+      const status = service.getStatus(active);
+      if (status === "paused") {
         service.resume(active);
+      } else if (status === null) {
+        // Idle (no run yet) or unavailable (a loading document): play
+        // retries the container and starts the run when it is there.
+        toggleTab(active);
       }
       pausedByTimer = false;
       pill.sync();
@@ -488,6 +702,7 @@ export function createWindowScrollUI(
     startActive,
     pauseActive,
     pauseAllRuns,
+    autoMountActive,
     activePillTab: () => tabID,
     destroy(): void {
       if (destroyed) {
@@ -698,8 +913,16 @@ export function registerScrollUI(win: _ZoteroTypes.MainWindow): void {
     ztoolkit.log("Scroll engine missing; skipping scroll UI registration.");
     return;
   }
-  _windows.set(win, createWindowScrollUI({ win, service }));
+  const follow = (): AutopilotOutcome =>
+    addon.api.autopilot?.sync() ?? "disabled";
+  _windows.set(win, createWindowScrollUI({ win, service, follow }));
   ensureTabObserver();
+  // #72: the window registers after the autopilot's startup sync (the
+  // usual order), so a focus interval that is already running must
+  // follow here — the startup sync found no window to scroll. #67: a
+  // reader already open at startup gets its tab.
+  follow();
+  _windows.get(win)?.autoMountActive();
 }
 
 /** The shortcutScroll keyset action + the reader-toolbar button. */
