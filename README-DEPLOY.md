@@ -9,7 +9,7 @@ This directory is the static, dependency-free website for Zotero Flow. It is int
 - `install/` — XPI installation and troubleshooting instructions.
 - `privacy/` — local data and privacy explanation.
 - `assets/` — local CSS, JavaScript, SVG branding and the 1200×630 social preview card.
-- `robots.txt` and `sitemap.xml` — crawl instructions and canonical public URLs.
+- `robots.txt`, `sitemap.xml` and `sitemap-pages.xml` — crawl instructions and canonical public URLs. The renamed sitemap is the preferred Search Console submission; `sitemap.xml` remains as a compatibility copy.
 - `404.html` — helpful, non-indexable not-found page.
 
 The site intentionally uses no framework, build step, external font, analytics script, CDN or remote image. It can be served as static files. `assets/site.js` provides only the mobile navigation and browser-only interface demonstrations; it does not connect to Zotero or access user documents.
@@ -35,9 +35,9 @@ GitHub Pages branch publishing deploys the current contents of the configured so
 
 ## SEO operations after publishing
 
-1. Confirm that the public home page, guide pages, `robots.txt`, and `sitemap.xml` return successfully over HTTPS.
+1. Confirm that the public home page, guide pages, `robots.txt`, `sitemap.xml`, and `sitemap-pages.xml` return successfully over HTTPS.
 2. In Google Search Console, add the exact URL-prefix property `https://amirhpartovi.github.io/zotero-flow/` (or a Domain property if you control and verify a suitable domain). Complete one of Google’s offered ownership-verification methods. No verification token is committed to this repository.
-3. Submit `https://amirhpartovi.github.io/zotero-flow/sitemap.xml` in Search Console’s Sitemaps report. A submitted sitemap is a discovery hint, not a guarantee of crawling or indexing.
+3. Submit `https://amirhpartovi.github.io/zotero-flow/sitemap-pages.xml` in Search Console’s Sitemaps report. This renamed copy is provided as an alternate endpoint for diagnosis; `sitemap.xml` is retained unchanged. A submitted sitemap is a discovery hint, not a guarantee of crawling or indexing.
 4. Use URL Inspection to request indexing for the homepage and the two main guides after confirming their canonical URLs. Review Page indexing and Core Web Vitals reports as Search Console collects data.
 5. Keep the product copy, supported-reader caveats and release links in sync with the shipped code. Prefer useful, original guidance and genuine references over keyword repetition or thin pages.
 
@@ -54,4 +54,4 @@ The public pages describe the repository’s implemented behavior as of 31 Decem
 
 ## Maintenance
 
-When a page changes, update its `lastmod` in `sitemap.xml`. Add only canonical, indexable pages to the sitemap; keep `404.html` out of it. Keep all page titles, meta descriptions, canonical URLs and Open Graph URLs aligned. Update the social card when the brand or primary positioning changes.
+When a page changes, update its `lastmod` in both `sitemap.xml` and `sitemap-pages.xml`. Keep their URL sets identical, add only canonical, indexable pages, and keep `404.html` out of both. Keep all page titles, meta descriptions, canonical URLs and Open Graph URLs aligned. Update the social card when the brand or primary positioning changes.
