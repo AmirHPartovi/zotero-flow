@@ -395,7 +395,7 @@ export function createSoundscapeUI(options: {
 
   view.addEventListener("click", (event) => {
     // Only the tile toggles — slider clicks must never toggle.
-    const tile = (event.target as Element).closest("flow-mixer-tile");
+    const tile = (event.target as Element).closest(".flow-mixer-tile");
     const id = tile?.getAttribute("data-flow-sound");
     if (tile && id) {
       toggleSound(id);
