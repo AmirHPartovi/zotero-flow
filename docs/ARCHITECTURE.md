@@ -167,7 +167,7 @@ Titles/names are frozen into the record so the log survives item deletion. Aggre
 ## 5. Compatibility strategy
 
 - Manifest: `"strict_min_version": "7.0"`, `"strict_max_version": "11.*"` — mirrors how actively maintained plugins ride Zotero's rapid major-release cadence. The policy: the ceiling is the newest major verified by the CI smoke matrix, and it is bumped with each release after the matrix goes green.
-- **Public APIs only**, where one exists: `Zotero.PreferencePanes.register`, `Zotero.Reader.registerEventListener` (for reader toolbar injection), `Zotero.Reader.getByTabID; everything internal (`_iframe`, DOM selectors) is wrapped in one adapter module with feature detection, so a Zotero 9 breakage is a one-file fix
+- **Public APIs only**, where one exists: `Zotero.PreferencePanes.register`, `Zotero.Reader.registerEventListener` (for reader toolbar injection), `Zotero.Reader.getByTabID`; everything internal (`_iframe`, DOM selectors) is wrapped in one adapter module with feature detection, so a Zotero 9 breakage is a one-file fix
 - No `localStorage`/`sessionStorage` (unsupported in Zotero plugins); ESM-friendly imports only (Zotero 8 removed legacy JSM patterns); standard promises only (Bluebird is gone in Z8)
 - CI smoke matrix: the latest patch release of the Zotero 7 line (pinned in `ci.yml`, bumped by hand — the oldest supported major) + the current stable major (Zotero 11 as of 2026-12), resolved live from Zotero's download redirect; a pre-release channel for upcoming betas is planned but not yet part of the matrix
 
