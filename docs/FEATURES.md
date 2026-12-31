@@ -57,7 +57,7 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 **Flow parity:** commitment mode for self-control.
 
 - Off by default; when ON, during **focus** intervals the skip and stop controls are disabled
-- Emergency exit exists (never trap the user): a "End session early" affordance appears on hover, requiring a **3-second press-and-hold**; the session is then logged with `broken: true`
+- Emergency exit exists (never trap the user): a "End session early" affordance appears on hover, requiring a **3-second press-and-hold"; the session is then logged with `broken: true`
 - Breaks are always skippable (matches pomodoro practice; Flow's commitment applies to focus)
 - The chip shows a lock glyph while active
 
@@ -137,7 +137,7 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 - Per-collection and per-item tables with spark bars (top 10, "show all")
 - Opens from the popover ("View statistics") and the Tools menu
 
-**Implementation (#20, landed):** the ranges are trailing day-windows on the FR-6 day boundary; the chart shows the day's hours for Today, 7 / 30 day bars for Week / Month and monthly bars for All; a session with several tags splits its minutes evenly between them so the bars always add up to the log. The heatmap (12 weeks, day totals equal to the goal's daily aggregates, cells lit by quarters of the daily goal) and the two tables (share of the range, spark bars, top 10 + "Show All", an item row opening its item) landed with #21; export is #22.
+**Implementation (#20, landed):** the ranges are trailing day-windows on the FR-6 day boundary; the chart shows the day's hours for Today, 7 / 30 day bars for Week / Month and monthly bars for All; a session with several tags splits its minutes evenly between them so the bars always add up to the log. The heatmap (12 weeks, day totals equal to the goal's daily aggregates, cells lit by quarters of the daily goal) and the two tables (share of the range, spark bars, top 10 + "Show all", an item row opening its item) landed with #21; export is #22.
 
 ## FR-13 Export & backup
 
