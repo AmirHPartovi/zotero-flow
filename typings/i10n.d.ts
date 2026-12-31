@@ -245,6 +245,7 @@ export type FluentMessageId =
   | 'stats-kpi-sessions'
   | 'stats-kpi-streak'
   | 'stats-legend-label'
+  | 'stats-legend-no-tags'
   | 'stats-load-failed'
   | 'stats-menu-label'
   | 'stats-minutes-of-goal'

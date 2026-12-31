@@ -44,6 +44,7 @@ goal-streak = { $count }-day streak
 goal-progress-minutes = { $done } of { $total } min today
 goal-progress-sessions = { $done } of { $total } sessions today
 
+
 # Interval-end notifications (FR-3) — toast + system notification
 toast-title-focus-end = Focus complete
 toast-body-focus-end = Nice work. Take a break.
@@ -195,6 +196,7 @@ stats-chart-day = Focus by day, colored by tag
 stats-chart-month = Focus by month, colored by tag
 stats-legend-label = Tags
 stats-untagged = Untagged
+stats-legend-no-tags = No tagged sessions in this range.
 stats-empty-first-run = No sessions yet. Your first focus is one click away.
 stats-empty-range = No focus in this range.
 stats-unavailable = The session log is unavailable.
