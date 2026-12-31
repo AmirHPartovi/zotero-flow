@@ -116,11 +116,11 @@ def validate_page(page: Path, index: int) -> tuple[str, str]:
         fail(f"{rel}: missing html lang")
     if len(title) < 20 or len(title) > 75:
         fail(f"{rel}: title length {len(title)} outside 20–75: {title}")
-    if len(description) < 70 or len(description) > 180:
+    if page.name != "404.html" and (len(description) < 70 or len(description) > 180):
         fail(f"{rel}: description length {len(description)} outside 70–180")
     if parser.h1_count != 1:
         fail(f"{rel}: expected exactly one H1, found {parser.h1_count}")
-    if not parser.canonical.startswith("https://amirhpartovi.github.io/zotero-flow/"):
+    if page.name != "404.html" and not parser.canonical.startswith("https://amirhpartovi.github.io/zotero-flow/"):
         fail(f"{rel}: missing or unexpected canonical URL")
     if page.name != "404.html" and not parser.json_ld:
         fail(f"{rel}: missing structured data")

@@ -8,7 +8,7 @@ This directory is the static, dependency-free website for Zotero Flow. It is int
 - `guides/` — focused, original guides for Zotero auto-scroll and Pomodoro research workflows.
 - `install/` — XPI installation and troubleshooting instructions.
 - `privacy/` — local data and privacy explanation.
-- `assets/` — local CSS, JavaScript, SVG branding and the 1200×630 social preview image.
+- `assets/` — local CSS, JavaScript, SVG branding and the 1200×630 social preview card.
 - `robots.txt` and `sitemap.xml` — crawl instructions and canonical public URLs.
 - `404.html` — helpful, non-indexable not-found page.
 
