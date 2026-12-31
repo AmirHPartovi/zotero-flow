@@ -447,10 +447,12 @@ describe("session tags (FR-9 / #14)", function () {
       }
     }
 
+    // The manage row (".flow-tag-manage", #65) rides the same list — a
+    // suggestion-row count never includes it.
     const suggestionLabels = (panel: HTMLElement): (string | null)[] =>
-      [...panel.querySelectorAll(".flow-tag-suggest")].map(
-        (row) => row.textContent,
-      );
+      [
+        ...panel.querySelectorAll(".flow-tag-suggest:not(.flow-tag-manage)"),
+      ].map((row) => row.textContent);
 
     it("suggestions surface the item's tags first, then the palette, then recently used", async function () {
       const sink = new TagSink();

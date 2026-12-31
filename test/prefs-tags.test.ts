@@ -327,6 +327,9 @@ describe("the pane's Session tags section (FR-9 / #65)", function () {
     } finally {
       ui.host.remove();
     }
+    // The first half of the case deleted Admin from the palette — the
+    // second mount starts from the shipped palette again.
+    setPref("tagColors", DEFAULT_TAG_COLORS_JSON);
     const kept = mount({ admin: 4 }, { remove: false });
     try {
       kept.button('[data-flow-tag-row="Admin"] .flow-tag-delete').click();
@@ -368,15 +371,15 @@ describe("the pane's Session tags section (FR-9 / #65)", function () {
       const renamed = await service.listAll();
       assert.deepEqual(
         renamed.map((item) => item.tags),
-        [["Proofreading"], ["Proofreading"], ["Writing"]],
-        "both spellings became one chip",
+        [["Reading", "Proofreading"], ["Proofreading"], ["Writing"]],
+        "both spellings became one chip — Reading stays",
       );
 
       assert.equal(await service.removeTag("proofreading"), 2);
       const removed = await service.listAll();
       assert.deepEqual(
         removed.map((item) => item.tags),
-        [[], [], ["Writing"]],
+        [["Reading"], [], ["Writing"]],
         "the other tags stay",
       );
       assert.equal(await service.removeTag("Proofreading"), 0, "idempotent");
