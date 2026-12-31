@@ -53,27 +53,29 @@ Rules: **one accent per state.** During a focus interval the only saturated colo
 | Short/long break | live `mm:ss` | teal / violet |
 | Commitment lock | small lock glyph appended | inherits |
 
-Click → popover. The chip never exceeds 92 px (hours shown as `1:04:33` → truncates to `1:04`).
+Click → popover. The chip never exceeds 92 px (hours shown as `1:04:33` → truncates to `1:04`). The lock glyph is an indicator only (#71): it follows the *engaged lock* — a focus interval locked at its start keeps the glyph until it ends, even if commitment mode is switched off meanwhile — and the switch itself lives on the popover header (§2.2 item 1).
 
 ### 2.2 Timer popover
 
 Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→bottom:
 
-1. Header: interval label ("FOCUS SESSION") + history (session log) + gear (preferences) + close
+1. Header: the **commitment toggle** (#71 — a 24 px ghost button beside the title: closed lock while commitment mode is on, open lock while it is off; `aria-pressed` mirrors the `commitmentMode` pref, the label and tooltip name the state in words so it is never conveyed by the icon alone; it takes the accent only while a lock is engaged) + interval label ("FOCUS SESSION") + history (session log) + gear (preferences) + close. One lock on the popover, not two; the Behavior pane's checkbox and this toggle are two views of the same pref
 2. **Task row**: 32 px input, auto-filled with the active item title ("A Survey on Flip Distance"), caret opens item picker; free-text allowed. Beneath it, the session's **tag chips** (FR-9): a color dot + name per tag, an add-tag editor whose suggestions surface the linked item's own tags first, then recently used ones
-3. **Progress ring**: 120 px, 8 px stroke; track `--flow-border`; arc in the state accent; countdown centered (40 px tabular); label under the time ("focus · 3 of 4")
+3. **Progress ring**: 120 px, 8 px stroke; track `--flow-border`; arc in the state accent; countdown centered (40 px tabular); label under the time ("focus · 3 of 4"). **Beside the ring** (right in LTR, mirrored in RTL — #73): today's tally — the day's completed focus sessions as a large tabular number (28 px / 600) with a small "today" caption, and the day's focus time beneath in the dashboard's format (`45m`, `1h 20m`); at 200 % text scale it wraps under the ring instead of clipping
 4. **Session dots**: cycle-length dots, 8 px, 18 px apart; completed = filled accent; current = pulsing outline; future = border only
-5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment — replaced by the dimmed "End session early" hold button, which lights up on hover/focus and completes only a 3-second press-and-hold)
+5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment — replaced by the dimmed "End session early" hold button, which lights up on hover/focus and completes only a 3-second press-and-hold). The lock is engaged **per focus interval** (#71): switching commitment mode off mid-interval shows the open lock on the header but leaves the engaged lock in place until the interval ends — the hold stays the only early exit, exactly as if the pref had stayed on; switching it on during an unlocked focus interval locks that interval at once; on a break or while idle the pref simply applies from the next focus interval
 6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link — the streak label and goal bar landed (#11, refreshed on open and interval ends; the statistics link is P4)
-7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise) + mixer chevron
+7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise) + the **metronome** and **mute-all** toggles (#69) + mixer chevron. The metronome is pressed while its pref is on and takes the accent only while it really ticks (a running focus interval); mute-all swaps its glyph to the struck-through speaker and dims every other strip toggle, so silence is legible without sound
 
 Keyboard: `Space` pause/resume · `→` skip (inert while the commitment lock is on — item 5) · `Esc` close. Focus trap inside the popover.
 
 ### 2.3 Reader scroll pill
 
+**Presence (#67):** the edge tab below sits in every open reader, with or without a Flow session — mounted collapsed when a reader opens or is selected, moved to the newly selected reader, removed when the reader closes or a non-reader tab is selected. It is the unobtrusive default: a dot and a chevron-up at the bottom-center edge; one press raises the island, play scrolls. The pane's "Show the auto-scroll tab in every reader" (default on) switches presence off; a reader with nothing to scroll shows no tab.
+
 **The island**: a 40 px pill floating bottom-center of the reader, inside a dock clipped to the reader's on-screen rect. Drag-to-reposition vertically, auto-fades to 60 % after 3 s idle, full opacity on hover. Contents, left → right (see wireframe): play/pause round button (26 px, filled accent) · a − / + stepper around the live "16 px/s" readout (a press steps ±1 px/s, a held press repeats; the step past either end of the 1–200 range is disabled) · the speed slider (1–200 px/s — a 3 px track with the accent fill and a 12 px dot; the wheel adjusts ±1) · the preset chips 4 / 16 / 64 (Slow / Steady / Brisk, the configured `scrollPresets`; the chip matching the speed is lit) · the direction flip · **collapse** (chevron-down) · close.
 
-A status line floats beneath the island: "Paused — Ctrl+Alt+S to resume", "Paused with the focus timer — … to resume" (FR-11's tie), "Reached the end", "Autopilot · following the timer" (FR-11 on), or "Auto-scroll not available here".
+A status line floats beneath the island: "Paused — Ctrl+Alt+S to resume", "Paused with the focus timer — … to resume" (FR-11's tie), "Reached the end — scroll up to restart", "Autopilot · following the timer" (FR-11 on), or "Auto-scroll not available here".
 
 **The edge (collapsed):** the collapse button sinks the island behind the reader's bottom edge (a 220 ms slide, instant under reduced motion) and leaves a small tab at the bottom-center edge — the island's rim, a dot (filled while scrolling, hollow when paused) and a chevron-up. One press on the tab raises the island; the scroll itself is untouched by either. The choice is remembered (`scrollPillCollapsed`). A reader with nothing to scroll never collapses — its notice must be read. A pane narrower than the island sheds the slider first, then the chips; the stepper always stays.
 
@@ -103,7 +105,7 @@ Implementation notes (#20): the dashboard is a window-level overlay (~760 px, `a
 
 ### 2.7 Preference pane
 
-Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metronome, soundscapes, master) · **Auto-scroll** (default speed, presets, autopilot toggle) · **Behavior** (commitment default, daily goal — mode, minutes/sessions, day start — notifications, window-title countdown) · **Session tags** (one row per tag — color swatch, name, rename, delete — plus an add row; #65) · **Data** (folder link, export/import). Standard Zotero pane styling; our tokens only for the accent.
+Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metronome, soundscapes, master) · **Auto-scroll** (default speed, presets, the always-there tab checkbox — #67, autopilot toggle) · **Behavior** (commitment default, daily goal — mode, minutes/sessions, day start — notifications, window-title countdown) · **Session tags** (one row per tag — color swatch, name, rename, delete — plus an add row; #65) · **Data** (folder link, export/import). Standard Zotero pane styling; our tokens only for the accent.
 
 Implementation notes (#65, the Session tags section): every tag has a color — the one picked on its swatch, or an automatic one assigned the moment a new tag is typed anywhere (the popover's editor, the log's edit form). Renaming offers to rename the tag on past sessions too; deleting offers to remove it from them, and never deletes a session. The popover's tag editor ends with "Manage tags…", the door into this section.
 
