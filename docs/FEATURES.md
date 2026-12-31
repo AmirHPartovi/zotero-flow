@@ -103,6 +103,8 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 
 - Tags per session with a color dot each (default palette: Reading, Writing, Review, Admin)
 - Suggestions surfaced from the linked item's tags, then the tag palette (every configured tag, so the first tag is one click — #66), then recently used tags
+- **Tag management (#65):** a Session tags section in preferences — add, rename, delete and recolor tags with a native color picker; renaming or deleting may also update past sessions (asked first), and a delete never deletes a session. The popover's tag editor ends with "Manage tags…"
+- **Every tag has a color (#65):** a new tag gets an automatic color the moment it is typed, and one resolver colors the chips, the log and the chart
 - Tags drive statistics color-coding (FR-12)
 
 **Acceptance:** a session tagged "Review" contributes a teal segment to the chart's bar.
@@ -135,7 +137,7 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 - Per-collection and per-item tables with spark bars (top 10, "show all")
 - Opens from the popover ("View statistics") and the Tools menu
 
-**Implementation (#20, landed):** the ranges are trailing day-windows on the FR-6 day boundary; the chart shows the day's hours for Today, 7 / 30 day bars for Week / Month and monthly bars for All; a session with several tags splits its minutes evenly between them so the bars always add up to the log. The heatmap (12 weeks, day totals equal to the goal's daily aggregates, cells lit by quarters of the daily goal) and the two tables (share of the range, spark bars, top 10 + "Show all", an item row opening its item) landed with #21; export is #22.
+**Implementation (#20, landed):** the ranges are trailing day-windows on the FR-6 day boundary; the chart shows the day's hours for Today, 7 / 30 day bars for Week / Month and monthly bars for All; a session with several tags splits its minutes evenly between them so the bars always add up to the log. The heatmap (12 weeks, day totals equal to the goal's daily aggregates, cells lit by quarters of the daily goal) and the two tables (share of the range, spark bars, top 10 + "Show All", an item row opening its item) landed with #21; export is #22.
 
 ## FR-13 Export & backup
 
