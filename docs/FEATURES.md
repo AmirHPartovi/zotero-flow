@@ -35,7 +35,7 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 **Flow parity:** customizable notification sounds for end of Flow and end of Break; break-reminder notifications; metronome for deep focus.
 
 - End-of-focus chime and end-of-break chime selectable **separately** (Bell / Digital / Wood block / Chime / None), each with preview button
-- **Metronome tick** during focus (default off) with volume control
+- **Metronome tick** during focus (default off) with volume control; the timer page's soundscape strip carries the metronome and mute-all toggles (#69), so both are one click away mid-session and stay in step with the pane's checkboxes
 - Toast in-app (bottom-right, auto-dismiss 6 s, clickable actions) and a **system notification** (title/body per interval type) with actions: *Start focus* / *Take a break*
 - All sounds are synthesized at runtime via WebAudio — nothing bundled, nothing to license (see [SOUNDS.md](../SOUNDS.md) for the technique behind every sound)
 
@@ -57,9 +57,11 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 **Flow parity:** commitment mode for self-control.
 
 - Off by default; when ON, during **focus** intervals the skip and stop controls are disabled
+- Switch it from the popover header (#71): a toggle beside the title shows a closed lock while commitment mode is on and an open lock while it is off (`aria-pressed` mirrors the pref); the Behavior pane's checkbox is the same pref
+- The lock is engaged **per focus interval** (#71): turning commitment mode off mid-interval does not lift a lock that is already engaged — that interval keeps its lock until it ends, so the 3-second hold remains the only early exit; turning it on during an unlocked focus interval locks that interval at once
 - Emergency exit exists (never trap the user): a "End session early" affordance appears on hover, requiring a **3-second press-and-hold**; the session is then logged with `broken: true`
 - Breaks are always skippable (matches pomodoro practice; Flow's commitment applies to focus)
-- The chip shows a lock glyph while active
+- The chip shows a lock glyph while a focus interval is locked
 
 **Acceptance:** with commitment ON, no button, shortcut or menu item ends a focus interval early except the 3-second hold; the broken session is visible in the log.
 
@@ -68,7 +70,7 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 **Flow parity:** streak feature (premium in Flow); daily goal.
 
 - Goal in **minutes (default 120) or sessions (default 8)**; day boundary at local midnight with configurable day start (00:00–06:00)
-- Progress surfaces: popover footer (bar + "6/8"), chip tooltip, statistics KPI
+- Progress surfaces: popover footer (bar + "6/8"), the today tally beside the popover's ring (#73 — the day's completed focus sessions and focus time, from the same snapshot the footer reads, so the two can never disagree), chip tooltip, statistics KPI
 - **Streak** = consecutive days meeting the goal; **always recalculated from the session log** (never a stored counter that could drift), shown as current + best
 - Today counts toward the streak the moment the goal is met; a session log edit recalculates instantly
 
@@ -115,6 +117,7 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 
 - Continuous auto-scroll for the **PDF, EPUB and snapshot** readers at 1–200 px/s (default 16 — the Steady preset), zoom-compensated
 - Floating control island (play/pause, a − / + stepper, slider, presets 4/16/64, direction, collapse to a bottom-edge tab, close, auto-hide); keyboard shortcuts
+- **The tab is always there (#67):** every open reader shows the collapsed bottom-edge tab with or without a session — one press raises the island, play scrolls, nothing runs before; the pane can switch presence off
 - **Smart pause** on any manual input; one-key resume; auto-stop at document end
 - Independent of the pomodoro timer (works with or without a running session)
 
@@ -123,7 +126,8 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 - Auto-scroll is independent of the timer: with no session started it runs and stops on its own
 - **A run ends with the focus interval** (always on): when a running focus interval completes, is reset or is paused, every live run pauses; the pill names the timer, and one key restarts the run
 - **Reading autopilot** (optional, default off): a running focus interval also starts or resumes scrolling the active reader of every window, and the next focus interval resumes it again — the reader breathes with the pomodoro cycle
-- One toggle in the popover and in preferences; a status line in the pill shows "autopilot · following timer"
+- The follow rides the tab events too (#72): selecting another reader during a running focus interval starts it scrolling at once; a reader still loading is retried for a few seconds instead of being written off
+- One toggle in the popover and in preferences; a status line in the pill shows "autopilot · following timer"; when the toggle cannot act yet it says why in a calm toast — "Autopilot starts with your next focus session" or "Open a document to auto-scroll" (#72)
 
 **Acceptance:** with autopilot ON, scrolling pauses within 1 s of a break starting and resumes with the next focus interval.
 
