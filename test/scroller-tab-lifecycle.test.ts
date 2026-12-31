@@ -253,6 +253,290 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
     });
   });
 
+  describe("the auto-scroll tab in every open reader (#67)", function () {
+    /** A manager over a counting window: what timers does the idle tab run? */
+    function countedManager(
+      active: () => string | null,
+      seams: { retryMs?: number } = {},
+    ): {
+      ui: ReturnType<typeof createWindowScrollUI>;
+      service: ScrollerService;
+      contexts: Map<string, ReaderScrollContext>;
+      created: Array<{ controller: ScrollController }>;
+      rects: Map<string, ReaderRect>;
+      intervals: { set: number; cleared: number };
+      cleanup(): void;
+    } {
+      const created: Array<{ controller: ScrollController }> = [];
+      const contexts = new Map<string, ReaderScrollContext>();
+      const rects = new Map<string, ReaderRect>();
+      const service = new ScrollerService({
+        resolveContext: (tabID) => contexts.get(tabID) ?? null,
+        onEnded: () => {},
+        createController: (init) => {
+          const controller = new ScrollController({
+            ...init,
+            schedule: () => 0,
+            cancel: () => {},
+          });
+          created.push({ controller });
+          return controller;
+        },
+      });
+      const intervals = { set: 0, cleared: 0 };
+      const counted = new Proxy(win, {
+        get(target, property) {
+          if (property === "setInterval") {
+            return (...args: Parameters<typeof setInterval>) => {
+              intervals.set += 1;
+              return target.setInterval(...args);
+            };
+          }
+          if (property === "clearInterval") {
+            return (handle: number) => {
+              intervals.cleared += 1;
+              target.clearInterval(handle);
+            };
+          }
+          const value = Reflect.get(target, property, target) as unknown;
+          return typeof value === "function"
+            ? (value as (...a: unknown[]) => unknown).bind(target)
+            : value;
+        },
+      });
+      const ui = createWindowScrollUI({
+        win: counted,
+        service,
+        resolveActiveTabID: active,
+        resolveReaderRect: (_w, tabID) => rects.get(tabID) ?? null,
+        resolveReaderType: () => "pdf",
+        syncMs: 20,
+        retryMs: seams.retryMs,
+      });
+      return {
+        ui,
+        service,
+        contexts,
+        created,
+        rects,
+        intervals,
+        cleanup: () => {
+          ui.destroy();
+          service.disposeAll();
+          for (const pill of doc.querySelectorAll(".flow-pill")) {
+            (pill as HTMLElement).remove();
+          }
+        },
+      };
+    }
+
+    const pill = (): HTMLElement | null =>
+      doc.querySelector(".flow-pill") as HTMLElement | null;
+
+    beforeEach(function () {
+      setPref("scrollPillAutoShow", true);
+      setPref("scrollPillCollapsed", false);
+    });
+
+    afterEach(function () {
+      setPref("scrollPillAutoShow", true);
+      setPref("scrollPillCollapsed", false);
+    });
+
+    it("a reader tab event mounts the collapsed idle tab — no run, nothing scrolled, no timer", function () {
+      const h = countedManager(() => "tab-a");
+      const scroller = scrollContainer();
+      h.contexts.set("tab-a", { container: scroller.container, frame: win });
+      h.rects.set("tab-a", RECT);
+      try {
+        // What Zotero.Notifier delivers when the reader opens and is
+        // selected.
+        h.ui.handleTabEvent("add", ["tab-a"]);
+        h.ui.handleTabEvent("select", ["tab-a"]);
+        assert.equal(h.ui.activePillTab(), "tab-a", "the tab is there");
+        assert.equal(
+          pill()?.getAttribute("data-flow-pill-state"),
+          "idle",
+          "idle: nothing runs",
+        );
+        assert.equal(
+          pill()?.getAttribute("data-flow-pill-collapsed"),
+          "true",
+          "the edge tab, sunk to the reader's bottom edge",
+        );
+        assert.isNotNull(pill()?.querySelector(".flow-pill-edge"));
+        assert.isNull(h.service.getStatus("tab-a"), "no controller");
+        assert.isEmpty(h.created, "no run started");
+        assert.equal(
+          (scroller.container as HTMLElement).scrollTop,
+          0,
+          "nothing scrolled",
+        );
+        assert.equal(h.intervals.set, 0, "the idle tab runs no timer (§8)");
+        // Play — from the edge tab — raises the island and scrolls.
+        (pill()?.querySelector(".flow-pill-edge") as HTMLElement).click();
+        assert.equal(
+          pill()?.getAttribute("data-flow-pill-collapsed"),
+          "false",
+          "pressing the tab raises the island",
+        );
+        assert.isFalse(getPref("scrollPillCollapsed"));
+        (pill()?.querySelector(".flow-pill-toggle") as HTMLElement).click();
+        assert.equal(h.service.getStatus("tab-a"), "running", "play scrolls");
+        assert.lengthOf(h.created, 1);
+        assert.equal(
+          h.intervals.set,
+          1,
+          "the run's honesty tick, and only now",
+        );
+      } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+
+    it("selecting another reader moves the tab; a library tab or closing the reader removes it", function () {
+      let active: string | null = "tab-a";
+      const h = countedManager(() => active);
+      const a = scrollContainer();
+      const b = scrollContainer();
+      h.contexts.set("tab-a", { container: a.container, frame: win });
+      h.contexts.set("tab-b", { container: b.container, frame: win });
+      h.rects.set("tab-a", RECT);
+      h.rects.set("tab-b", RECT);
+      try {
+        h.ui.handleTabEvent("select", ["tab-a"]);
+        assert.equal(h.ui.activePillTab(), "tab-a");
+        active = "tab-b";
+        h.ui.handleTabEvent("select", ["tab-b"]);
+        assert.equal(h.ui.activePillTab(), "tab-b", "the tab moved");
+        assert.isNotNull(pill());
+        active = null; // the library tab
+        h.ui.handleTabEvent("select", ["library"]);
+        assert.isNull(h.ui.activePillTab(), "a non-reader tab shows no tab");
+        assert.isNull(pill());
+        active = "tab-b";
+        h.ui.handleTabEvent("select", ["tab-b"]);
+        assert.equal(h.ui.activePillTab(), "tab-b");
+        h.ui.handleTabEvent("close", ["tab-b"]);
+        assert.isNull(pill(), "closing the reader removes it");
+      } finally {
+        h.cleanup();
+        a.remove();
+        b.remove();
+      }
+    });
+
+    it("with scrollPillAutoShow off, nothing appears until activated", function () {
+      setPref("scrollPillAutoShow", false);
+      const h = countedManager(() => "tab-a");
+      const scroller = scrollContainer();
+      h.contexts.set("tab-a", { container: scroller.container, frame: win });
+      h.rects.set("tab-a", RECT);
+      try {
+        h.ui.handleTabEvent("select", ["tab-a"]);
+        assert.isNull(pill(), "today's behaviour stands");
+        assert.equal(h.intervals.set, 0, "not even a wait");
+        h.ui.autoMountActive();
+        assert.isNull(pill());
+        assert.isTrue(h.ui.toggleActive(), "the shortcut still opens it");
+        assert.isNotNull(pill());
+        assert.equal(h.service.getStatus("tab-a"), "running");
+      } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+
+    it("a reader with nothing to scroll shows no tab; a loading document is waited for, boundedly", async function () {
+      const h = countedManager(() => "tab-a", { retryMs: 150 });
+      const scroller = scrollContainer();
+      h.rects.set("tab-a", RECT);
+      try {
+        h.ui.handleTabEvent("select", ["tab-a"]);
+        assert.isNull(pill(), "no container yet — nothing shown");
+        assert.equal(h.intervals.set, 1, "one bounded wait");
+        // The document finishes loading inside the budget.
+        await sleep(40);
+        h.contexts.set("tab-a", { container: scroller.container, frame: win });
+        await waitFor(
+          () => pill() !== null,
+          "the tab to appear once the container exists",
+          1_000,
+        );
+        assert.equal(
+          pill()?.getAttribute("data-flow-pill-state"),
+          "idle",
+          "present, and still nothing runs",
+        );
+        assert.equal(h.intervals.set, 1, "no further timer");
+        assert.equal(h.intervals.cleared, 1, "the wait stopped");
+        assert.isEmpty(h.created);
+      } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+      // Past the budget: a reader that never gets a container shows no
+      // tab and stops waiting.
+      const late = countedManager(() => "tab-b", { retryMs: 60 });
+      late.rects.set("tab-b", RECT);
+      try {
+        late.ui.handleTabEvent("select", ["tab-b"]);
+        await sleep(300);
+        assert.isNull(pill(), "no tab for a reader with nothing to scroll");
+        assert.equal(late.intervals.cleared, 1, "the wait ended by itself");
+      } finally {
+        late.cleanup();
+      }
+    });
+
+    it("the window's resize repositions the idle tab", function () {
+      const h = countedManager(() => "tab-a");
+      const scroller = scrollContainer();
+      h.contexts.set("tab-a", { container: scroller.container, frame: win });
+      h.rects.set("tab-a", RECT);
+      try {
+        h.ui.handleTabEvent("select", ["tab-a"]);
+        assert.equal(pill()?.style.left, `${RECT.left}px`);
+        h.rects.set("tab-a", { ...RECT, left: 250, width: 500 });
+        win.dispatchEvent(new win.Event("resize"));
+        assert.equal(pill()?.style.left, "250px", "docked to the new rect");
+        assert.equal(pill()?.style.width, "500px");
+        assert.equal(h.intervals.set, 0, "still no timer");
+      } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+
+    it("a run left paused by an earlier switch shows on the re-mounted tab, and play resumes it", function () {
+      let active: string | null = "tab-a";
+      const h = countedManager(() => active);
+      const scroller = scrollContainer();
+      h.contexts.set("tab-a", { container: scroller.container, frame: win });
+      h.rects.set("tab-a", RECT);
+      try {
+        assert.isTrue(h.ui.toggleActive());
+        assert.equal(h.service.getStatus("tab-a"), "running");
+        active = null;
+        h.ui.handleTabEvent("select", ["library"]);
+        assert.equal(h.service.getStatus("tab-a"), "paused");
+        active = "tab-a";
+        h.ui.handleTabEvent("select", ["tab-a"]);
+        assert.equal(
+          pill()?.getAttribute("data-flow-pill-state"),
+          "paused",
+          "the tab shows the run the reader still has",
+        );
+        (pill()?.querySelector(".flow-pill-toggle") as HTMLElement).click();
+        assert.equal(h.service.getStatus("tab-a"), "running");
+      } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+  });
+
   describe("the tab notifier path (#46 item 1)", function () {
     it("a tab select event pauses the run at once and unmounts the pill", function () {
       let active: string | null = "tab-a";
