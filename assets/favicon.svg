@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <clipPath id="flow-disc"><circle cx="128" cy="128" r="104" /></clipPath>
+  </defs>
+  <g clip-path="url(#flow-disc)">
+    <rect x="-4" y="-4" width="264" height="264" fill="#E4A9A3" />
+    <path d="M0 82 C60 96 110 62 170 76 C205 84 232 68 256 78 L256 260 L0 260Z" fill="#DE8A85" />
+    <path d="M0 116 C72 100 148 134 256 112 L256 260 L0 260Z" fill="#D25850" />
+    <path d="M0 148 C62 166 158 136 256 146 L256 260 L0 260Z" fill="#CC2936" />
+    <path d="M0 186 C80 168 168 204 256 182 L256 260 L0 260Z" fill="#8E1D24" />
+    <g fill="none" stroke="#5A1216" stroke-opacity=".2" stroke-width="3">
+      <path d="M0 82 C60 96 110 62 170 76 C205 84 232 68 256 78" />
+      <path d="M0 116 C72 100 148 134 256 112" />
+      <path d="M0 148 C62 166 158 136 256 146" />
+      <path d="M0 186 C80 168 168 204 256 182" />
+    </g>
+  </g>
+  <path d="M94 99H162L94 181H162" fill="none" stroke="#5A1216" stroke-opacity=".45" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M94 94H162L94 176H162" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
