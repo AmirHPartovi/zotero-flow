@@ -230,7 +230,8 @@ export function setMixPref(kind: MixKind, volumes: VolumeMap): void {
 }
 
 /** The shortcut prefs (docs/ARCHITECTURE.md §4). */
-export type ShortcutPrefKey = "shortcutStartPause" | "shortcutSkip" | "shortcutPopover" | "shortcutScroll";
+export type ShortcutPrefKey =
+  "shortcutStartPause" | "shortcutSkip" | "shortcutPopover" | "shortcutScroll";
 
 /** The shortcut prefs in display order (the pane's rows, #9). */
 export const SHORTCUT_PREFS: readonly ShortcutPrefKey[] = [
