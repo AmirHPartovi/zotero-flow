@@ -17,6 +17,7 @@ import {
   type SessionLogSource,
 } from "./logview";
 import { showFlowToast } from "./toast";
+import { formatFocusDuration } from "./stats-view";
 import {
   dashOffset,
   flowStateOf,
@@ -218,6 +219,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let goalStreak: HTMLElement;
   let autopilotToggle: HTMLElement;
   let goalProgress: HTMLElement;
+  /** Today's completed focus sessions beside the ring (#73). */
+  let todayCount: HTMLElement;
+  let todayTime: HTMLElement;
+  /** The header's commitment-mode toggle (#71). */
+  let commitmentToggle: HTMLButtonElement;
+  /**
+   * The pref observer that keeps the toggle in step with the pane's
+   * checkbox while the popover is open (#71) — null while closed.
+   */
+  let commitmentObserver: symbol | null = null;
 
   /** The emergency hold's pending window timer (FR-5), if any. */
   let holdHandle: number | null = null;
@@ -646,19 +657,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     });
 
     title = htmlEl(doc, "div", { class: "flow-popover-title" });
-    // The commitment lock glyph (FR-5 / §2.1): hidden by default,
-    // revealed by the panel's data-flow-commitment attribute while a
-    // focus interval is locked.
-    const titleLock = htmlEl(
-      doc,
-      "span",
-      {
-        class: "flow-title-lock",
-        role: "img",
-        "aria-label": getString("commitment-lock"),
-      },
-      icon(doc, "lock", 14),
-    );
+    // The commitment toggle (FR-5 / §2.1 / #71): the header's one lock —
+    // closed while commitment mode is on, open while it is off — and the
+    // switch itself. `aria-pressed` mirrors the pref; the panel's
+    // data-flow-commitment attribute (the engaged lock) lights it.
+    const titleLock = htmlEl(doc, "button", {
+      class: "flow-title-lock",
+      type: "button",
+      "data-flow-action": "commitment",
+    });
+    commitmentToggle = titleLock;
     const logButton = htmlEl(doc, "button", {
       class: "flow-btn-ghost",
       type: "button",
@@ -898,12 +906,32 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       ring,
       ringCenter,
     );
-    const ringBlock = htmlEl(
+    // Today's tally beside the ring (#73): the completed focus sessions
+    // of the FR-6 day and the day's focus time, both from the goal
+    // snapshot the footer already reads — one definition of "today",
+    // one definition of "completed", never a second read.
+    todayCount = htmlEl(doc, "span", { class: "flow-today-count" }, "0");
+    const today = htmlEl(
       doc,
       "div",
-      { class: "flow-ring-block" },
-      ringWrap,
+      { class: "flow-today" },
+      todayCount,
+      htmlEl(
+        doc,
+        "span",
+        { class: "flow-today-caption" },
+        getString("today-caption"),
+      ),
+      (todayTime = htmlEl(doc, "span", { class: "flow-today-time" }, "0m")),
     );
+    const ringRow = htmlEl(
+      doc,
+      "div",
+      { class: "flow-ring-row" },
+      ringWrap,
+      today,
+    );
+    const ringBlock = htmlEl(doc, "div", { class: "flow-ring-block" }, ringRow);
 
     dotsRow = htmlEl(doc, "div", { class: "flow-dots" });
 
@@ -1026,8 +1054,17 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     );
 
     // The soundscape strip (§2.2 item 7) closes the timer view; the
-    // mixer view it opens is the popover's second page (§2.4).
-    soundscapeUI = createSoundscapeUI({ doc, engine });
+    // mixer view it opens is the popover's second page (§2.4). The strip's
+    // metronome toggle lights only while ticks sound — the sound service's
+    // rule: the pref and a running focus interval (#69).
+    soundscapeUI = createSoundscapeUI({
+      doc,
+      engine,
+      metronomeSounding: () => {
+        const snapshot = timer.getSnapshot();
+        return snapshot.status === "running" && snapshot.phase === "focus";
+      },
+    });
     // The session log view (§2.5) is the third page; its source is the
     // session service passed by the toolbar (FR-8 / #13 item 4).
     logView = createLogView({ doc, source: log });
@@ -1081,6 +1118,13 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     switch (action) {
       case "toggle":
         toggleRun();
+        break;
+      case "commitment":
+        // The pref is the single truth (#71): turning it on locks a
+        // running focus interval at once; turning it off leaves an
+        // engaged lock in place until the interval ends (isFocusLocked).
+        setPref("commitmentMode", !getPref("commitmentMode"));
+        applyState();
         break;
       case "skip":
         if (!locked) {
@@ -1415,6 +1459,18 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     if (panel.getAttribute("data-flow-view") === "timer") {
       panel.setAttribute("aria-label", title.textContent);
     }
+    // The commitment toggle (#71): the pref decides the glyph and the
+    // label; the engaged lock (above) adds the accent through CSS.
+    const commitmentOn = Boolean(getPref("commitmentMode"));
+    commitmentToggle.setAttribute("aria-pressed", String(commitmentOn));
+    const commitmentLabel = getString(
+      commitmentOn ? "commitment-toggle-on" : "commitment-toggle-off",
+    );
+    commitmentToggle.setAttribute("aria-label", commitmentLabel);
+    commitmentToggle.title = commitmentLabel;
+    commitmentToggle.replaceChildren(
+      icon(doc, commitmentOn ? "lock" : "lockOpen", 14),
+    );
 
     // Ring + countdown
     const previewMs = idle ? cfg.focusMinutes * 60_000 : snapshot.remainingMs;
@@ -1554,6 +1610,18 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         sessionsMode ? "goal-progress-sessions" : "goal-progress-minutes",
         { args: { done, total: target } },
       );
+      // The tally beside the ring (#73) rides the same snapshot: the
+      // sessions-goal rule (focus records with completed: true) over
+      // the one FR-6 day window, so it equals the sessions-mode footer
+      // and the dashboard's Today card by construction.
+      todayCount.textContent = String(goal.completedFocusSessions);
+      todayCount.setAttribute(
+        "aria-label",
+        getString("today-count-aria", {
+          args: { count: goal.completedFocusSessions },
+        }),
+      );
+      todayTime.textContent = formatFocusDuration(goal.focusMinutes);
       const bar = panel.querySelector(".flow-goal-bar");
       const fill = bar?.querySelector(".flow-goal-fill");
       if (bar && fill) {
@@ -1601,9 +1669,25 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     // A phase change is exactly when the log gains a record — the
     // goal footer rides it (FR-6), never the 1 Hz tick.
     timer.on("phaseChange", refreshGoal);
+    // The pane's checkbox (or a restore) flips the pref without an engine
+    // event: the toggle re-renders the moment that happens (#71).
+    if (commitmentObserver === null) {
+      commitmentObserver = Zotero.Prefs.registerObserver(
+        `${config.prefsPrefix}.commitmentMode`,
+        applyState,
+        true,
+      );
+    }
     void refreshGoal();
     previouslyFocused = doc.activeElement;
     panel.focus();
+  }
+
+  function unwatchCommitmentPref(): void {
+    if (commitmentObserver !== null) {
+      Zotero.Prefs.unregisterObserver(commitmentObserver);
+      commitmentObserver = null;
+    }
   }
 
   function position(forAnchor: Element): void {
@@ -1643,6 +1727,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     timer.off("phaseChange", applyState);
     timer.off("statusChange", applyState);
     timer.off("phaseChange", refreshGoal);
+    unwatchCommitmentPref();
     panel.remove();
     panel = null;
     anchor = null;
