@@ -164,6 +164,12 @@ const PICKER_LIMIT = 8;
  */
 let taskTags: string[] = [];
 
+/**
+ * The add-tag editor's list length (#66): the palette always fits — only
+ * the recently used tail is cut, so a long log never hides a palette tag.
+ */
+const TAG_SUGGEST_LIMIT = 8;
+
 const PHASE_LABEL_KEY = {
   focus: "interval-focus",
   shortBreak: "interval-short-break",
@@ -301,9 +307,13 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   }
 
   /**
-   * Suggestions for the add-tag editor (FR-9): the linked item's own
-   * Zotero tags first (reading about what you're reading), then the
-   * log's recently used ones — minus what the chips already carry.
+   * Suggestions for the add-tag editor (FR-9 / #66): the linked item's own
+   * Zotero tags first (reading about what you are reading), then every
+   * tag of the palette — the `tagColors` keys, the plugin's own tags, so
+   * the first tag of a session is one click and never a keystroke — then
+   * the log's recently used ones, minus what the chips already carry.
+   * The palette is never truncated; only the recently used tail is, so
+   * the list stays short however long the log grows.
    */
   async function refreshTagSuggestions(): Promise<void> {
     const itemTagNames = session?.currentLink?.itemId
@@ -317,19 +327,30 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     }
     const present = new Set(taskTags.map((tag) => tag.toLocaleLowerCase()));
     const ordered: string[] = [];
-    for (const tag of [...itemTagNames, ...used]) {
-      const name = tag.trim();
+    const offer = (raw: string): void => {
+      const name = raw.trim();
       if (name === "" || present.has(name.toLocaleLowerCase())) {
-        continue;
+        return;
       }
       if (
         !ordered.some((t) => t.toLocaleLowerCase() === name.toLocaleLowerCase())
       ) {
         ordered.push(name);
       }
-      if (ordered.length >= 8) {
+    };
+    for (const tag of itemTagNames) {
+      offer(tag);
+    }
+    for (const tag of Object.keys(readTagColors()).sort((a, b) =>
+      a.localeCompare(b),
+    )) {
+      offer(tag);
+    }
+    for (const tag of used) {
+      if (ordered.length >= TAG_SUGGEST_LIMIT) {
         break;
       }
+      offer(tag);
     }
     tagSuggestions = ordered;
     renderTagSuggest();
