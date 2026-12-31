@@ -174,6 +174,16 @@ function readDayStartHour(): number {
   return 0;
 }
 
+/** Two spellings of one tag (FR-9's rule: color and identity ignore case). */
+function sameTag(a: string, b: string): boolean {
+  return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+}
+
+/** Whether a record carries `tag`, in any spelling (#65). */
+function carriesTag(record: SessionRecord, tag: string): boolean {
+  return record.tags.some((candidate) => sameTag(candidate, tag));
+}
+
 export class SessionService {
   /** The popover's task-row text — recorded as each focus session's note. */
   public currentTask = "";
@@ -635,6 +645,56 @@ export class SessionService {
   public async listAll(): Promise<SessionRecord[]> {
     await this.flush();
     return listAllSessions(this.dir);
+  }
+
+  // ------------------------------------------------------------------
+  // The tag manager's log surface (FR-9 / #65)
+  // ------------------------------------------------------------------
+
+  /** How many logged sessions carry `tag`, in any spelling. */
+  public async countTag(tag: string): Promise<number> {
+    const records = await this.listAll();
+    return records.filter((record) => carriesTag(record, tag)).length;
+  }
+
+  /**
+   * Rename a tag on every logged session that carries it (any
+   * spelling becomes `to`; a session that already had both keeps one
+   * chip). Each record goes through the atomic `updateSession` path
+   * behind the write tail. Returns the number of sessions rewritten.
+   */
+  public async renameTag(from: string, to: string): Promise<number> {
+    let changed = 0;
+    for (const record of await this.listAll()) {
+      if (!carriesTag(record, from)) {
+        continue;
+      }
+      const tags = normalizeTags(
+        record.tags.map((tag) => (sameTag(tag, from) ? to : tag)),
+      );
+      if (await this.updateSession(record, { ...record, tags })) {
+        changed += 1;
+      }
+    }
+    return changed;
+  }
+
+  /**
+   * Remove a tag from every logged session that carries it. Returns
+   * the number of sessions rewritten; a session keeps its other tags.
+   */
+  public async removeTag(tag: string): Promise<number> {
+    let changed = 0;
+    for (const record of await this.listAll()) {
+      if (!carriesTag(record, tag)) {
+        continue;
+      }
+      const tags = record.tags.filter((candidate) => !sameTag(candidate, tag));
+      if (await this.updateSession(record, { ...record, tags })) {
+        changed += 1;
+      }
+    }
+    return changed;
   }
 
   /**
