@@ -49,7 +49,11 @@ export interface SessionRecord {
   id: string;
   schemaVersion: number;
   type: SessionType;
-  /** ISO 8601 timestamps, local timezone offset included. */
+  /**
+   * ISO 8601 timestamps in UTC (`…Z`). Every surface renders them in
+   * the computer's local time, building dates from their parts — never
+   * from a date-only string (ARCHITECTURE §4, #74).
+   */
   startedAt: string;
   endedAt: string;
   /** One decimal, e.g. 25.2 (matches the documented example). */

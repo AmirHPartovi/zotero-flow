@@ -272,14 +272,34 @@ export interface BackupFileResult {
   readonly path: string | null;
 }
 
+export interface BackupFileOptions {
+  /** The clock behind the file name's date (tests script it). */
+  readonly now?: () => Date;
+}
+
+/**
+ * The backup's suggested name: `zotero-flow-backup-<date>.json`, the
+ * date built from the computer's local calendar — never a slice of the
+ * UTC `exportedAt`, which reads as the previous day in a zone ahead of
+ * UTC around local midnight (the #74 rule).
+ */
+export function backupFileName(now: Date = new Date()): string {
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `zotero-flow-backup-${now.getFullYear()}-${pad(
+    now.getMonth() + 1,
+  )}-${pad(now.getDate())}.json`;
+}
+
 /** Write a backup through a save dialog (`.json`, pretty-printed). */
 export async function writeBackupFile(
   backup: SessionBackup,
   host: FileDialogHost,
+  options: BackupFileOptions = {},
 ): Promise<BackupFileResult> {
+  const now = (options.now ?? (() => new Date()))();
   const path = await host.save({
     title: getString("backup-save-title"),
-    defaultName: `zotero-flow-backup-${backup.exportedAt.slice(0, 10)}.json`,
+    defaultName: backupFileName(now),
     filterTitle: getString("export-filter-json"),
     filterPattern: "*.json",
   });
