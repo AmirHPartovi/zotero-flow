@@ -1220,6 +1220,18 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   display: none;
 }
 
+/* The strip's two halves: after the four sound toggles a hairline
+   and a wider step part the engine pair (metronome, mute-all) from
+   the mix — the split reads before the tooltips explain it. */
+.flow-strip-sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--flow-border);
+}
+
 .flow-strip-toggle,
 .flow-strip-mixer {
   -moz-appearance: none;
@@ -1263,29 +1275,34 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   margin-inline-start: auto;
 }
 
-/* The metronome and mute-all toggles (#69). The metronome is pressed
-   while its pref is on, but takes the accent only while it really
-   ticks — the pref and a running focus interval; on yet silent, it
-   reads as text. Mute-all dims every other strip toggle and swaps its
+/* The metronome and mute-all toggles (#69). The metronome speaks the
+   palette's green while its pref is on — the engine's own color, set
+   apart from the state accent the sound toggles wear — and while it
+   really ticks (the pref plus a running focus interval) a soft green
+   tint joins, so "on" and "ticking" stay legible apart without a
+   second hue. Mute-all dims every other strip toggle and swaps its
    own glyph, so silence is legible without sound. */
-.flow-strip-metronome[aria-pressed="true"]:not([data-flow-sounding="true"]) {
-  border-color: var(--flow-text-3);
-  color: var(--flow-text-2);
+.flow-strip-metronome[aria-pressed="true"] {
+  border-color: var(--flow-break);
+  color: var(--flow-break);
 }
 
 .flow-strip-metronome[data-flow-sounding="true"] {
-  border-color: var(--flow-accent-current);
-  color: var(--flow-accent-current);
+  background: color-mix(in srgb, var(--flow-break) 14%, var(--flow-surface));
 }
 
 .flow-strip[data-flow-muted="true"] .flow-strip-toggle:not(.flow-strip-mute) {
   opacity: 0.45;
 }
 
-/* Sound-card grid (§2.4): 48 px tile + name + slider per card. */
+/* Sound-card grid (§2.4): 40 px tile + name + slider per card. Two
+   cards per row at exactly the popover's width — minmax(0, 1fr), not
+   1fr, so a column may shrink past its slider's intrinsic width (the
+   range input's built-in floor is what once pushed the page past the
+   panel and bought it a horizontal scrollbar). */
 .flow-mixer-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1293,8 +1310,9 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 10px;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
   border: 1px solid var(--flow-border);
   border-radius: 8px;
   background: var(--flow-surface);
@@ -1311,8 +1329,8 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   flex: none;
   border: 1px solid var(--flow-border);
@@ -1421,6 +1439,7 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
 .flow-mixer-volume {
   box-sizing: border-box;
   flex-basis: 100%;
+  min-width: 0;
 }
 
 .flow-mixer-master-range {
