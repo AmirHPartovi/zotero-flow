@@ -50,6 +50,7 @@ const PREFS_MODEL: Record<string, string | number | boolean> = {
   scrollPresets: "4,16,64",
   scrollSpeeds: "{}",
   autopilot: false,
+  scrollPillAutoShow: true,
   scrollPillCollapsed: false,
   accent: "ember",
   reducedMotion: "system",
