@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://amirhpartovi.github.io/zotero-flow/sitemap.xml
+Sitemap: https://amirhpartovi.github.io/zotero-flow/sitemap-pages.xml
