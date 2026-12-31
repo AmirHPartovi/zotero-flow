@@ -365,7 +365,7 @@ export function computeDashboard(
   const endTime = window.end.getTime();
   const prevStartTime =
     previousWindow?.start?.getTime() ?? Number.POSITIVE_INFINITY;
-  const prevEndTime = previousWindow?.end?.getTime() ?? Number.NEGATIVE_INFINITY;
+  const prevEndTime = previousWindow?.end.getTime() ?? Number.NEGATIVE_INFINITY;
 
   let focusMinutes = 0;
   let completedFocusSessions = 0;

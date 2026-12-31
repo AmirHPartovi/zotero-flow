@@ -44,7 +44,6 @@ goal-streak = { $count }-day streak
 goal-progress-minutes = { $done } of { $total } min today
 goal-progress-sessions = { $done } of { $total } sessions today
 
-
 # Interval-end notifications (FR-3) — toast + system notification
 toast-title-focus-end = Focus complete
 toast-body-focus-end = Nice work. Take a break.
