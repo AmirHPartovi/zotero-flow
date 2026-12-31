@@ -174,6 +174,15 @@ export const ICONS = {
   volume:
     '<path d="M11.5 4.5L6.5 9H3v6h3.5l5 4.5v-15z" fill="currentColor" stroke="none" />' +
     '<path d="M15 8.5a5.2 5.2 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  // Mute-all (FR-3 / #69): the speaker with its waves struck out.
+  volumeMuted:
+    '<path d="M11.5 4.5L6.5 9H3v6h3.5l5 4.5v-15z" fill="currentColor" stroke="none" />' +
+    '<path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  // The metronome (FR-3 / #69): a tapered body, its pendulum and weight.
+  metronome:
+    '<path d="M9.5 3.5h5l3.5 17h-12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />' +
+    '<path d="M12 16.5L16.5 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />' +
+    '<circle cx="16.5" cy="7.5" r="1.5" fill="currentColor" stroke="none" />',
   // Soundscape glyphs (FR-4 / #8) — one per library entry.
   rain:
     '<path d="M6.5 13.5a3.5 3.5 0 0 1 .4-6.98A5 5 0 0 1 16.6 7.6a3.3 3.3 0 0 1-.2 6.4H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />' +
@@ -212,6 +221,10 @@ export const ICONS = {
   lock:
     '<rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />' +
     '<path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  // Commitment off (#71): the same lock, its shackle open.
+  lockOpen:
+    '<rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />' +
+    '<path d="M8 11V7a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
   exit:
     '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />' +
     '<path d="M16 17l5-5-5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />' +
