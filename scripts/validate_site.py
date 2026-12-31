@@ -166,20 +166,36 @@ def main() -> int:
             canonicals[canonical] = rel
 
     robots = ROOT / "robots.txt"
-    sitemap = ROOT / "sitemap.xml"
-    if not robots.exists() or "Sitemap:" not in robots.read_text(encoding="utf-8"):
-        fail("robots.txt missing Sitemap directive")
-    if not sitemap.exists():
-        fail("sitemap.xml missing")
+    sitemap_paths = [ROOT / "sitemap.xml", ROOT / "sitemap-pages.xml"]
+    if not robots.exists():
+        fail("robots.txt missing")
+        robots_text = ""
     else:
+        robots_text = robots.read_text(encoding="utf-8")
+        if "Sitemap:" not in robots_text:
+            fail("robots.txt missing Sitemap directive")
+        if "https://amirhpartovi.github.io/zotero-flow/sitemap-pages.xml" not in robots_text:
+            fail("robots.txt does not advertise sitemap-pages.xml")
+
+    parsed_sitemaps: dict[str, set[str]] = {}
+    for sitemap in sitemap_paths:
+        if not sitemap.exists():
+            fail(f"{sitemap.name} missing")
+            continue
         try:
             root = ET.parse(sitemap).getroot()
             locs = [node.text or "" for node in root.iter() if node.tag.endswith("loc")]
+            if len(locs) != len(set(locs)):
+                fail(f"{sitemap.name} contains duplicate URLs")
+            parsed_sitemaps[sitemap.name] = set(locs)
             for loc in locs:
                 if loc not in canonicals:
-                    fail(f"sitemap URL has no matching canonical page: {loc}")
+                    fail(f"{sitemap.name} URL has no matching canonical page: {loc}")
         except ET.ParseError as exc:
-            fail(f"invalid sitemap.xml: {exc}")
+            fail(f"invalid {sitemap.name}: {exc}")
+
+    if len(parsed_sitemaps) == 2 and parsed_sitemaps["sitemap.xml"] != parsed_sitemaps["sitemap-pages.xml"]:
+        fail("sitemap.xml and sitemap-pages.xml must contain the same canonical URLs")
 
     site_js = ROOT / "assets/site.js"
     site_css = ROOT / "assets/styles.css"
@@ -197,7 +213,7 @@ def main() -> int:
         for error in ERRORS:
             print(f"  - {error}")
         return 1
-    print(f"PASS: {len(INDEXABLE)} indexable page(s), unique titles and canonicals, one H1 per page, valid JSON-LD, local links/assets, sitemap and robots.")
+    print(f"PASS: {len(INDEXABLE)} indexable page(s), unique titles and canonicals, one H1 per page, valid JSON-LD, local links/assets, both sitemaps and robots.")
     if WARNINGS:
         print(f"{len(WARNINGS)} warning(s)")
     return 0
