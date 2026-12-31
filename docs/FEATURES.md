@@ -103,6 +103,8 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 
 - Tags per session with a color dot each (default palette: Reading, Writing, Review, Admin)
 - Suggestions surfaced from the linked item's tags, then the tag palette (every configured tag, so the first tag is one click — #66), then recently used tags
+- **Tag management (#65):** a Session tags section in preferences — add, rename, delete and recolor tags with a native color picker; renaming or deleting may also update past sessions (asked first), and a delete never deletes a session. The popover's tag editor ends with "Manage tags…"
+- **Every tag has a color (#65):** a new tag gets an automatic color the moment it is typed, and one resolver colors the chips, the log and the chart
 - Tags drive statistics color-coding (FR-12)
 
 **Acceptance:** a session tagged "Review" contributes a teal segment to the chart's bar.

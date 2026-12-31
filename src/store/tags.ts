@@ -1,4 +1,4 @@
-import { getPref } from "./prefs";
+import { getPref, setPref } from "./prefs";
 import type { SessionRecord } from "./session-store";
 
 /**
@@ -159,4 +159,132 @@ export function collectTagSuggestions(
     .sort((a, b) => b[1].lastAt - a[1].lastAt || b[1].count - a[1].count)
     .slice(0, Math.max(0, limit))
     .map(([, entry]) => entry.spelling);
+}
+
+// ---------------------------------------------------------------------
+// Automatic colors & the palette's writer (FR-9 / #65, #68)
+// ---------------------------------------------------------------------
+
+/** Write the palette back to the `tagColors` pref (the manager's pen). */
+export function writeTagColors(colors: Record<string, string>): void {
+  setPref("tagColors", JSON.stringify(colors));
+}
+
+/** A `#rrggbb` color's hue in degrees (NaN when unparseable). */
+function hueOf(hex: string): number {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
+    return Number.NaN;
+  }
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  if (delta === 0) {
+    return 0;
+  }
+  const hue =
+    max === r
+      ? ((g - b) / delta) % 6
+      : max === g
+        ? (b - r) / delta + 2
+        : (r - g) / delta + 4;
+  return (((hue * 60) % 360) + 360) % 360;
+}
+
+/** The shorter arc between two hues, in degrees (0–180). */
+function hueDistance(a: number, b: number): number {
+  const raw = Math.abs(a - b) % 360;
+  return raw > 180 ? 360 - raw : raw;
+}
+
+function hslToHex(hue: number, saturation: number, lightness: number): string {
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const sector = ((((hue % 360) + 360) % 360) / 60) % 6;
+  const x = chroma * (1 - Math.abs((sector % 2) - 1));
+  const [r, g, b] =
+    sector < 1
+      ? [chroma, x, 0]
+      : sector < 2
+        ? [x, chroma, 0]
+        : sector < 3
+          ? [0, chroma, x]
+          : sector < 4
+            ? [0, x, chroma]
+            : sector < 5
+              ? [x, 0, chroma]
+              : [chroma, 0, x];
+  const m = lightness - chroma / 2;
+  const channel = (value: number): string =>
+    Math.round((value + m) * 255)
+      .toString(16)
+      .padStart(2, "0")
+      .toUpperCase();
+  return `#${channel(r)}${channel(g)}${channel(b)}`;
+}
+
+/**
+ * A tag's automatic color (#65): a stable hue hashed from the name
+ * (the same tag always gets the same color, on every surface), steered
+ * away from the hues the palette already uses so two tags never look
+ * alike, at a fixed saturation and lightness that stay legible on the
+ * dark and the light theme. The palette decides first; this is what a
+ * tag gets when it has no entry yet.
+ */
+export function pickAutoColor(
+  tag: string,
+  colors: Record<string, string>,
+): string {
+  let hash = 0x811c9dc5;
+  for (const char of tag.trim().toLocaleLowerCase()) {
+    hash ^= char.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  const used = Object.values(colors)
+    .map(hueOf)
+    .filter((hue) => Number.isFinite(hue));
+  let hue = hash % 360;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    if (!used.some((other) => hueDistance(other, hue) < 24)) {
+      break;
+    }
+    hue = (hue + 37) % 360; // a coprime step: the walk never cycles early
+  }
+  return hslToHex(hue, 0.62, 0.58);
+}
+
+/**
+ * The color a tag is shown in, everywhere (#65 / #68): its palette
+ * entry when it has one, its automatic color otherwise. Untagged is
+ * the caller's business — every named tag has a color.
+ */
+export function colorForTag(
+  tag: string,
+  colors: Record<string, string>,
+): string {
+  return resolveTagColor(tag, colors) ?? pickAutoColor(tag, colors);
+}
+
+/**
+ * Give every tag a palette entry (#65): a tag the palette does not
+ * name is written in with its automatic color, so it shows up in the
+ * tag manager and keeps that color across restarts. Returns whether
+ * the pref changed; nothing is written when every tag is already known.
+ */
+export function ensureTagColors(tags: readonly string[]): boolean {
+  const colors = readTagColors();
+  let changed = false;
+  for (const raw of tags) {
+    const tag = raw.trim();
+    if (tag === "" || resolveTagColor(tag, colors) !== null) {
+      continue;
+    }
+    colors[tag] = pickAutoColor(tag, colors);
+    changed = true;
+  }
+  if (changed) {
+    writeTagColors(colors);
+  }
+  return changed;
 }

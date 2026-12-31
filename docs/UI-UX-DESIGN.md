@@ -103,7 +103,9 @@ Implementation notes (#20): the dashboard is a window-level overlay (~760 px, `a
 
 ### 2.7 Preference pane
 
-Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metronome, soundscapes, master) · **Auto-scroll** (default speed, presets, autopilot toggle) · **Behavior** (commitment default, daily goal — mode, minutes/sessions, day start — notifications, window-title countdown) · **Data** (folder link, export/import). Standard Zotero pane styling; our tokens only for the accent.
+Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metronome, soundscapes, master) · **Auto-scroll** (default speed, presets, autopilot toggle) · **Behavior** (commitment default, daily goal — mode, minutes/sessions, day start — notifications, window-title countdown) · **Session tags** (one row per tag — color swatch, name, rename, delete — plus an add row; #65) · **Data** (folder link, export/import). Standard Zotero pane styling; our tokens only for the accent.
+
+Implementation notes (#65, the Session tags section): every tag has a color — the one picked on its swatch, or an automatic one assigned the moment a new tag is typed anywhere (the popover's editor, the log's edit form). Renaming offers to rename the tag on past sessions too; deleting offers to remove it from them, and never deletes a session. The popover's tag editor ends with "Manage tags…", the door into this section.
 
 Implementation notes (#22, the Data section): a calm hint line, the data folder's path in monospace beside "Open data folder", then "Export all sessions (CSV)…", "Back up…" and "Restore backup…" as standard Zotero buttons. File choices go through the system dialogs; a restore asks one native question — OK merges, ticking "Replace my log and settings instead of merging" replaces, Cancel leaves everything — and every outcome is a notice in the pane's window.
 

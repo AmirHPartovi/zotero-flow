@@ -142,7 +142,9 @@ describe("scroller — live snapshot reader (FR-10 / #18)", function () {
 
   it("a wheel inside the snapshot view pauses the run (#17 on a second reader type)", async function () {
     assert.isTrue(scroller.start(tabID!));
-    await sleep(100);
+    // Beyond §2.2's grace window — a fresh start arms it too, so the
+    // snapshot view's own late layout settle never pauses the run.
+    await sleep(500);
     const doc = viewDoc()!;
     doc.dispatchEvent(new doc.defaultView!.Event("wheel", { bubbles: true }));
     assert.equal(scroller.getStatus(tabID!), "paused");

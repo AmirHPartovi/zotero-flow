@@ -30,7 +30,7 @@ Scrolling pauses (never the timer) when the user:
 - enters annotation mode (creating a highlight/note)
 - drags the sidebar or resizes the reader pane
 
-The pill switches to its paused state with a subtle "Paused — `Ctrl/Cmd+Alt+S` to resume" hint (the configured toggle shortcut, §2.1); a run paused because the focus interval ended reads "Paused with the focus timer — … to resume" (§2.4). Resume: shortcut, pill button, or double-click anywhere on the pill. A 400 ms grace window after resume ignores the initiating event so the scroll doesn't immediately re-pause.
+The pill switches to its paused state with a subtle "Paused — `Ctrl/Cmd+Alt+S` to resume" hint (the configured toggle shortcut, §2.1); a run paused because the focus interval ended reads "Paused with the focus timer — … to resume" (§2.4). Resume: shortcut, pill button, or double-click anywhere on the pill. A 400 ms grace window after every start — fresh or resumed — ignores the initiating event so the scroll doesn't immediately re-pause; on a fresh start it also keeps a reader's own late layout settle (the snapshot view runs one right after open) from pausing the run it just began.
 
 ### 2.3 End of document & limits
 

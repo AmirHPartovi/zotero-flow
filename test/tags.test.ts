@@ -8,16 +8,23 @@ import {
   readMonthSessions,
   type SessionRecord,
 } from "../src/store/session-store";
+import { getPref, setPref } from "../src/store/prefs";
 import {
+  colorForTag,
   collectTagSuggestions,
   DEFAULT_TAG_COLORS,
+  DEFAULT_TAG_COLORS_JSON,
+  ensureTagColors,
   normalizeTags,
   parseTagColors,
+  pickAutoColor,
+  readTagColors,
   resolveTagColor,
 } from "../src/store/tags";
 import { createLogView } from "../src/ui/logview";
 import { createTimerPopover, type TaskRowSink } from "../src/ui/popover";
 import { createTimerChip } from "../src/ui/toolbar";
+import { getString } from "../src/utils/locale";
 
 /**
  * Session tags with color coding (FR-9 / #14): a color-dot vocabulary
@@ -126,6 +133,65 @@ describe("session tags (FR-9 / #14)", function () {
     });
   });
 
+  describe("automatic colors (#65)", function () {
+    let savedTagColors: string;
+
+    before(function () {
+      savedTagColors = String(getPref("tagColors"));
+    });
+
+    after(function () {
+      setPref("tagColors", savedTagColors);
+    });
+
+    it("pickAutoColor is stable, valid, and unlike the palette's hues", function () {
+      const first = pickAutoColor("Deep Work", DEFAULT_TAG_COLORS);
+      assert.equal(pickAutoColor("Deep Work", DEFAULT_TAG_COLORS), first);
+      assert.equal(pickAutoColor(" deep work ", DEFAULT_TAG_COLORS), first);
+      assert.match(first, /^#[0-9A-F]{6}$/);
+      for (const taken of Object.values(DEFAULT_TAG_COLORS)) {
+        assert.notEqual(first, taken.toUpperCase());
+      }
+      // Two new tags never collide with each other either.
+      assert.notEqual(
+        pickAutoColor("Deep Work", DEFAULT_TAG_COLORS),
+        pickAutoColor("Grant proposal", DEFAULT_TAG_COLORS),
+      );
+    });
+
+    it("colorForTag prefers the palette and derives the rest", function () {
+      assert.equal(colorForTag("Review", DEFAULT_TAG_COLORS), "#2FB8A8");
+      assert.equal(colorForTag("review", DEFAULT_TAG_COLORS), "#2FB8A8");
+      assert.equal(
+        colorForTag("Deep Work", DEFAULT_TAG_COLORS),
+        pickAutoColor("Deep Work", DEFAULT_TAG_COLORS),
+      );
+    });
+
+    it("ensureTagColors writes only what the palette lacks", function () {
+      setPref("tagColors", DEFAULT_TAG_COLORS_JSON);
+      assert.isFalse(
+        ensureTagColors(["Reading", " review "]),
+        "known tags write nothing",
+      );
+      assert.equal(getPref("tagColors"), DEFAULT_TAG_COLORS_JSON);
+      assert.isTrue(ensureTagColors(["Reading", "Deep Work", ""]));
+      const colors = readTagColors();
+      assert.sameMembers(Object.keys(colors), [
+        "Reading",
+        "Writing",
+        "Review",
+        "Admin",
+        "Deep Work",
+      ]);
+      assert.equal(
+        colors["Deep Work"],
+        pickAutoColor("Deep Work", DEFAULT_TAG_COLORS),
+      );
+      assert.isFalse(ensureTagColors(["Deep Work"]), "idempotent");
+    });
+  });
+
   describe("normalizeTags", function () {
     it("trims, drops empties, de-duplicates any spelling", function () {
       assert.deepEqual(
@@ -215,11 +281,20 @@ describe("session tags (FR-9 / #14)", function () {
     let win: _ZoteroTypes.MainWindow;
     let doc: Document;
 
+    let savedTagColors: string;
+
     before(function () {
       const windows = Zotero.getMainWindows();
       assert.isAtLeast(windows.length, 1, "no main window found");
       win = windows[0];
       doc = win.document;
+      savedTagColors = String(getPref("tagColors"));
+    });
+
+    afterEach(function () {
+      // #65: adding a tag writes its automatic color into the palette —
+      // the next case starts from the shipped palette again.
+      setPref("tagColors", savedTagColors);
     });
 
     /** A scripted sink: tags state + every set recorded. */
@@ -316,12 +391,19 @@ describe("session tags (FR-9 / #14)", function () {
         addTagThroughEditor("Deep Work");
         const chips = panel.querySelectorAll(".flow-tag-chip");
         assert.lengthOf(chips, 2);
-        // Known tag → its palette color; unknown tag → the neutral dot.
+        // Known tag → its palette color; a new tag → its automatic
+        // color, written into the palette the moment it is added (#65).
         assert.match(
           (chips[0] as HTMLElement).getAttribute("style") ?? "",
           /--flow-tag-color:\s*#FF5A36/i,
         );
-        assert.isNull((chips[1] as HTMLElement).getAttribute("style"));
+        const autoColor = readTagColors()["Deep Work"];
+        assert.match(autoColor ?? "", /^#[0-9A-F]{6}$/i, "the palette grew");
+        assert.include(
+          (chips[1] as HTMLElement).getAttribute("style") ?? "",
+          autoColor ?? "",
+          "the chip wears the palette's new color",
+        );
         assert.deepEqual(sink.tags, ["Reading", "Deep Work"]);
 
         addTagThroughEditor("Review");
@@ -365,10 +447,12 @@ describe("session tags (FR-9 / #14)", function () {
       }
     }
 
+    // The manage row (".flow-tag-manage", #65) rides the same list — a
+    // suggestion-row count never includes it.
     const suggestionLabels = (panel: HTMLElement): (string | null)[] =>
-      [...panel.querySelectorAll(".flow-tag-suggest")].map(
-        (row) => row.textContent,
-      );
+      [
+        ...panel.querySelectorAll(".flow-tag-suggest:not(.flow-tag-manage)"),
+      ].map((row) => row.textContent);
 
     it("suggestions surface the item's tags first, then the palette, then recently used", async function () {
       const sink = new TagSink();
@@ -470,6 +554,30 @@ describe("session tags (FR-9 / #14)", function () {
       }
     });
 
+    it("#65: the editor ends with the way into the tag manager", async function () {
+      const sink = new TagSink();
+      const { host, timer, chip, popover } = build(sink);
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        clearChips(panel);
+        (panel.querySelector(".flow-tag-add") as HTMLElement).click();
+        await new Promise((resolve) => win.setTimeout(resolve, 30));
+        const manage = panel.querySelector(".flow-tag-manage") as HTMLElement;
+        assert.equal(manage.textContent, getString("tag-manage"));
+        assert.equal(
+          manage.getAttribute("data-flow-action"),
+          "tag-manage",
+          "the row routes through the popover's command switch",
+        );
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
     it("Esc closes the tag editor alone — the popover stays open", function () {
       const sink = new TagSink();
       const { host, timer, chip, popover } = build(sink);
@@ -532,7 +640,11 @@ describe("session tags (FR-9 / #14)", function () {
         (dots[0] as HTMLElement).getAttribute("style") ?? "",
         /--flow-tag-color:\s*#FF5A36/i,
       );
-      assert.isNull((dots[1] as HTMLElement).getAttribute("style"));
+      assert.include(
+        (dots[1] as HTMLElement).getAttribute("style") ?? "",
+        colorForTag("Deep Work", DEFAULT_TAG_COLORS),
+        "a tag outside the palette wears its automatic color",
+      );
       row.click();
       const detail = view.view.querySelector(
         '[data-flow-item="t_tags"] .flow-log-detail',

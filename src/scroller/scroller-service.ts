@@ -160,6 +160,13 @@ export class ScrollerService {
       );
     }
     controller.start();
+    // §2.2's grace window rides a fresh start too: a reader still
+    // settling its own layout (Zotero 11's snapshot view runs a late
+    // pass — style mutations and a real resize — right after open)
+    // would otherwise pause the run it just began. The resize trigger
+    // exists for the user's sidebar drags and pane resizes, not for
+    // the reader's startup settle.
+    this.armGrace(tabID);
     return true;
   }
 

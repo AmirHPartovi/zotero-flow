@@ -5,6 +5,7 @@ import {
   createSmartPause,
   type SmartPauseOptions,
 } from "../src/scroller/smart-pause";
+import { ScrollController } from "../src/scroller/controller";
 import { ScrollerService } from "../src/scroller/scroller-service";
 
 /**
@@ -14,7 +15,7 @@ import { ScrollerService } from "../src/scroller/scroller-service";
  * listener. The component runs against scratch iframe documents (the
  * shape production binds to — pdf.js's view document); the service case
  * proves the wiring (one watcher per controller, the grace after every
- * resume, the watcher dying with the controller). The live-reader case
+ * start and resume, the watcher dying with the controller). The live-reader case
  * lives in test/scroller-live.test.ts.
  */
 
@@ -34,6 +35,18 @@ function scratchIframe(win: _ZoteroTypes.MainWindow): Scratch {
   const doc = (iframe as HTMLIFrameElement).contentDocument!;
   assert.isDefined(doc, "scratch iframe has no contentDocument");
   return { iframe, doc, frame: (iframe as HTMLIFrameElement).contentWindow! };
+}
+
+/**
+ * A scripted frame queue that never fires — the service cases below are
+ * about the grace window's clock and the watcher's binding, not the
+ * scroll loop, so no run can end at the edge of a scratch iframe.
+ */
+function silentFrames() {
+  return {
+    schedule: (): number => 1,
+    cancel: (): void => {},
+  };
 }
 
 /** A scripted resize/mutation observer pair the cases drive by hand. */
@@ -341,10 +354,19 @@ describe("smart pause (FR-10 / #17)", function () {
       scratch.iframe.remove();
     });
 
-    it("binds one watcher per controller over the context's view document", function () {
+    it("binds one watcher per controller over the context's view document", async function () {
+      // A real scroll range — an unscrollable container ends the run at
+      // once (the engine parks at its only position), and the controller
+      // would be gone before the grace window passes.
+      const scrollable = scratch.doc.createElement("div");
+      scrollable.style.cssText = "height: 80px; overflow-y: auto;";
+      const tall = scratch.doc.createElement("div");
+      tall.style.cssText = "height: 800px;";
+      scrollable.append(tall);
+      scratch.doc.body.append(scrollable);
       const service = new ScrollerService({
         resolveContext: () => ({
-          container: scratch.doc.body,
+          container: scrollable,
           frame: scratch.frame,
           doc: scratch.doc,
           readerDoc: scratch.doc,
@@ -354,6 +376,11 @@ describe("smart pause (FR-10 / #17)", function () {
       try {
         assert.isTrue(service.start("tab-1"));
         assert.equal(service.getStatus("tab-1"), "running");
+        // §2.2: a fresh start arms the grace window too — the wheel has
+        // to come after it for the binding to show.
+        await new Promise((resolve) =>
+          setTimeout(resolve, SMART_PAUSE_GRACE_MS + 80),
+        );
         scratch.doc.dispatchEvent(
           new scratch.frame.Event("wheel", { bubbles: true }),
         );
@@ -367,23 +394,24 @@ describe("smart pause (FR-10 / #17)", function () {
       }
     });
 
-    it("every resume arms the grace window; the watcher dies with the controller", async function () {
-      // A real scroll range — an unscrollable container ends the run at
-      // once (the engine parks at its only position) and the controller
-      // would be gone before the grace window matters.
-      const scrollable = scratch.doc.createElement("div");
-      scrollable.style.cssText = "height: 80px; overflow-y: auto;";
-      const tall = scratch.doc.createElement("div");
-      tall.style.cssText = "height: 800px;";
-      scrollable.append(tall);
-      scratch.doc.body.append(scrollable);
+    it("a fresh start and every resume arm the grace window; the watcher dies with the controller", async function () {
+      // The controller's frames are scripted and never fire (the rAF
+      // seam): the case is about the grace window's clock, not the
+      // scroll loop, so the run never reaches any document edge and
+      // the statuses flip only through the watcher's events.
       const service = new ScrollerService({
         resolveContext: () => ({
-          container: scrollable,
+          container: scratch.doc.body,
           frame: scratch.frame,
           doc: scratch.doc,
         }),
         defaultSpeed: () => 60,
+        createController: (init) =>
+          new ScrollController({
+            ...init,
+            schedule: silentFrames().schedule,
+            cancel: silentFrames().cancel,
+          }),
       });
       const wheel = (): void =>
         scratch.doc.dispatchEvent(
@@ -392,7 +420,16 @@ describe("smart pause (FR-10 / #17)", function () {
       try {
         service.start("tab-1");
         wheel();
-        assert.equal(service.getStatus("tab-1"), "paused");
+        assert.equal(
+          service.getStatus("tab-1"),
+          "running",
+          "a fresh start arms the grace window too",
+        );
+        await new Promise((resolve) =>
+          setTimeout(resolve, SMART_PAUSE_GRACE_MS + 80),
+        );
+        wheel();
+        assert.equal(service.getStatus("tab-1"), "paused", "after the window");
         assert.isTrue(service.resume("tab-1"));
         wheel();
         assert.equal(

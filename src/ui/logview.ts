@@ -3,7 +3,7 @@ import { openLinkedItem } from "../link/item-link";
 import { getDayStartHour, getPref } from "../store/prefs";
 import { dayKey } from "../stats/aggregate";
 import { computeDayWindow } from "../store/session-service";
-import { readTagColors, resolveTagColor } from "../store/tags";
+import { colorForTag, ensureTagColors, readTagColors } from "../store/tags";
 import {
   createSessionId,
   monthKeyOf,
@@ -517,11 +517,10 @@ export function createLogView(options: {
     }
     const colors = readTagColors();
     return record.tags.map((tag) => {
-      const color = resolveTagColor(tag, colors);
       return htmlEl(doc, "span", {
         class: "flow-log-tag-dot",
         title: tag,
-        ...(color ? { style: `--flow-tag-color: ${color};` } : {}),
+        style: `--flow-tag-color: ${colorForTag(tag, colors)};`,
       });
     });
   }
@@ -670,14 +669,13 @@ export function createLogView(options: {
       const colors = readTagColors();
       const tagsLine = htmlEl(doc, "div", { class: "flow-log-meta-tags" });
       for (const tag of record.tags) {
-        const color = resolveTagColor(tag, colors);
         tagsLine.append(
           htmlEl(
             doc,
             "span",
             {
               class: "flow-log-tag-chip",
-              ...(color ? { style: `--flow-tag-color: ${color};` } : {}),
+              style: `--flow-tag-color: ${colorForTag(tag, colors)};`,
             },
             htmlEl(doc, "span", {
               class: "flow-tag-dot",
@@ -874,6 +872,8 @@ export function createLogView(options: {
       plannedMinutes,
       actualMinutes,
     };
+    // #65: a tag first written here gets its automatic color too.
+    ensureTagColors(next.tags);
     await source.updateSession(previous, next);
     editingId = null;
     openId = null;
@@ -913,6 +913,7 @@ export function createLogView(options: {
       note: values.task.trim(),
       commitmentMode: getPref("commitmentMode"),
     };
+    ensureTagColors(record.tags);
     await source.addSession(record);
     adding = false;
     await sync();

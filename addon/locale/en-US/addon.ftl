@@ -26,6 +26,7 @@ tag-add = Add tag
 tag-input-placeholder = Tag name…
 tag-remove = Remove tag
 tag-suggestions-label = Suggested tags
+tag-manage = Manage tags…
 switcher-label = Interval
 interval-focus = Focus
 interval-short-break = Short break

@@ -130,3 +130,40 @@
   margin-inline-end: 8px;
   min-width: 0;
 }
+
+/* Session tags (FR-9 / #65): one row per tag — the color swatch, the
+   name, rename and delete — then the add row. */
+#zotero-prefpane-zoteroflow .flow-tag-list {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+
+#zotero-prefpane-zoteroflow .flow-tag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#zotero-prefpane-zoteroflow .flow-tag-swatch {
+  background: none;
+  border: 1px solid var(--flow-pref-border);
+  border-radius: 999px;
+  cursor: pointer;
+  height: 20px;
+  padding: 0;
+  width: 30px;
+}
+
+#zotero-prefpane-zoteroflow .flow-tag-name,
+#zotero-prefpane-zoteroflow .flow-tag-rename-input,
+#zotero-prefpane-zoteroflow .flow-tag-new {
+  flex: 1 1 auto;
+  margin-inline-end: 8px;
+}
+
+#zotero-prefpane-zoteroflow .flow-tag-rename,
+#zotero-prefpane-zoteroflow .flow-tag-delete {
+  margin-inline-end: 4px;
+  min-width: 72px;
+}
