@@ -88,6 +88,9 @@ prefpane-autoscroll-hint =
 prefpane-scroll-default-speed = Default scroll speed
 prefpane-unit-pxps = px/s
 prefpane-scroll-presets = Preset speeds (Slow · Steady · Brisk)
+# The auto-scroll tab in every open reader (#67)
+prefpane-scroll-autoshow =
+    .label = Show the auto-scroll tab in every reader
 prefpane-autopilot =
     .label = Reading autopilot — scroll during focus, pause during breaks
 
