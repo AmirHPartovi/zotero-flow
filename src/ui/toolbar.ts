@@ -329,6 +329,21 @@ export function createTimerChip(
   timer.on("tick", onTick);
   timer.on("phaseChange", onPhaseChange);
   timer.on("statusChange", onStatusChange);
+  // The glyph follows the pref the moment it flips (#71): the popover's
+  // toggle can engage a lock between engine events (a paused focus
+  // interval ticks nothing), and the chip's glyph is the indicator.
+  const commitmentObserver = Zotero.Prefs.registerObserver(
+    `${config.prefsPrefix}.commitmentMode`,
+    applyState,
+    true,
+  );
+  const detach = (): void => {
+    timer.off("tick", onTick);
+    timer.off("phaseChange", onPhaseChange);
+    timer.off("statusChange", onStatusChange);
+    timer.off("phaseChange", onPhaseChangeGoal);
+    Zotero.Prefs.unregisterObserver(commitmentObserver);
+  };
 
   /**
    * Re-read the goal snapshot when the log gains a record (a phase
@@ -362,10 +377,7 @@ export function createTimerChip(
     doc.getElementById("zotero-tabs-toolbar");
   if (!mountHost) {
     ztoolkit.log("Main window toolbar not found; skipping toolbar button.");
-    timer.off("tick", onTick);
-    timer.off("phaseChange", onPhaseChange);
-    timer.off("statusChange", onStatusChange);
-    timer.off("phaseChange", onPhaseChangeGoal);
+    detach();
     return null;
   }
   mountHost.appendChild(button);
@@ -375,10 +387,7 @@ export function createTimerChip(
     button,
     sync: applyState,
     destroy: () => {
-      timer.off("tick", onTick);
-      timer.off("phaseChange", onPhaseChange);
-      timer.off("statusChange", onStatusChange);
-      timer.off("phaseChange", onPhaseChangeGoal);
+      detach();
       button.remove();
     },
   };
