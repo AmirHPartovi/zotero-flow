@@ -132,7 +132,7 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 **Flow parity:** statistics to track completed sessions; categorized color-coded chart; trend badge.
 
 - Ranges: **Today / Week / Month / All**; KPI cards: focus time, sessions vs goal, current streak, trend badge (vs previous period)
-- Bar chart (7 or 30 days) **color-coded by tag**, stacked per day (Flow's categorized chart)
+- Bar chart (7 or 30 days) **color-coded by tag**, stacked per day (Flow's categorized chart) — through the one `colorForTag` resolver the chips and the log use, so every tag has its color (its palette entry, else its automatic one — #65) and a tag outside the default palette is never gray (#68); the legend lists every tag in the range, and a range with no tagged session says so in one calm line
 - **Reading heatmap:** GitHub-style 12-week grid of daily focus minutes
 - Per-collection and per-item tables with spark bars (top 10, "show all")
 - Opens from the popover ("View statistics") and the Tools menu

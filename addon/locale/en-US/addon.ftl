@@ -195,6 +195,7 @@ stats-chart-day = Focus by day, colored by tag
 stats-chart-month = Focus by month, colored by tag
 stats-legend-label = Tags
 stats-untagged = Untagged
+stats-legend-no-tags = No tagged sessions in this range.
 stats-empty-first-run = No sessions yet. Your first focus is one click away.
 stats-empty-range = No focus in this range.
 stats-unavailable = The session log is unavailable.

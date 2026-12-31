@@ -270,6 +270,13 @@
   color: var(--flow-text-3);
 }
 
+/* A range without a tagged session: one calm line instead of a legend (#68). */
+.flow-stats-legend-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--flow-text-3);
+}
+
 /* The empty states — one calm line (§2.6). */
 .flow-stats-empty {
   margin: 24px 0;

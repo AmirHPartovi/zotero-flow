@@ -1,6 +1,6 @@
 import "./globals";
 import { assert } from "chai";
-import { DEFAULT_TAG_COLORS } from "../src/store/tags";
+import { DEFAULT_TAG_COLORS, colorForTag } from "../src/store/tags";
 import type { SessionRecord } from "../src/store/session-store";
 import {
   ALL_MONTH_BARS,
@@ -214,7 +214,7 @@ describe("statistics dashboard (FR-12 / #20)", function () {
       );
     });
 
-    it("untagged and unknown tags land in neutral segments, still named", function () {
+    it("untagged lands in the neutral; an unknown tag gets its automatic color (#68)", function () {
       const dashboard = dash(WEEK_RECORDS, "week");
       const untagged = dashboard.bars[1]!.segments.find((s) => s.tag === "")!;
       assert.isNull(untagged.color);
@@ -226,7 +226,51 @@ describe("statistics dashboard (FR-12 / #20)", function () {
       assert.equal(unknown.bars[9]!.focusMinutes, 15);
       const segment = unknown.bars[9]!.segments[0]!;
       assert.equal(segment.tag, "Deep work");
-      assert.isNull(segment.color);
+      // The same resolver the popover's chips and the log's dots use.
+      assert.equal(segment.color, colorForTag("Deep work", COLORS));
+      assert.isNotNull(segment.color, "a named tag is never neutral");
+      assert.equal(unknown.legend[0]!.color, segment.color);
+      assert.equal(unknown.legend[0]!.tag, "Deep work");
+    });
+
+    it("case variants of one tag resolve to one color and one segment (#68)", function () {
+      const dashboard = dash(
+        [
+          focus(20, at(2026, 2, 15, 9), ["review"]),
+          focus(10, at(2026, 2, 15, 9, 30), ["Review"]),
+        ],
+        "today",
+      );
+      assert.lengthOf(dashboard.legend, 1);
+      assert.equal(dashboard.legend[0]!.minutes, 30);
+      assert.equal(dashboard.legend[0]!.color, DEFAULT_TAG_COLORS.Review);
+      // Both sit in the 9 o'clock bar: one segment, one color, 30 minutes.
+      const nine = dashboard.bars[9]!.segments;
+      assert.lengthOf(nine, 1);
+      assert.equal(nine[0]!.minutes, 30);
+      assert.equal(nine[0]!.color, DEFAULT_TAG_COLORS.Review);
+    });
+
+    it("a recolored palette shows in the chart on the next computation (#68)", function () {
+      const recolored = { ...COLORS, Review: "#123456" };
+      const dashboard = computeDashboard(WEEK_RECORDS, {
+        range: "week",
+        now: NOW,
+        dayStartHour: 0,
+        goal: GOAL_120,
+        colors: recolored,
+      });
+      const review = dashboard.legend.find((entry) => entry.tag === "Review")!;
+      assert.equal(review.color, "#123456");
+      assert.equal(
+        dashboard.bars[6]!.segments.find((s) => s.tag === "Review")!.color,
+        "#123456",
+      );
+      // Reading, untouched in the palette, keeps its color.
+      assert.equal(
+        dashboard.legend.find((entry) => entry.tag === "Reading")!.color,
+        DEFAULT_TAG_COLORS.Reading,
+      );
     });
 
     it("the legend totals the range, biggest tag first, untagged last", function () {

@@ -568,8 +568,20 @@ export function createStatsView(options: StatsViewOptions): StatsViewUI {
     return svg;
   }
 
-  /** The legend: every tag in the chart, its dot and its total. */
+  /**
+   * The legend: every tag in the chart, its dot and its total. A range
+   * without a single tagged session has nothing to key (#68) — one
+   * calm line instead of a legend that would only name "Untagged".
+   */
   function renderLegend(dashboard: StatsDashboard): HTMLElement {
+    if (!dashboard.legend.some((entry) => entry.tag !== "")) {
+      return htmlEl(
+        doc,
+        "p",
+        { class: "flow-stats-legend-note", "data-flow-legend": "none" },
+        getString("stats-legend-no-tags"),
+      );
+    }
     const legend = htmlEl(doc, "div", {
       class: "flow-stats-legend",
       role: "list",

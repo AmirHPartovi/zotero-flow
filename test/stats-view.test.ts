@@ -4,6 +4,7 @@ import type { GoalConfig } from "../src/stats/aggregate";
 import type { StatsSource } from "../src/stats/source";
 import type { GoalSnapshot } from "../src/store/session-service";
 import type { SessionRecord } from "../src/store/session-store";
+import { DEFAULT_TAG_COLORS, colorForTag } from "../src/store/tags";
 import { getString } from "../src/utils/locale";
 import {
   createStatsView,
@@ -239,6 +240,76 @@ describe("statistics view (FR-12 / #20)", function () {
         text(view, ".flow-stats-caption"),
         getString("stats-chart-day"),
       );
+    });
+
+    it("renders a tag outside the palette in its automatic color, never neutral (#68)", async function () {
+      view = mount(
+        scriptedSource([
+          focus(15, 1, ["Deep work"]),
+          focus(30, 3, ["Reading"]),
+        ]),
+      );
+      await view.sync();
+      const deep = view.view.querySelector(
+        '.flow-stats-seg[data-flow-tag="Deep work"]',
+      )!;
+      assert.isOk(deep, "the unknown tag's segment");
+      assert.notInclude(
+        deep.getAttribute("class") ?? "",
+        "flow-stats-seg-neutral",
+      );
+      const expected = colorForTag("Deep work", DEFAULT_TAG_COLORS);
+      assert.match(expected, /^#[0-9A-F]{6}$/i);
+      assert.include(deep.getAttribute("style") ?? "", expected);
+      const legend = [
+        ...view.view.querySelectorAll(".flow-stats-legend-item"),
+      ].find((item) => item.getAttribute("data-flow-tag") === "Deep work")!;
+      assert.isOk(legend, "the unknown tag is in the legend");
+      assert.include(
+        legend.querySelector(".flow-stats-dot")?.getAttribute("style") ?? "",
+        expected,
+        "the legend's dot matches the segment",
+      );
+      assert.isNull(
+        view.view.querySelector('[data-flow-legend="none"]'),
+        "a tagged range keeps its legend",
+      );
+    });
+
+    it("shows a recolored tag on the next sync — no reopen (#68)", async function () {
+      const palette: Record<string, string> = { ...DEFAULT_TAG_COLORS };
+      const win = Zotero.getMainWindows()[0]!;
+      view = createStatsView({
+        doc: win.document,
+        source: scriptedSource([focus(30, 1, ["Review"])]),
+        colors: () => palette,
+      });
+      win.document.documentElement!.appendChild(view.view);
+      await view.sync();
+      const segment = (): string =>
+        view!.view
+          .querySelector('.flow-stats-seg[data-flow-tag="Review"]')
+          ?.getAttribute("style") ?? "";
+      assert.include(segment(), DEFAULT_TAG_COLORS.Review);
+      palette.Review = "#123456";
+      await view.sync();
+      assert.include(segment(), "#123456");
+      assert.notInclude(segment(), DEFAULT_TAG_COLORS.Review);
+    });
+
+    it("a range without a tagged session says so in one line instead of a legend (#68)", async function () {
+      view = mount(scriptedSource([focus(40, 1, []), focus(25, 30, [])]));
+      await view.sync();
+      const note = view.view.querySelector('[data-flow-legend="none"]')!;
+      assert.isOk(note, "the calm line");
+      assert.equal(note.textContent?.trim(), getString("stats-legend-no-tags"));
+      assert.equal(
+        view.view.querySelectorAll(".flow-stats-legend-item").length,
+        0,
+      );
+      // The chart itself still shows the honest totals, in the neutral.
+      assert.isOk(view.view.querySelector(".flow-stats-seg-neutral"));
+      assert.equal(view.view.querySelectorAll(".flow-stats-bar").length, 7);
     });
 
     it("switches ranges on click — the month chart has 30 day bars", async function () {

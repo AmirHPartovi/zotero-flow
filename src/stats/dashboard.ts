@@ -1,6 +1,6 @@
 import { dayKey, type GoalConfig } from "./aggregate";
 import { computeDayWindow } from "../store/session-service";
-import { normalizeTags, resolveTagColor } from "../store/tags";
+import { colorForTag, normalizeTags } from "../store/tags";
 import type { SessionRecord } from "../store/session-store";
 
 /**
@@ -49,7 +49,7 @@ export interface StatsWindow {
 export interface TagSegment {
   /** The display spelling (first seen); "" = untagged. */
   readonly tag: string;
-  /** The tag's color, or null for unknown / untagged (the neutral). */
+  /** The tag's color — every named tag has one; null only for untagged (the neutral). */
   readonly color: string | null;
   readonly minutes: number;
 }
@@ -415,11 +415,14 @@ export function computeDashboard(
     }
     bar.minutes += minutes;
     // Even split between the session's tags; untagged → the neutral.
+    // Every named tag has a color (#65 / #68): its palette entry, else
+    // the automatic one — the same `colorForTag` the popover's chips and
+    // the log's dots resolve through, so the surfaces can't disagree.
     const tags = normalizeTags(record.tags);
     const targets = tags.length > 0 ? tags : [""];
     const share = minutes / targets.length;
     for (const tag of targets) {
-      const color = tag === "" ? null : resolveTagColor(tag, colors);
+      const color = tag === "" ? null : colorForTag(tag, colors);
       addSlice(bar.byTag, tag.toLocaleLowerCase(), tag, color, share);
       addSlice(legend, tag.toLocaleLowerCase(), tag, color, share);
     }
