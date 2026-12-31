@@ -231,7 +231,10 @@ export function setMixPref(kind: MixKind, volumes: VolumeMap): void {
 
 /** The shortcut prefs (docs/ARCHITECTURE.md §4). */
 export type ShortcutPrefKey =
-  "shortcutStartPause" | "shortcutSkip" | "shortcutPopover" | "shortcutScroll";
+  | "shortcutStartPause"
+  | "shortcutSkip"
+  | "shortcutPopover"
+  | "shortcutScroll";
 
 /** The shortcut prefs in display order (the pane's rows, #9). */
 export const SHORTCUT_PREFS: readonly ShortcutPrefKey[] = [
@@ -285,22 +288,53 @@ export function parseShortcutPref(pref: ShortcutPrefKey): ShortcutSpec | null {
 // ---------------------------------------------------------------------
 
 /**
- * The commitment lock (FR-5): true iff the `commitmentMode` pref is on
- * AND the engine is inside a focus interval that has started (running or
- * paused — a paused focus still has work left to finish, so it stays
- * locked). Everything that would end the focus interval early (skip,
- * stop, phase switching, the skip shortcut) gates on this helper, so
- * popover, chip and shortcuts share one definition. Breaks are never
- * locked (Flow parity: commitment applies to focus intervals only),
- * and idle is unlocked (the lock begins with the interval, not the
- * session).
+ * The commitment lock (FR-5), engaged per focus interval (#71): true
+ * iff the `commitmentMode` pref was on at some moment of the current
+ * focus interval (running or paused — a paused focus still has work
+ * left to finish, so it stays locked). Turning the pref off mid-interval
+ * does not lift a lock that is already engaged — the interval keeps its
+ * lock until it ends, so the deliberate 3-second hold stays the only
+ * early exit; the next focus interval starts unlocked. Turning it on
+ * mid-interval locks that interval at once. Everything that would end
+ * the focus interval early (skip, stop, phase switching, the skip
+ * shortcut) gates on this helper, so popover, chip and shortcuts share
+ * one definition. Breaks are never locked (Flow parity: commitment
+ * applies to focus intervals only), and idle is unlocked (the lock
+ * begins with the interval, not the session).
  */
 export function isFocusLocked(timer: PomodoroTimer): boolean {
-  if (!getPref("commitmentMode")) {
+  watchLockInterval(timer);
+  const { phase, status } = timer.getSnapshot();
+  if (phase !== "focus" || status === "idle") {
+    lockEngaged.delete(timer);
     return false;
   }
-  const { phase, status } = timer.getSnapshot();
-  return phase === "focus" && status !== "idle";
+  if (getPref("commitmentMode")) {
+    lockEngaged.add(timer);
+  }
+  return lockEngaged.has(timer);
+}
+
+/** The timers whose current focus interval is locked (#71). */
+const lockEngaged = new WeakSet<PomodoroTimer>();
+const lockWatched = new WeakSet<PomodoroTimer>();
+
+/**
+ * Clear a timer's engagement the moment its focus interval ends, even
+ * if nothing calls `isFocusLocked` during the break that follows — the
+ * next focus interval must start unlocked. One listener per timer; it
+ * dies with the timer's own disposal.
+ */
+function watchLockInterval(timer: PomodoroTimer): void {
+  if (lockWatched.has(timer)) {
+    return;
+  }
+  lockWatched.add(timer);
+  timer.on("phaseChange", (event) => {
+    if (event.to !== "focus") {
+      lockEngaged.delete(timer);
+    }
+  });
 }
 
 // ---------------------------------------------------------------------
