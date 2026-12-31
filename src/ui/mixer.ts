@@ -127,12 +127,17 @@ function mixEquals(a: VolumeMap, b: VolumeMap): boolean {
  * Build the soundscape strip and the mixer view. Pure DOM + prefs +
  * the injected engine — no Zotero APIs — so the same code runs in
  * production and in the acceptance suite.
+ *
+ * `metronomeSounding` says whether the metronome is ticking right now
+ * (the popover passes the pref *and* a running focus interval — the
+ * sound service's own rule); without it the pref alone decides.
  */
 export function createSoundscapeUI(options: {
   doc: Document;
   engine: MixerHost | null;
+  metronomeSounding?: () => boolean;
 }): SoundscapeUI {
-  const { doc, engine } = options;
+  const { doc, engine, metronomeSounding } = options;
   const mixer = engine?.mixer ?? null;
 
   function labelFor(id: string): string {
@@ -141,7 +146,8 @@ export function createSoundscapeUI(options: {
   }
 
   // ------------------------------------------------------------------
-  // Strip (§2.2 item 7): 4 mini toggles + the mixer chevron
+  // Strip (§2.2 item 7): 4 mini toggles, the metronome and mute-all
+  // (#69), then the mixer chevron
   // ------------------------------------------------------------------
 
   const stripButtons = new Map<string, HTMLButtonElement>();
@@ -169,6 +175,26 @@ export function createSoundscapeUI(options: {
     stripButtons.set(id, button);
     strip.append(button);
   }
+  // The metronome and mute-all toggles (#69): two prefs that used to
+  // live only in the pane, now one click away mid-session. Both write
+  // prefs alone — the single truth the sound service and the engine
+  // already observe — and work whether the timer is idle, running or
+  // paused.
+  const metronomeButton = htmlEl(doc, "button", {
+    class: "flow-strip-toggle flow-strip-metronome",
+    type: "button",
+    "aria-pressed": "false",
+    "data-flow-strip": "metronome",
+  });
+  metronomeButton.append(icon(doc, "metronome", 16));
+  const muteButton = htmlEl(doc, "button", {
+    class: "flow-strip-toggle flow-strip-mute",
+    type: "button",
+    "aria-pressed": "false",
+    "data-flow-strip": "mute",
+  });
+  muteButton.append(icon(doc, "volume", 16));
+  strip.append(metronomeButton, muteButton);
   const mixerChevron = htmlEl(doc, "button", {
     class: "flow-strip-mixer",
     type: "button",
@@ -182,6 +208,21 @@ export function createSoundscapeUI(options: {
   strip.append(mixerChevron);
 
   strip.addEventListener("click", (event) => {
+    const hit = (event.target as Element).closest("[data-flow-strip]");
+    const toggle = hit?.getAttribute("data-flow-strip");
+    if (toggle === "metronome") {
+      setPref("metronome", !getPref("metronome"));
+      sync();
+      return;
+    }
+    if (toggle === "mute") {
+      setPref("muteAll", !getPref("muteAll"));
+      // Live apply — in production the engine's own pref observer also
+      // fires; the direct call keeps injected engines honest too.
+      engine?.refreshFromPrefs();
+      sync();
+      return;
+    }
     const id = (event.target as Element)
       .closest("[data-flow-sound]")
       ?.getAttribute("data-flow-sound");
@@ -354,7 +395,7 @@ export function createSoundscapeUI(options: {
 
   view.addEventListener("click", (event) => {
     // Only the tile toggles — slider clicks must never toggle.
-    const tile = (event.target as Element).closest(".flow-mixer-tile");
+    const tile = (event.target as Element).closest("flow-mixer-tile");
     const id = tile?.getAttribute("data-flow-sound");
     if (tile && id) {
       toggleSound(id);
@@ -476,9 +517,29 @@ export function createSoundscapeUI(options: {
 
     capHint.setAttribute("data-flow-visible", String(atCap));
 
-    const muted = getPref("muteAll");
+    const muted = Boolean(getPref("muteAll"));
     masterRow.setAttribute("data-flow-muted", String(muted));
     masterRange.disabled = muted;
+
+    // The metronome and mute toggles (#69). The metronome's pressed
+    // state is the pref — what the click flips — while it lights up
+    // (data-flow-sounding) only while ticks really sound: the pref and
+    // a running focus interval, the sound service's own rule.
+    const metronomePref = Boolean(getPref("metronome"));
+    const sounding = metronomePref && (metronomeSounding?.() ?? true);
+    metronomeButton.setAttribute("aria-pressed", String(metronomePref));
+    metronomeButton.setAttribute("data-flow-sounding", String(sounding));
+    const metronomeLabel = getString(
+      metronomePref ? "strip-metronome-on" : "strip-metronome-off",
+    );
+    metronomeButton.setAttribute("aria-label", metronomeLabel);
+    metronomeButton.title = metronomeLabel;
+    muteButton.setAttribute("aria-pressed", String(muted));
+    const muteLabel = getString(muted ? "strip-unmute" : "strip-mute");
+    muteButton.setAttribute("aria-label", muteLabel);
+    muteButton.title = muteLabel;
+    muteButton.replaceChildren(icon(doc, muted ? "volumeMuted" : "volume", 16));
+    strip.setAttribute("data-flow-muted", String(muted));
     const master = getPercentPref("masterVolume", 70);
     if (doc.activeElement !== masterRange) {
       masterRange.value = String(master);
