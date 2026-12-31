@@ -234,29 +234,63 @@ describe("scroller — live reader (FR-10 / #16, AUTO-SCROLL §4)", function () 
       "mounted through renderToolbar's append() slot, not a guessed host",
     );
     assert.ok(win, "the main window hosting the reader");
-    // The run is live from the previous case: the first click mounts the
-    // pill over this reader (no pill yet), the next ones toggle.
-    assert.isNull(win!.document.querySelector(".flow-pill"));
+    // #67: the auto-scroll tab is present in every open reader — the
+    // production tab events mount it over this reader, collapsed (the
+    // bounded wait covers a document still loading). The API run from
+    // the previous case is stopped so the tab's state is honest.
+    scroller.stop(tabID!);
+    const page = container()!;
+    page.scrollTop = 120;
+    await waitFor(
+      () => win!.document.querySelector(".flow-pill") !== null,
+      "the auto-scroll tab to mount over the reader (#67)",
+      8_000,
+    );
+    const tab = win!.document.querySelector(".flow-pill") as HTMLElement;
+    assert.equal(
+      tab.getAttribute("data-flow-pill-collapsed"),
+      "true",
+      "the edge tab, sunk to the reader's bottom edge — presence, not intrusion",
+    );
+    assert.isNull(scroller.getStatus(tabID!), "no run before play");
+    await sleep(300);
+    assert.equal(page.scrollTop, 120, "nothing scrolled before play");
+    // The toolbar button's click plays from the tab; the next ones toggle.
     button.click();
     await waitFor(
-      () => win!.document.querySelector(".flow-pill"),
-      "the pill to mount over the reader",
+      () => scroller.getStatus(tabID!) === "running",
+      "the first click to start the run",
       5_000,
     );
-    assert.equal(scroller.getStatus(tabID!), "running");
+    await waitFor(
+      () => tab.getAttribute("data-flow-pill-state") === "running",
+      "the pill to render the run",
+      2_000,
+    );
     button.click();
-    await sleep(150);
-    assert.equal(scroller.getStatus(tabID!), "paused", "second click pauses");
+    await waitFor(
+      () => scroller.getStatus(tabID!) === "paused",
+      "the second click to pause",
+      2_000,
+    );
     button.click();
-    await sleep(150);
-    assert.equal(scroller.getStatus(tabID!), "running", "third click resumes");
+    await waitFor(
+      () => scroller.getStatus(tabID!) === "running",
+      "the third click to resume",
+      2_000,
+    );
   });
 
-  it("anchors the pill inside the reader's on-screen rect", function () {
+  it("anchors the pill inside the reader's on-screen rect", async function () {
     const dock = win!.document.querySelector(
       ".flow-pill",
     ) as HTMLElement | null;
     assert.isNotNull(dock, "the pill is mounted in the main window");
+    // #67: the tab mounts collapsed; the island is measured raised.
+    if (dock!.getAttribute("data-flow-pill-collapsed") === "true") {
+      (dock!.querySelector(".flow-pill-edge") as HTMLElement).click();
+      await sleep(400); // the 220 ms raise slide
+    }
     const rect = reader!._iframe!.getBoundingClientRect();
     assert.isAbove(rect.width, 100, "the reader <browser> has a real rect");
     assert.isAbove(rect.height, 100);

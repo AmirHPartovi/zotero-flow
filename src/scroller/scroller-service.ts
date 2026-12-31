@@ -117,6 +117,15 @@ export class ScrollerService {
   }
 
   /**
+   * Whether the tab has a scroll container to run on (#67) — the probe
+   * the auto-mount uses before showing anything: a reader with nothing
+   * to scroll shows no tab. Starts nothing.
+   */
+  canScroll(tabID: string): boolean {
+    return this.resolveContext(tabID) !== null;
+  }
+
+  /**
    * Start (or keep) scrolling a tab. False when the reader exposes no
    * scroll container (§3.2's graceful state) — nothing is created.
    * `speed` seeds a fresh controller (#47): the manager hands over the

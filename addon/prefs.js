@@ -72,6 +72,10 @@ pref("scrollPresets", "4,16,64");
 // scrollDefaultSpeed for types with no entry yet).
 pref("scrollSpeeds", "{}");
 pref("autopilot", false);
+// The auto-scroll tab is present in every open reader (#67): mounted
+// collapsed when a reader opens or is selected, no run until play.
+// Presence only — scrollPillCollapsed still decides raised vs. sunk.
+pref("scrollPillAutoShow", true);
 // The pill opens collapsed to its bottom edge (the "show controls" tab)
 // until expanded again — remembered across runs.
 pref("scrollPillCollapsed", false);

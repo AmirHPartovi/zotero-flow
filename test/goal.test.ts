@@ -13,6 +13,8 @@ import {
   type GoalConfig,
 } from "../src/stats/aggregate";
 import { getString } from "../src/utils/locale";
+import { computeDashboard } from "../src/stats/dashboard";
+import { DEFAULT_TAG_COLORS } from "../src/store/tags";
 import { createTimerPopover } from "../src/ui/popover";
 import { createTimerChip } from "../src/ui/toolbar";
 
@@ -727,6 +729,269 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
         chip?.destroy();
         timer.dispose();
         host.remove();
+      }
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // The today tally beside the ring (#73) — one "today", one "completed"
+  // ------------------------------------------------------------------
+
+  describe("the today tally beside the ring (#73)", function () {
+    /** A full record for the real service (the service adopts the shape). */
+    function fullRecord(
+      id: string,
+      start: Date,
+      minutes: number,
+    ): SessionRecord {
+      return {
+        id,
+        schemaVersion: 1,
+        type: "focus",
+        startedAt: start.toISOString(),
+        endedAt: new Date(start.getTime() + minutes * MIN).toISOString(),
+        plannedMinutes: 25,
+        actualMinutes: minutes,
+        completed: true,
+        broken: false,
+        interruptionsMinutes: 0,
+        itemId: "",
+        itemTitle: "",
+        collectionId: "",
+        collectionName: "",
+        tags: [],
+        note: "",
+        commitmentMode: false,
+      };
+    }
+
+    /**
+     * The real service reads files, so its snapshot lands a few ticks
+     * after open — poll briefly instead of one `settle()`.
+     */
+    async function waitForCount(panel: () => HTMLElement, expected: string) {
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        if (tallyOf(panel()).count === expected) {
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.equal(tallyOf(panel()).count, expected, "the tally in time");
+    }
+
+    function tallyOf(panel: HTMLElement): {
+      count: string;
+      aria: string | null;
+      caption: string;
+      time: string;
+    } {
+      return {
+        count: panel.querySelector(".flow-today-count")?.textContent ?? "",
+        aria:
+          panel
+            .querySelector(".flow-today-count")
+            ?.getAttribute("aria-label") ?? null,
+        caption: panel.querySelector(".flow-today-caption")?.textContent ?? "",
+        time: panel.querySelector(".flow-today-time")?.textContent ?? "",
+      };
+    }
+
+    it("renders the completed sessions and the day's focus time from the footer's snapshot", async function () {
+      const host = createScratchHost(doc);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      let calls = 0;
+      const popover = createTimerPopover({
+        win,
+        timer,
+        stats: {
+          getGoalSnapshot: () => {
+            calls += 1;
+            return Promise.resolve({
+              focusMinutes: 80,
+              completedFocusSessions: 3,
+              streak: { current: 1, best: 5, goalMetToday: false },
+            });
+          },
+        },
+      });
+      try {
+        popover.open(chip!.button);
+        await settle();
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        const tally = tallyOf(panel);
+        assert.equal(tally.count, "3");
+        assert.equal(
+          tally.aria,
+          getString("today-count-aria", { args: { count: 3 } }),
+        );
+        assert.equal(tally.caption, getString("today-caption"));
+        assert.equal(tally.time, "1h 20m", "the dashboard's duration format");
+        assert.equal(calls, 1, "the footer and the tally share one read");
+        // Beside the ring, in the ring block.
+        assert.isOk(
+          panel.querySelector(".flow-ring-block .flow-today"),
+          "inside the ring block",
+        );
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("an empty day reads 0 and 0m", async function () {
+      const host = createScratchHost(doc);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      const popover = createTimerPopover({
+        win,
+        timer,
+        stats: {
+          getGoalSnapshot: () =>
+            Promise.resolve({
+              focusMinutes: 0,
+              completedFocusSessions: 0,
+              streak: { current: 0, best: 0, goalMetToday: false },
+            }),
+        },
+      });
+      try {
+        popover.open(chip!.button);
+        await settle();
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        assert.equal(tallyOf(panel).count, "0");
+        assert.equal(tallyOf(panel).time, "0m");
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("refreshes when the interval completes — never per tick", async function () {
+      const host = createScratchHost(doc);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      let calls = 0;
+      let sessionsToday = 2;
+      const popover = createTimerPopover({
+        win,
+        timer,
+        stats: {
+          getGoalSnapshot: () => {
+            calls += 1;
+            return Promise.resolve({
+              focusMinutes: 50,
+              completedFocusSessions: sessionsToday,
+              streak: { current: 1, best: 5, goalMetToday: false },
+            });
+          },
+        },
+      });
+      try {
+        popover.open(chip!.button);
+        await settle();
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        assert.equal(tallyOf(panel).count, "2");
+
+        timer.start();
+        await settle();
+        const callsAfterStart = calls;
+        clock.advance(10_000);
+        assert.equal(calls, callsAfterStart, "no fetch on a tick");
+        assert.equal(tallyOf(panel).count, "2", "and no change on a tick");
+
+        sessionsToday = 3;
+        clock.advance(25 * MIN); // the focus completes — the log gains a record
+        await settle();
+        assert.isAbove(calls, callsAfterStart);
+        assert.equal(tallyOf(panel).count, "3");
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("counts the FR-6 day's completed sessions — equal to the sessions-mode footer and the dashboard's Today card", async function () {
+      setPref("dayStartHour", 2);
+      setPref("goalMode", "sessions");
+      setPref("goalSessions", 8);
+      const service = new SessionService({ dir: TEST_DIR });
+      try {
+        // Anchored on today's window by construction (wall-clock safe):
+        // two sessions inside it, one just before it — the night owl
+        // that the 02:00 day start files under yesterday.
+        const now = new Date();
+        const { start } = computeDayWindow(now, 2);
+        const inside = Math.max(start.getTime(), now.getTime() - 2 * 60 * MIN);
+        const records = [
+          fullRecord("t_in_1", new Date(inside), 25),
+          fullRecord("t_in_2", new Date(inside + MIN), 25),
+          fullRecord("t_night", new Date(start.getTime() - 10 * MIN), 25),
+        ];
+        for (const record of records) {
+          await service.addSession(record);
+        }
+        const snapshot = await service.getGoalSnapshot();
+        assert.equal(snapshot.completedFocusSessions, 2);
+
+        const host = createScratchHost(doc);
+        const clock = new ManualClock();
+        const timer = createEngine(clock);
+        const chip = createTimerChip({ doc, timer, host });
+        const popover = createTimerPopover({ win, timer, stats: service });
+        try {
+          popover.open(chip!.button);
+          await settle();
+          const panel = doc.querySelector(".flow-popover") as HTMLElement;
+          await waitForCount(() => panel, "2");
+          assert.equal(
+            panel.querySelector(".flow-goal-progress")?.textContent,
+            getString("goal-progress-sessions", {
+              args: { done: 2, total: 8 },
+            }),
+            "the sessions-mode footer agrees",
+          );
+          const today = computeDashboard(records, {
+            range: "today",
+            now,
+            dayStartHour: 2,
+            goal: { mode: "minutes", minutes: 120, sessions: 8 },
+            colors: DEFAULT_TAG_COLORS,
+          });
+          assert.equal(today.completedFocusSessions, 2, "the dashboard agrees");
+
+          // A manual add inside the window shows at the next refresh point
+          // (the popover's open).
+          await service.addSession(
+            fullRecord("t_added", new Date(inside + 2 * MIN), 25),
+          );
+          popover.close();
+          popover.open(chip!.button);
+          await settle();
+          await waitForCount(
+            () => doc.querySelector(".flow-popover") as HTMLElement,
+            "3",
+          );
+        } finally {
+          popover.destroy();
+          chip?.destroy();
+          timer.dispose();
+          host.remove();
+        }
+      } finally {
+        service.dispose();
+        setPref("goalMode", "minutes");
+        setPref("dayStartHour", 0);
+        await IOUtils.remove(TEST_DIR, { ignoreAbsent: true, recursive: true });
       }
     });
   });

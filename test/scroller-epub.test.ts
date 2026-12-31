@@ -199,7 +199,10 @@ describe("EPUB flow modes (FR-10 / #18, §3.2's EPUB row)", function () {
   });
 
   describe("the manager's recovery once the reader switches to Scrolled", function () {
-    function harness(flow: () => string | undefined): {
+    function harness(
+      flow: () => string | undefined,
+      retryMs?: number,
+    ): {
       ui: ReturnType<typeof createWindowScrollUI>;
       service: ScrollerService;
       contexts: Map<string, { container: Element; frame: Window }>;
@@ -218,6 +221,7 @@ describe("EPUB flow modes (FR-10 / #18, §3.2's EPUB row)", function () {
         resolveReaderType: () => "epub",
         resolveFlowMode: flow,
         syncMs: 20,
+        retryMs,
       });
       return {
         ui,
@@ -304,8 +308,8 @@ describe("EPUB flow modes (FR-10 / #18, §3.2's EPUB row)", function () {
       }
     });
 
-    it("an unavailable reader without a known cause stays put — no probing, no surprise start", async function () {
-      const h = harness(() => undefined);
+    it("an unavailable reader without a known cause retries for a bounded time — a loading document picks the run up (#72)", async function () {
+      const h = harness(() => undefined, 1_000);
       const scroller = scrollContainer();
       const pill = (): HTMLElement | null =>
         doc.querySelector(".flow-pill") as HTMLElement | null;
@@ -315,14 +319,49 @@ describe("EPUB flow modes (FR-10 / #18, §3.2's EPUB row)", function () {
           pill()?.querySelector(".flow-pill-hint")?.textContent,
           "Auto-scroll not available here",
         );
+        assert.isNull(h.service.getStatus("tab-a"), "no controller yet");
+        // The document finishes loading inside the budget: the command
+        // that opened the pill completes itself.
         h.contexts.set("tab-a", { container: scroller.container, frame: win });
-        await sleep(120);
+        const deadline = Date.now() + 2_000;
+        while (
+          pill()?.getAttribute("data-flow-pill-state") !== "running" &&
+          Date.now() < deadline
+        ) {
+          await sleep(20);
+        }
+        assert.equal(
+          pill()?.getAttribute("data-flow-pill-state"),
+          "running",
+          "the run started by itself once the container existed",
+        );
+        assert.equal(h.service.getStatus("tab-a"), "running");
+      } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+
+    it("after the budget the generic case stays put — no endless probing, no surprise start", async function () {
+      const h = harness(() => undefined, 60);
+      const scroller = scrollContainer();
+      const pill = (): HTMLElement | null =>
+        doc.querySelector(".flow-pill") as HTMLElement | null;
+      try {
+        h.ui.toggleTab("tab-a");
+        await sleep(300); // well past the 60 ms budget
         assert.equal(
           pill()?.getAttribute("data-flow-pill-state"),
           "unavailable",
-          "only the paginated case watches for a way out",
+          "the pill waits for the next command",
         );
-        assert.isNull(h.service.getStatus("tab-a"));
+        // A container appearing after the budget is not picked up on
+        // its own — the next play does it.
+        h.contexts.set("tab-a", { container: scroller.container, frame: win });
+        await sleep(120);
+        assert.isNull(h.service.getStatus("tab-a"), "no surprise start");
+        assert.isTrue(h.ui.toggleTab("tab-a"));
+        assert.equal(h.service.getStatus("tab-a"), "running");
       } finally {
         h.cleanup();
         scroller.remove();

@@ -3,6 +3,9 @@
 /* eslint-disable */
 // @ts-nocheck
 export type FluentMessageId =
+  | 'autopilot-hint-no-reader'
+  | 'autopilot-hint-not-focusing'
+  | 'autopilot-hint-title'
   | 'autopilot-toggle'
   | 'autopilot-toggle-hint'
   | 'backup-done-body'
@@ -22,6 +25,8 @@ export type FluentMessageId =
   | 'commitment-hold'
   | 'commitment-hold-hint'
   | 'commitment-lock'
+  | 'commitment-toggle-off'
+  | 'commitment-toggle-on'
   | 'control-close'
   | 'control-pause'
   | 'control-preferences'
@@ -139,6 +144,7 @@ export type FluentMessageId =
   | 'prefpane-placeholder-behavior-p2'
   | 'prefpane-restore'
   | 'prefpane-resume-restart'
+  | 'prefpane-scroll-autoshow'
   | 'prefpane-scroll-default-speed'
   | 'prefpane-scroll-presets'
   | 'prefpane-section-autoscroll'
@@ -273,6 +279,10 @@ export type FluentMessageId =
   | 'stats-unlinked'
   | 'stats-untagged'
   | 'strip-label'
+  | 'strip-metronome-off'
+  | 'strip-metronome-on'
+  | 'strip-mute'
+  | 'strip-unmute'
   | 'switcher-label'
   | 'tag-add'
   | 'tag-input-placeholder'
@@ -293,4 +303,6 @@ export type FluentMessageId =
   | 'toast-close'
   | 'toast-title-break-end'
   | 'toast-title-focus-end'
+  | 'today-caption'
+  | 'today-count-aria'
   | 'toolbar-tooltip';

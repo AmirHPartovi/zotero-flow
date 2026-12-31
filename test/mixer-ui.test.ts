@@ -17,6 +17,7 @@ import {
   SOUNDSCAPES,
 } from "../src/sound/soundscapes";
 import type { ChimeKind } from "../src/sound/synthesis";
+import { getString } from "../src/utils/locale";
 import { createTimerPopover } from "../src/ui/popover";
 import {
   DEFAULT_SOUNSCAPE_VOLUME,
@@ -255,13 +256,13 @@ describe("soundscape mixer UI (FR-4 / #8)", function () {
   }
 
   describe("the quick-toggle strip (§2.2)", function () {
-    it("renders the four documented toggles plus the mixer chevron", function () {
+    it("renders the four documented toggles, the metronome and mute, plus the mixer chevron", function () {
       const host = new RecorderHost();
       const timer = createEngine(new ManualClock());
       const { panel, done } = openPopover(host, timer);
       try {
         const toggles = [
-          ...panel.querySelectorAll(".flow-strip-toggle"),
+          ...panel.querySelectorAll(".flow-strip-toggle[data-flow-sound]"),
         ] as HTMLButtonElement[];
         assert.lengthOf(toggles, 4, "four mini toggles");
         assert.deepEqual(
@@ -272,6 +273,17 @@ describe("soundscape mixer UI (FR-4 / #8)", function () {
           assert.equal(button.getAttribute("aria-pressed"), "false");
           assert.isOk(button.querySelector("svg"), "each toggle has an icon");
         }
+        // #69: the metronome and mute-all toggles ride the same strip.
+        assert.isOk(
+          panel.querySelector(
+            '.flow-strip-toggle[data-flow-strip="metronome"]',
+          ),
+          "the metronome toggle",
+        );
+        assert.isOk(
+          panel.querySelector('.flow-strip-toggle[data-flow-strip="mute"]'),
+          "the mute toggle",
+        );
         const chevron = panel.querySelector(".flow-strip-mixer");
         assert.isOk(chevron, "the mixer chevron");
         assert.equal(chevron!.getAttribute("data-flow-action"), "mixer");
@@ -279,6 +291,155 @@ describe("soundscape mixer UI (FR-4 / #8)", function () {
         done();
         timer.dispose();
       }
+    });
+
+    describe("the metronome and mute-all toggles (#69)", function () {
+      const savedMetronome = { value: false as boolean };
+
+      beforeEach(function () {
+        savedMetronome.value = Boolean(getPref("metronome"));
+        setPref("metronome", false);
+      });
+
+      afterEach(function () {
+        setPref("metronome", savedMetronome.value);
+      });
+
+      function toggle(panel: HTMLElement, name: string): HTMLButtonElement {
+        return panel.querySelector(
+          `.flow-strip-toggle[data-flow-strip="${name}"]`,
+        ) as HTMLButtonElement;
+      }
+
+      it("the metronome flips the pref, the pane's truth, and lights only while focus runs", function () {
+        const host = new RecorderHost();
+        const clock = new ManualClock();
+        const timer = createEngine(clock);
+        const { panel, done } = openPopover(host, timer);
+        try {
+          const metronome = toggle(panel, "metronome");
+          assert.equal(metronome.getAttribute("aria-pressed"), "false");
+          assert.equal(
+            metronome.getAttribute("aria-label"),
+            getString("strip-metronome-off"),
+          );
+          assert.isOk(metronome.querySelector(".flow-icon-metronome"));
+
+          metronome.click();
+          assert.isTrue(getPref("metronome"), "the pref is on");
+          assert.equal(metronome.getAttribute("aria-pressed"), "true");
+          assert.equal(
+            metronome.getAttribute("aria-label"),
+            getString("strip-metronome-on"),
+          );
+          // Idle: on, but nothing ticks yet — no accent.
+          assert.equal(metronome.getAttribute("data-flow-sounding"), "false");
+
+          // A running focus interval: the popover's state pass lights it.
+          timer.start();
+          clock.advance(1000);
+          assert.equal(
+            metronome.getAttribute("data-flow-sounding"),
+            "true",
+            "lit while a focus interval runs",
+          );
+          // Paused: silent again, the pref unchanged.
+          timer.pause();
+          clock.advance(1000);
+          assert.equal(metronome.getAttribute("data-flow-sounding"), "false");
+          assert.equal(metronome.getAttribute("aria-pressed"), "true");
+          // Turning it off mid-session flips only the pref.
+          metronome.click();
+          assert.isFalse(getPref("metronome"));
+          assert.equal(metronome.getAttribute("aria-pressed"), "false");
+          assert.equal(
+            metronome.getAttribute("aria-label"),
+            getString("strip-metronome-off"),
+          );
+        } finally {
+          done();
+          timer.dispose();
+        }
+      });
+
+      it("the wired sound service starts and stops the tick from the strip mid-focus (integration)", function () {
+        const host = new RecorderHost();
+        const clock = new ManualClock();
+        const timer = createEngine(clock);
+        const service = createSoundService(timer, host);
+        const { panel, done } = openPopover(host, timer);
+        try {
+          const metronome = toggle(panel, "metronome");
+          timer.start();
+          clock.advance(1000);
+          assert.isFalse(host.metronomeRunning, "off by default");
+
+          metronome.click();
+          assert.isTrue(host.metronomeRunning, "the tick starts at once");
+          assert.equal(metronome.getAttribute("data-flow-sounding"), "true");
+
+          metronome.click();
+          assert.isFalse(host.metronomeRunning, "and stops at once");
+          assert.equal(metronome.getAttribute("data-flow-sounding"), "false");
+
+          // On again, then the focus completes: the tick follows the engine.
+          metronome.click();
+          assert.isTrue(host.metronomeRunning);
+          clock.advance(25 * MIN); // focus completes → short break
+          assert.isFalse(host.metronomeRunning, "no ticking on a break");
+          assert.equal(
+            metronome.getAttribute("aria-pressed"),
+            "true",
+            "the pref stays on",
+          );
+          assert.equal(metronome.getAttribute("data-flow-sounding"), "false");
+        } finally {
+          done();
+          service.dispose();
+          timer.dispose();
+        }
+      });
+
+      it("mute-all silences through the engine, dims the strip and swaps its glyph; unmuting restores", function () {
+        const host = new RecorderHost();
+        const timer = createEngine(new ManualClock());
+        const { panel, done } = openPopover(host, timer);
+        try {
+          const mute = toggle(panel, "mute");
+          const strip = panel.querySelector(".flow-strip") as HTMLElement;
+          assert.equal(mute.getAttribute("aria-pressed"), "false");
+          assert.equal(
+            mute.getAttribute("aria-label"),
+            getString("strip-mute"),
+          );
+          const before = host.refreshCount;
+          mute.click();
+          assert.isTrue(getPref("muteAll"));
+          assert.isAbove(
+            host.refreshCount,
+            before,
+            "the engine re-read its prefs",
+          );
+          assert.equal(mute.getAttribute("aria-pressed"), "true");
+          assert.equal(
+            mute.getAttribute("aria-label"),
+            getString("strip-unmute"),
+          );
+          assert.equal(strip.getAttribute("data-flow-muted"), "true");
+          assert.isOk(mute.querySelector(".flow-icon-volumeMuted"));
+          // No other pref moved.
+          assert.equal(getPref("masterVolume"), 70);
+          assert.deepEqual(getVolumeMapPref("soundVolumes"), {});
+
+          mute.click();
+          assert.isFalse(getPref("muteAll"));
+          assert.equal(strip.getAttribute("data-flow-muted"), "false");
+          assert.isOk(mute.querySelector(".flow-icon-volume"));
+        } finally {
+          done();
+          timer.dispose();
+        }
+      });
     });
 
     it("toggling plays at the default volume, persists and lights up", function () {

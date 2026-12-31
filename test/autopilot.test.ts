@@ -3,7 +3,11 @@ import { assert } from "chai";
 import { config } from "../package.json";
 import { ManualClock } from "../src/core/clock";
 import { DEFAULT_TIMER_CONFIG, PomodoroTimer } from "../src/core/timer";
-import { createAutopilot, type AutopilotHost } from "../src/scroller/autopilot";
+import {
+  autopilotHint,
+  createAutopilot,
+  type AutopilotHost,
+} from "../src/scroller/autopilot";
 import {
   createWindowScrollUI,
   type ReaderRect,
@@ -30,6 +34,41 @@ const RECT: ReaderRect = {
   height: 300,
   bottom: 350,
 };
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Poll `condition` every 10 ms until it holds or `ms` passes. */
+async function waitForCondition(
+  condition: () => boolean,
+  ms: number,
+): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!condition()) {
+    if (Date.now() > deadline) {
+      throw new Error("waitForCondition timed out");
+    }
+    await sleep(10);
+  }
+}
+
+function scrollContainer(doc: Document): {
+  container: Element;
+  remove(): void;
+} {
+  const host = htmlEl(doc, "div", { class: "flow-test-scroll-host" });
+  const container = htmlEl(doc, "div");
+  const child = htmlEl(doc, "div");
+  container.setAttribute(
+    "style",
+    "width: 120px; height: 60px; overflow: auto;",
+  );
+  child.setAttribute("style", "width: 100px; height: 600px;");
+  container.append(child);
+  host.append(container);
+  doc.documentElement!.appendChild(host);
+  return { container, remove: () => host.remove() };
+}
 
 function createEngine(clock: ManualClock): PomodoroTimer {
   return new PomodoroTimer(
@@ -70,8 +109,17 @@ describe("reading autopilot (FR-11 / #19)", function () {
     savedAutopilot = getPref("autopilot");
   });
 
-  afterEach(function () {
+  afterEach(async function () {
     setPref("autopilot", savedAutopilot);
+    // The plugin's own pref observer speaks when the follow cannot act
+    // (#72) — its toast lives in the plugin bundle, not in this test
+    // bundle's module graph, so `closeFlowToast` here cannot reach it.
+    // Take the element out of the window directly; the suite's flips
+    // must not leave a toast behind for other suites.
+    await sleep(0);
+    for (const toast of doc.querySelectorAll(".flow-toast")) {
+      (toast as HTMLElement).remove();
+    }
   });
 
   describe("the engine → scroll tie", function () {
@@ -215,24 +263,9 @@ describe("reading autopilot (FR-11 / #19)", function () {
       };
     }
 
-    function scrollContainer(): { container: Element; remove(): void } {
-      const host = htmlEl(doc, "div", { class: "flow-test-scroll-host" });
-      const container = htmlEl(doc, "div");
-      const child = htmlEl(doc, "div");
-      container.setAttribute(
-        "style",
-        "width: 120px; height: 60px; overflow: auto;",
-      );
-      child.setAttribute("style", "width: 100px; height: 600px;");
-      container.append(child);
-      host.append(container);
-      doc.documentElement!.appendChild(host);
-      return { container, remove: () => host.remove() };
-    }
-
     it("startActive opens the pill on the active reader and resumes a paused run; pauseActive pauses", function () {
       const h = harness(() => "tab-a");
-      const scroller = scrollContainer();
+      const scroller = scrollContainer(doc);
       h.contexts.set("tab-a", { container: scroller.container, frame: win });
       h.rects.set("tab-a", RECT);
       try {
@@ -260,7 +293,7 @@ describe("reading autopilot (FR-11 / #19)", function () {
     it("the always-on tie: a standalone run ends with the focus interval and says so", function () {
       setPref("autopilot", false);
       const h = harness(() => "tab-a");
-      const scroller = scrollContainer();
+      const scroller = scrollContainer(doc);
       h.contexts.set("tab-a", { container: scroller.container, frame: win });
       h.rects.set("tab-a", RECT);
       const clock = new ManualClock();
@@ -328,6 +361,308 @@ describe("reading autopilot (FR-11 / #19)", function () {
         h.ui.pauseActive(); // never throws without a pill
       } finally {
         h.cleanup();
+      }
+    });
+  });
+
+  describe("#72 — the toggle never does nothing silently", function () {
+    /** A harness with the #72 seams: the follow hook and the retry budget. */
+    function harness72(
+      active: () => string | null,
+      seams: { follow?: () => void; retryMs?: number } = {},
+    ): {
+      ui: ReturnType<typeof createWindowScrollUI>;
+      service: ScrollerService;
+      contexts: Map<string, { container: Element; frame: Window }>;
+      rects: Map<string, ReaderRect>;
+      intervals: { set: number; cleared: number };
+      cleanup(): void;
+    } {
+      const contexts = new Map<string, { container: Element; frame: Window }>();
+      const rects = new Map<string, ReaderRect>();
+      const service = new ScrollerService({
+        resolveContext: (tabID) => contexts.get(tabID) ?? null,
+        onEnded: () => {},
+      });
+      // The timer seam: the manager schedules its sync on the window,
+      // so a proxy over the window counts what it starts and stops.
+      const intervals = { set: 0, cleared: 0 };
+      // Native accessors and methods must run on the real window, so
+      // every other property is read and bound against the target.
+      const counted = new Proxy(win, {
+        get(target, property) {
+          if (property === "setInterval") {
+            return (...args: Parameters<typeof setInterval>) => {
+              intervals.set += 1;
+              return target.setInterval(...args);
+            };
+          }
+          if (property === "clearInterval") {
+            return (handle: number) => {
+              intervals.cleared += 1;
+              target.clearInterval(handle);
+            };
+          }
+          const value = Reflect.get(target, property, target) as unknown;
+          return typeof value === "function"
+            ? (value as (...a: unknown[]) => unknown).bind(target)
+            : value;
+        },
+      });
+      const ui = createWindowScrollUI({
+        win: counted,
+        service,
+        resolveActiveTabID: active,
+        resolveReaderRect: (_w, tabID) => rects.get(tabID) ?? null,
+        resolveReaderType: () => "pdf",
+        syncMs: 20,
+        retryMs: seams.retryMs,
+        follow: seams.follow,
+      });
+      return {
+        ui,
+        service,
+        contexts,
+        rects,
+        intervals,
+        cleanup: () => {
+          ui.destroy();
+          service.disposeAll();
+          for (const pill of doc.querySelectorAll(".flow-pill")) {
+            (pill as HTMLElement).remove();
+          }
+        },
+      };
+    }
+
+    it("follow-on-tab-select: the newly selected reader starts scrolling during a running focus interval", function () {
+      let active: string | null = "tab-a";
+      let enabled = true;
+      let autopilot: ReturnType<typeof createAutopilot> | null = null;
+      // The production wiring: the tab event re-syncs the autopilot.
+      const h = harness72(() => active, {
+        follow: () => autopilot?.sync(),
+      });
+      const a = scrollContainer(doc);
+      const b = scrollContainer(doc);
+      h.contexts.set("tab-a", { container: a.container, frame: win });
+      h.contexts.set("tab-b", { container: b.container, frame: win });
+      h.rects.set("tab-a", RECT);
+      h.rects.set("tab-b", RECT);
+      const timer = createEngine(new ManualClock());
+      autopilot = createAutopilot({
+        timer,
+        host: {
+          isEnabled: () => enabled,
+          startActive: () => h.ui.startActive(),
+          pauseActive: () => h.ui.pauseActive(),
+          pauseAll: () => h.ui.pauseAllRuns(),
+        },
+      });
+      try {
+        timer.start();
+        assert.equal(
+          h.service.getStatus("tab-a"),
+          "running",
+          "the focus interval scrolls the active reader",
+        );
+        // The user selects another reader tab.
+        active = "tab-b";
+        h.ui.handleTabEvent("select", ["tab-b"]);
+        assert.equal(
+          h.service.getStatus("tab-a"),
+          "paused",
+          "the tab left behind stays paused",
+        );
+        assert.equal(
+          h.service.getStatus("tab-b"),
+          "running",
+          "the newly selected reader follows at once — no engine event in between",
+        );
+        assert.equal(
+          h.ui.activePillTab(),
+          "tab-b",
+          "and the pill moved with it",
+        );
+        // A library tab: no reader is active, nothing to scroll.
+        active = null;
+        h.ui.handleTabEvent("select", ["library"]);
+        assert.isNull(h.ui.activePillTab());
+        assert.equal(h.service.getStatus("tab-b"), "paused");
+        // Back to a reader with the pref off: the select only pauses.
+        enabled = false;
+        active = "tab-a";
+        h.ui.handleTabEvent("select", ["tab-a"]);
+        // #67's tab is there (presence is not the autopilot's business)…
+        assert.equal(h.ui.activePillTab(), "tab-a");
+        // …but nothing follows without the pref: the run stays paused
+        // on return — the shortcut resumes it.
+        assert.equal(
+          h.service.getStatus("tab-a"),
+          "paused",
+          "the run stays paused on return — the shortcut resumes it",
+        );
+      } finally {
+        autopilot.dispose();
+        timer.dispose();
+        h.cleanup();
+        a.remove();
+        b.remove();
+      }
+    });
+
+    it("the loading document: an unavailable pill retries the container for a bounded time and picks the run up", async function () {
+      const h = harness72(() => "tab-a", { retryMs: 120 });
+      const scroller = scrollContainer(doc);
+      h.rects.set("tab-a", RECT); // the reader is on screen…
+      try {
+        assert.isTrue(h.ui.toggleActive()); // …but its container is not there yet
+        assert.equal(
+          doc.querySelector(".flow-pill")?.getAttribute("data-flow-pill-state"),
+          "unavailable",
+        );
+        assert.equal(h.intervals.set, 1, "the bounded retry runs");
+        // The document finishes loading.
+        h.contexts.set("tab-a", { container: scroller.container, frame: win });
+        await waitForCondition(
+          () => h.service.getStatus("tab-a") === "running",
+          1000,
+        );
+        assert.equal(
+          doc.querySelector(".flow-pill")?.getAttribute("data-flow-pill-state"),
+          "running",
+          "the command that opened the pill completes itself",
+        );
+        assert.equal(
+          h.intervals.set,
+          2,
+          "the run's own honesty sync took over",
+        );
+      } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+
+    it("the retry is bounded: a reader that never gets a container stops polling", async function () {
+      const h = harness72(() => "tab-a", { retryMs: 60 });
+      h.rects.set("tab-a", RECT);
+      try {
+        assert.isTrue(h.ui.toggleActive());
+        assert.equal(h.intervals.set, 1);
+        await sleep(400); // well past the budget
+        assert.equal(
+          doc.querySelector(".flow-pill")?.getAttribute("data-flow-pill-state"),
+          "unavailable",
+        );
+        assert.isAtLeast(
+          h.intervals.cleared,
+          1,
+          "the retry timer stopped on its own — the idle pill polls nothing",
+        );
+        assert.equal(
+          doc.querySelector(".flow-pill-hint")?.textContent,
+          "Auto-scroll not available here",
+        );
+      } finally {
+        h.cleanup();
+      }
+    });
+
+    it("a load event re-follows the reader that finished loading", function () {
+      let autopilot: ReturnType<typeof createAutopilot> | null = null;
+      const h = harness72(() => "tab-a", {
+        follow: () => autopilot?.sync(),
+        // Long enough that the poll cannot be what picks the run up.
+        retryMs: 60_000,
+      });
+      const scroller = scrollContainer(doc);
+      h.rects.set("tab-a", RECT);
+      const timer = createEngine(new ManualClock());
+      autopilot = createAutopilot({
+        timer,
+        host: {
+          isEnabled: () => true,
+          startActive: () => h.ui.startActive(),
+          pauseActive: () => h.ui.pauseActive(),
+          pauseAll: () => h.ui.pauseAllRuns(),
+        },
+      });
+      try {
+        timer.start();
+        assert.equal(
+          h.service.getStatus("tab-a"),
+          null,
+          "no container yet — nothing to scroll",
+        );
+        assert.equal(
+          doc.querySelector(".flow-pill")?.getAttribute("data-flow-pill-state"),
+          "unavailable",
+          "the follow says so instead of staying silent",
+        );
+        // Zotero's reader finishes loading: the container exists and
+        // the tab notifier reports the load.
+        h.contexts.set("tab-a", { container: scroller.container, frame: win });
+        h.ui.handleTabEvent("load", ["tab-a"]);
+        assert.equal(
+          h.service.getStatus("tab-a"),
+          "running",
+          "the load event picks the run up at once",
+        );
+      } finally {
+        autopilot.dispose();
+        timer.dispose();
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+
+    it("the hints: not focusing, no reader, following — each outcome in words", function () {
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      let enabled = false;
+      let reader = false;
+      const host = recorderHost(() => enabled);
+      host.startActive = () => {
+        host.calls.push("start");
+        return reader;
+      };
+      const autopilot = createAutopilot({ timer, host });
+      try {
+        assert.equal(autopilot.sync(), "disabled", "the pref decides first");
+        enabled = true;
+        assert.equal(
+          autopilot.sync(),
+          "not-focusing",
+          "idle: autopilot starts with the next focus session",
+        );
+        timer.start();
+        assert.equal(
+          autopilot.sync(),
+          "no-reader",
+          "a library tab: nothing to scroll",
+        );
+        reader = true;
+        assert.equal(autopilot.sync(), "following");
+        timer.pause();
+        assert.equal(
+          autopilot.sync(),
+          "not-focusing",
+          "a paused focus does not scroll",
+        );
+        assert.isNull(autopilotHint("following"), "nothing to explain");
+        assert.isNull(autopilotHint("disabled"));
+        assert.deepEqual(autopilotHint("not-focusing"), {
+          title: "Reading autopilot",
+          body: "Autopilot starts with your next focus session",
+        });
+        assert.deepEqual(autopilotHint("no-reader"), {
+          title: "Reading autopilot",
+          body: "Open a document to auto-scroll",
+        });
+      } finally {
+        autopilot.dispose();
+        timer.dispose();
       }
     });
   });

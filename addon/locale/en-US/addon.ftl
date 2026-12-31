@@ -44,6 +44,15 @@ goal-streak = { $count }-day streak
 goal-progress-minutes = { $done } of { $total } min today
 goal-progress-sessions = { $done } of { $total } sessions today
 
+# Today's tally beside the ring (FR-6 / #73): the completed focus
+# sessions of the day and the day's focus time
+today-caption = today
+today-count-aria =
+    { $count ->
+        [one] { $count } focus session completed today
+       *[other] { $count } focus sessions completed today
+    }
+
 # Interval-end notifications (FR-3) — toast + system notification
 toast-title-focus-end = Focus complete
 toast-body-focus-end = Nice work. Take a break.
@@ -59,6 +68,11 @@ notification-body-break-end = Ready for the next focus session?
 
 # Soundscape strip & mixer (FR-4 / #8)
 strip-label = Ambience
+# The strip's metronome and mute-all toggles (FR-3 / #69)
+strip-metronome-on = Metronome on — ticks during focus. Click to turn off.
+strip-metronome-off = Metronome off. Click to tick during focus.
+strip-mute = Mute all sounds
+strip-unmute = Unmute sounds
 mixer-title = Soundscape mixer
 mixer-back = Back to timer
 mixer-master = Master volume
@@ -107,6 +121,9 @@ log-detail-broken = ended by the 3-second hold
 
 # Commitment mode (FR-5 / #10) — the lock, the 3-second hold, the honest exit
 commitment-lock = Commitment lock on
+# The popover header's commitment toggle (#71)
+commitment-toggle-on = Commitment mode: on. Click to turn off — a locked session keeps its lock until it ends.
+commitment-toggle-off = Commitment mode: off. Click to lock focus sessions.
 commitment-hold = End session early
 commitment-hold-hint = Hold for 3 seconds — the session logs as broken
 commitment-broken-toast-title = Session ended early
@@ -138,7 +155,9 @@ pill-paused-hint = Paused — { $key } to resume
 # The run paused because the focus interval ended (FR-11) — names why.
 pill-paused-timer-hint = Paused with the focus timer — { $key } to resume
 pill-paused = Paused
-pill-ended-hint = Reached the end
+# The run met the document's edge (#72): play restarts from wherever the
+# page sits, so the way back is up
+pill-ended-hint = Reached the end — scroll up to restart
 pill-unavailable-hint = Auto-scroll not available here
 
 # EPUB in the reader's paginated flow (FR-10 / #18): nothing scrolls
@@ -149,6 +168,10 @@ pill-paginated-hint = Paginated view — View ▸ Scrolled to auto-scroll
 pill-autopilot-hint = Autopilot · following the timer
 autopilot-toggle = Reading autopilot
 autopilot-toggle-hint = Scroll during focus, pause during breaks
+# The calm toast when the toggle cannot act yet (#72) — never silence
+autopilot-hint-title = Reading autopilot
+autopilot-hint-not-focusing = Autopilot starts with your next focus session
+autopilot-hint-no-reader = Open a document to auto-scroll
 
 # Statistics dashboard (FR-12 / #20) — the range control, the KPI cards,
 # the tag-colored chart and the empty states
