@@ -17,7 +17,7 @@ import { htmlEl, icon, type IconName } from "./dom";
 /**
  * The soundscape UI (FR-4 / issue #8's second half, UI-UX-DESIGN.md
  * §2.2 item 7 + §2.4): the popover's quick-toggle strip and the mixer
- * view — a grid of sound cards (48 px icon tile + name + volume
+ * view — a grid of sound cards (40 px icon tile + name + volume
  * slider), a 3-bar equalizer on playing sounds, the master volume
  * pinned at the bottom and the "save mix for focus/break" chips.
  *
@@ -175,6 +175,14 @@ export function createSoundscapeUI(options: {
     stripButtons.set(id, button);
     strip.append(button);
   }
+  // The strip's two halves (#69): the four sound toggles, then a
+  // hairline before the engine pair — the toggles are a mix, the pair
+  // (the metronome and mute-all) is the engine's clock and its
+  // silence, and the divider lets the eye read the split before the
+  // tooltips do.
+  strip.append(
+    htmlEl(doc, "span", { class: "flow-strip-sep", "aria-hidden": "true" }),
+  );
   // The metronome and mute-all toggles (#69): two prefs that used to
   // live only in the pane, now one click away mid-session. Both write
   // prefs alone — the single truth the sound service and the engine
