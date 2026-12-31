@@ -857,6 +857,19 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     tagInput.addEventListener("blur", () => {
       closeTagEditor();
     });
+    // The blur above is the suggestion rows' oldest enemy: a real
+    // press on a row moves focus to it (pointerdown's default), the
+    // input blurs, the editor closes and empties the list — the row
+    // is gone before its click can land, so a suggestion only ever
+    // adopted by keystroke. The picker's rows solved the same race
+    // the same way: suppress the press's default (the focus move) and
+    // the input keeps its caret — the editor cannot close mid-press,
+    // and the click rides the command switch untouched.
+    tagSuggest.addEventListener("pointerdown", (event) => {
+      if ((event.target as Element).closest("button")) {
+        event.preventDefault();
+      }
+    });
     tagsRow = htmlEl(doc, "div", { class: "flow-task-tags" }, tagInput);
     renderTags();
 

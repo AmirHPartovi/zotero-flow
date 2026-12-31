@@ -287,6 +287,21 @@ describe("soundscape mixer UI (FR-4 / #8)", function () {
         const chevron = panel.querySelector(".flow-strip-mixer");
         assert.isOk(chevron, "the mixer chevron");
         assert.equal(chevron!.getAttribute("data-flow-action"), "mixer");
+        // The hairline between the mix and the engine pair: it parts
+        // the four sound toggles from the metronome and mute, so the
+        // icons' different jobs read at a glance.
+        const sep = panel.querySelector(".flow-strip-sep");
+        assert.isOk(sep, "the strip's divider");
+        assert.equal(
+          sep!.previousElementSibling,
+          toggles[toggles.length - 1],
+          "the divider follows the last sound toggle",
+        );
+        assert.equal(
+          sep!.nextElementSibling?.getAttribute("data-flow-strip"),
+          "metronome",
+          "the engine pair follows the divider",
+        );
       } finally {
         done();
         timer.dispose();

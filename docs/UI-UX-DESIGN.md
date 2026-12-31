@@ -65,7 +65,7 @@ Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→b
 4. **Session dots**: cycle-length dots, 8 px, 18 px apart; completed = filled accent; current = pulsing outline; future = border only
 5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment — replaced by the dimmed "End session early" hold button, which lights up on hover/focus and completes only a 3-second press-and-hold). The lock is engaged **per focus interval** (#71): switching commitment mode off mid-interval shows the open lock on the header but leaves the engaged lock in place until the interval ends — the hold stays the only early exit, exactly as if the pref had stayed on; switching it on during an unlocked focus interval locks that interval at once; on a break or while idle the pref simply applies from the next focus interval
 6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link — the streak label and goal bar landed (#11, refreshed on open and interval ends; the statistics link is P4)
-7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise) + the **metronome** and **mute-all** toggles (#69) + mixer chevron. The metronome is pressed while its pref is on and takes the accent only while it really ticks (a running focus interval); mute-all swaps its glyph to the struck-through speaker and dims every other strip toggle, so silence is legible without sound
+7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise), then a hairline and a wider step before the **metronome** and **mute-all** toggles (#69) + mixer chevron — the hairline parts the mix from the engine pair, so the icons' different jobs read at a glance. The metronome wears the palette's green while its pref is on, and a soft green tint while it really ticks (a running focus interval); mute-all swaps its glyph to the struck-through speaker and dims every other strip toggle, so silence is legible without sound
 
 Keyboard: `Space` pause/resume · `→` skip (inert while the commitment lock is on — item 5) · `Esc` close. Focus trap inside the popover.
 
@@ -81,7 +81,7 @@ A status line floats beneath the island: "Paused — Ctrl+Alt+S to resume", "Pau
 
 ### 2.4 Soundscape mixer
 
-Popover tab from the soundscape strip. Grid of sound cards (48 px icon tile + name + volume slider); playing sounds show a 3-bar equalizer animation (static in reduced motion). Master volume pinned at the bottom; "Save mix for focus/break" chips.
+Popover tab from the soundscape strip. Grid of sound cards (40 px icon tile + name + volume slider), two per row at exactly the popover's width — the columns may shrink past a slider's intrinsic width, so the page never scrolls sideways; playing sounds show a 3-bar equalizer animation (static in reduced motion). Master volume pinned at the bottom; "Save mix for focus/break" chips.
 
 ### 2.5 Session log view
 
