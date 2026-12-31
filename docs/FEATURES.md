@@ -102,7 +102,7 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 **Flow parity:** tags to organize sessions; color-coded bars in the statistics chart.
 
 - Tags per session with a color dot each (default palette: Reading, Writing, Review, Admin)
-- Suggestions surfaced from the linked item's tags and recently used tags
+- Suggestions surfaced from the linked item's tags, then the tag palette (every configured tag, so the first tag is one click — #66), then recently used tags
 - Tags drive statistics color-coding (FR-12)
 
 **Acceptance:** a session tagged "Review" contributes a teal segment to the chart's bar.
