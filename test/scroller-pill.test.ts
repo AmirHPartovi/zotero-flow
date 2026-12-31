@@ -712,7 +712,7 @@ describe("reader scroll pill (FR-10 / #16)", function () {
     });
 
     it("falls back to the default speed, clamped", function () {
-      assert.equal(getScrollSpeedFor("pdf"), 8);
+      assert.equal(getScrollSpeedFor("pdf"), 16);
       setScrollSpeedFor("pdf", 9999);
       assert.equal(
         getScrollSpeedFor("pdf"),
@@ -721,8 +721,8 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       );
       assert.equal(
         getScrollSpeedFor("epub"),
-        8,
-        "types without a memory use the default",
+        16,
+        "types without a memory use the default (#70)",
       );
     });
   });
@@ -1040,21 +1040,21 @@ describe("reader scroll pill (FR-10 / #16)", function () {
       try {
         h.ui.toggleActive();
         const controller = h.created[0].controller;
-        assert.equal(controller.getSpeed(), 8);
+        assert.equal(controller.getSpeed(), 16);
         keydown("ArrowUp", { altKey: true });
-        assert.equal(controller.getSpeed(), 13);
+        assert.equal(controller.getSpeed(), 21);
         keydown("ArrowDown", { altKey: true });
-        assert.equal(controller.getSpeed(), 8);
+        assert.equal(controller.getSpeed(), 16);
         keydown("ArrowLeft", { altKey: true });
         assert.equal(controller.getDirection(), "up");
         keydown("ArrowRight", { altKey: true });
         assert.equal(controller.getDirection(), "down");
         // Without Alt the keys are not ours.
         keydown("ArrowUp");
-        assert.equal(controller.getSpeed(), 8);
+        assert.equal(controller.getSpeed(), 16);
         // With Ctrl they are not ours either.
         keydown("ArrowUp", { altKey: true, ctrlKey: true });
-        assert.equal(controller.getSpeed(), 8);
+        assert.equal(controller.getSpeed(), 16);
       } finally {
         h.cleanup();
         scroller.remove();
