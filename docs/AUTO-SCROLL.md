@@ -15,7 +15,8 @@ Non-goals for v1: horizontal scrolling (scanned spreads), column-aware jumps, pa
 
 ### 2.1 Activation & control
 
-- Toggle: keyboard shortcut (default `Ctrl/Cmd+Alt+S`, user-configurable) and a small button injected into the reader toolbar (via the public `renderToolbar` reader event)
+- **The tab is always there (#67).** Every open reader — PDF, EPUB in Scrolled view, snapshot — shows the auto-scroll **edge tab** at its bottom-center edge, with or without a Flow session: mounted collapsed when the reader opens or is selected (or when the window opens on a reader), moved to the newly selected reader, taken away when the reader closes or a non-reader tab is selected. No run starts and nothing scrolls until play; the idle tab runs no timer (§8). The pane's "Show the auto-scroll tab in every reader" (`scrollPillAutoShow`, default on) decides presence only; with it off, nothing appears until activated. A reader with nothing to scroll (a paginated EPUB, a one-page snapshot) shows no tab; one still loading shows it the moment its document can scroll
+- Toggle: keyboard shortcut (default `Ctrl/Cmd+Alt+S`, user-configurable) and a small button injected into the reader toolbar (via the public `renderToolbar` reader event). With the tab present, the shortcut and the button play from it (and toggle after that); the shortcut still opens the island the way the user last left it when the tab is switched off
 - The **control island** (see [UI spec §2.3](UI-UX-DESIGN.md#23-reader-scroll-pill)) floats bottom-center: play/pause · a − / + stepper around the live px/s readout (±1 px/s a press, hold to repeat) · slider (1–200 px/s) · presets **4 / 16 / 64** ("Slow / Steady / Brisk") · direction flip (down/up) · collapse (the island sinks behind the reader's bottom edge, leaving an edge tab — one press raises it; remembered) · close
 - Keyboard while active: `Ctrl/Cmd+Alt+S` toggle · `Alt+↑/↓` speed ±5 · `Alt+←/→` direction
 - Speed persists per reader type (PDF/EPUB/snapshot remember their last speed); slider supports wheel for ±1 fine tuning
@@ -43,6 +44,9 @@ The pill switches to its paused state with a subtle "Paused — `Ctrl/Cmd+Alt+S`
 - **Auto-scroll stands on its own.** With no focus interval running, a run starts and stops on the user's command alone — the timer is never consulted
 - **A run ends with the timer (always on).** When a running focus interval stops — it completes into a break, is reset, or is paused — every live run pauses with it, and the pill says "Paused with the focus timer — `Ctrl/Cmd+Alt+S` to resume"; one key restarts it
 - **Reading autopilot (the pref, default off).** With it on, a running focus interval also *starts* (or resumes) scrolling the active reader of every window, and each new focus interval resumes it again — the reader visibly "breathes" with the pomodoro cycle
+- **The follow also rides the tab events (#72).** Selecting a reader tab — or a tab finishing loading (`Zotero.Notifier`'s `select` / `load`) — re-syncs the autopilot, so the newly active reader starts scrolling during a running focus interval instead of waiting for the next engine event; the tab left behind stays paused (no cross-tab scrolling), and a window that registers after the autopilot's startup sync follows at once
+- **A loading document is retried, not written off (#72).** A pill that mounts "not available" because the document has no scroll container yet (pdf.js still rendering, a snapshot settling) retries container detection for a bounded 4 s and completes the command that opened it the moment the container appears; after the budget the pill idles without polling (§8)
+- **The toggle never does nothing silently (#72).** Turning autopilot on while the timer is idle, paused or on a break shows the calm toast "Autopilot starts with your next focus session"; a running focus interval with a library tab selected shows "Open a document to auto-scroll"; a document already at its end says "Reached the end — scroll up to restart" on the pill's status line. The toasts obey the Notifications preference's toast switch; the popover's toggle and the pane's checkbox are the same pref (`aria-pressed` never diverges)
 - Either way, starting or stopping scrolling never interrupts a running focus session's timing
 
 ## 3. Engine specification
@@ -50,7 +54,7 @@ The pill switches to its paused state with a subtle "Paused — `Ctrl/Cmd+Alt+S`
 ### 3.1 Reader acquisition & lifecycle
 
 - Active reader: `Zotero.Reader.getByTabID(Zotero_Tabs.selectedID)` (pattern used by zotero-plugin-toolkit)
-- A `ScrollController` instance is created per reader tab (keyed by tab ID); a tab switch pauses the run and unmounts the pill (the shortcut re-attaches on return and resumes the paused controller — no cross-tab scrolling, zero timers while the reader is hidden); reader close and window close dispose the controller and its listeners
+- A `ScrollController` instance is created per reader tab (keyed by tab ID); a tab switch pauses the run and moves the auto-scroll tab to the newly selected reader (#67 — the previous reader's pill unmounts; the shortcut or play re-attaches and resumes the paused controller — no cross-tab scrolling, zero timers while the reader is hidden); reader close and window close dispose the controller and its listeners. The idle tab is positioned on mount and re-positioned on the window's `resize` and on tab events — never polled
 - The reader nests the actual view in an iframe under `#primary-view` (pdf.js's `viewer.html`, the EPUB, the snapshot): detection runs inside that nested document
 - Tab lifecycle detection: the pill manager's 250 ms sync while a pill is mounted (it repositions the pill, pauses + unmounts on tab switch, unmounts on reader close; zero timers while idle) plus the service's sweep of detached containers on every call
 
@@ -81,7 +85,9 @@ Feature-detected, ordered selector candidates inside the reader iframe document:
 | Zoom change mid-scroll | Speed is viewport-px based — nothing to adjust; verify no jump in scroll anchor (test: 100 % → 200 % → 100 %) |
 | Split view / two reader panes | Controllers per pane; pill controls the pane under the pointer |
 | Multiple main windows | Controllers keyed per window + tab |
-| Rapid tab switching | The run pauses and the pill unmounts on switch; no cross-tab scrolling; the shortcut re-attaches on return and resumes the paused controller |
+| Rapid tab switching | The run pauses and the pill unmounts on switch; no cross-tab scrolling; the shortcut re-attaches on return and resumes the paused controller — and with autopilot on during a running focus interval the newly selected reader follows at once (#72) |
+| Reader still loading when the command lands | The pill mounts "not available" and retries the container for 4 s (#72); the run starts by itself when the document is ready |
+| Reader opened with no session | The collapsed auto-scroll tab sits at its bottom-center edge (#67); nothing runs until play |
 | Reader reload (item reopen) | Controller re-detects container; speed pref persists |
 | Annotation creation | Smart-pause triggers on annotation mode; scrolling resumes only manually |
 | Performance budget | ≤ 0.1 ms median frame cost; zero CPU when idle/paused; no leaked rAF loops (assert in tests) |
