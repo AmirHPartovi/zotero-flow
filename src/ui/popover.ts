@@ -7,7 +7,7 @@ import {
   type LinkedItemSnapshot,
 } from "../link/item-link";
 import { getPref, isFocusLocked, setPref } from "../store/prefs";
-import { readTagColors, resolveTagColor } from "../store/tags";
+import { colorForTag, ensureTagColors, readTagColors } from "../store/tags";
 import type { GoalSnapshot } from "../store/session-service";
 import { getString } from "../utils/locale";
 import { createSoundscapeUI, type MixerHost, type SoundscapeUI } from "./mixer";
@@ -268,6 +268,10 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   function commitTags(next: string[]): void {
     taskTags = next;
     session?.setTags(taskTags);
+    // #65: a tag the palette does not know yet gets its automatic
+    // color written in, so the manager lists it and every surface
+    // (chips, log, chart) shows the same color from the first moment.
+    ensureTagColors(taskTags);
     renderTags();
   }
 
@@ -362,10 +366,9 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     }
     const colors = readTagColors();
     const chips = taskTags.map((tag) => {
-      const color = resolveTagColor(tag, colors);
       const chip = htmlEl(doc, "span", {
         class: "flow-tag-chip",
-        ...(color ? { style: `--flow-tag-color: ${color};` } : {}),
+        style: `--flow-tag-color: ${colorForTag(tag, colors)};`,
       });
       chip.append(
         htmlEl(doc, "span", { class: "flow-tag-dot", "aria-hidden": "true" }),
@@ -403,8 +406,23 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     if (!tagSuggest) {
       return;
     }
-    if (!tagEditorOpen || tagSuggestions.length === 0) {
+    if (!tagEditorOpen) {
       tagSuggest.replaceChildren();
+      return;
+    }
+    // #65: the list always ends with the way into the tag manager.
+    const manage = htmlEl(
+      doc,
+      "button",
+      {
+        class: "flow-tag-suggest flow-tag-manage",
+        type: "button",
+        "data-flow-action": "tag-manage",
+      },
+      getString("tag-manage"),
+    );
+    if (tagSuggestions.length === 0) {
+      tagSuggest.replaceChildren(manage);
       return;
     }
     tagSuggest.replaceChildren(
@@ -427,6 +445,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
           tag,
         ),
       ),
+      manage,
     );
   }
 
@@ -897,7 +916,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         role: "group",
         "aria-label": getString("switcher-label"),
       },
-      ...(["focus", "shortBreak", "longBreak"] as TimerPhase[]).map((phase) => {
+      ...((["focus", "shortBreak", "longBreak"] as TimerPhase[]).map((phase) => {
         const button = htmlEl(doc, "button", {
           class: "flow-switcher-btn",
           type: "button",
@@ -1109,6 +1128,11 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         }
         break;
       }
+      case "tag-manage":
+        // #65: the manager lives in the preference pane's Session tags
+        // section — the same door the header's gear opens.
+        openPreferences();
+        break;
       case "preferences":
         openPreferences();
         break;
