@@ -356,33 +356,112 @@ describe("session tags (FR-9 / #14)", function () {
       }
     });
 
-    it("suggestions surface the item's tags first, then recently used", async function () {
+    /** Leaves the module-level chip state empty for the tests that follow. */
+    function clearChips(panel: HTMLElement): void {
+      while (panel.querySelectorAll(".flow-tag-chip").length > 0) {
+        (
+          panel.querySelector(".flow-tag-chip .flow-tag-remove") as HTMLElement
+        ).click();
+      }
+    }
+
+    const suggestionLabels = (panel: HTMLElement): (string | null)[] =>
+      [...panel.querySelectorAll(".flow-tag-suggest")].map(
+        (row) => row.textContent,
+      );
+
+    it("suggestions surface the item's tags first, then the palette, then recently used", async function () {
       const sink = new TagSink();
       // No linked item here (getItemTagNames against a fake key would
-      // hit the live adapter and resolve nothing) — so the suggestion
-      // list is exactly the sink's recently used ones, deduplicated
-      // against the chips already shown.
+      // hit the live adapter and resolve nothing) — so the list is the
+      // palette (name-sorted, #66), then the sink's recently used ones,
+      // deduplicated against each other and the chips already shown.
       sink.usedTags = ["Review", "Reading"];
       const { host, timer, chip, popover } = build(sink);
       try {
         popover.open(chip!.button);
         const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        clearChips(panel);
         (panel.querySelector(".flow-tag-add") as HTMLElement).click();
         await new Promise((resolve) => win.setTimeout(resolve, 30));
-        const labels = [...panel.querySelectorAll(".flow-tag-suggest")].map(
-          (row) => row.textContent,
-        );
-        assert.deepEqual(labels, ["Review", "Reading"]);
+        assert.deepEqual(suggestionLabels(panel), [
+          "Admin",
+          "Reading",
+          "Review",
+          "Writing",
+        ]);
         // Clicking a suggestion adds the tag through the sink.
         (panel.querySelector(".flow-tag-suggest") as HTMLElement).click();
-        assert.deepEqual(sink.tags, ["Review"]);
+        assert.deepEqual(sink.tags, ["Admin"]);
         // Already shown chips never re-suggest.
         (panel.querySelector(".flow-tag-add") as HTMLElement).click();
         await new Promise((resolve) => win.setTimeout(resolve, 30));
-        const after = [...panel.querySelectorAll(".flow-tag-suggest")].map(
-          (row) => row.textContent,
+        assert.deepEqual(
+          suggestionLabels(panel),
+          ["Reading", "Review", "Writing"],
+          "the chip is excluded",
         );
-        assert.deepEqual(after, ["Reading"], "the chip is excluded");
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("#66: an empty log still offers every palette tag — the first tag is one click", async function () {
+      const sink = new TagSink();
+      // A fresh install: no linked item, nothing in the log's last 60 days.
+      const { host, timer, chip, popover } = build(sink);
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        clearChips(panel);
+        (panel.querySelector(".flow-tag-add") as HTMLElement).click();
+        await new Promise((resolve) => win.setTimeout(resolve, 30));
+        assert.deepEqual(suggestionLabels(panel), [
+          "Admin",
+          "Reading",
+          "Review",
+          "Writing",
+        ]);
+        (panel.querySelector(".flow-tag-suggest") as HTMLElement).click();
+        assert.deepEqual(
+          sink.tags,
+          ["Admin"],
+          "the first chip came from a click, not a keystroke",
+        );
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("#66: a long recently used tail never pushes a palette tag out", async function () {
+      const sink = new TagSink();
+      sink.usedTags = Array.from({ length: 12 }, (_, i) => `used-${i + 1}`);
+      const { host, timer, chip, popover } = build(sink);
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        clearChips(panel);
+        (panel.querySelector(".flow-tag-add") as HTMLElement).click();
+        await new Promise((resolve) => win.setTimeout(resolve, 30));
+        const labels = suggestionLabels(panel);
+        assert.lengthOf(labels, 8, "the list stays popover-sized");
+        assert.deepEqual(
+          labels.slice(0, 4),
+          ["Admin", "Reading", "Review", "Writing"],
+          "the palette comes first and whole",
+        );
+        assert.deepEqual(labels.slice(4), [
+          "used-1",
+          "used-2",
+          "used-3",
+          "used-4",
+        ]);
       } finally {
         popover.destroy();
         chip?.destroy();
