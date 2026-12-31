@@ -123,4 +123,26 @@ restore-problem-not-a-backup = The file is not a Zotero Flow backup.
 restore-problem-unsupported-version = The backup was written by a newer Zotero Flow.
 restore-problem-invalid-shape = The backup file is damaged.
 
+# Session tags (FR-9 / #65) — the tag manager
+prefpane-section-tags = Session tags
+prefpane-tags-hint =
+    Every tag has a color — the one you pick here, or an automatic one the
+    moment a new tag is typed. Tags color the chips in the timer, the dots in
+    the session log and the statistics chart.
+prefpane-tag-add = Add tag
+prefpane-tag-new-placeholder = New tag name…
+prefpane-tag-rename = Rename
+prefpane-tag-delete = Delete
+prefpane-tag-color-label = Color for { $name }
+prefpane-tag-notice-title = Session tags
+prefpane-tag-exists = A tag named "{ $name }" already exists.
+prefpane-tag-renamed = Tag renamed to "{ $name }".
+prefpane-tag-renamed-sessions = Tag renamed to "{ $name }" — on { $count } logged sessions too.
+prefpane-tag-deleted = Tag "{ $name }" deleted. Logged sessions keep the name, now with an automatic color.
+prefpane-tag-deleted-sessions = Tag "{ $name }" deleted — also removed from { $count } logged sessions.
+prefpane-tag-confirm-rename-title = Rename past sessions too?
+prefpane-tag-confirm-rename = Rename "{ $from }" to "{ $to }" on the { $count } logged sessions that carry it? OK renames them too; Cancel renames the tag only.
+prefpane-tag-confirm-remove-title = Remove from past sessions too?
+prefpane-tag-confirm-remove = Remove "{ $name }" from the { $count } logged sessions that carry it? OK removes it everywhere; Cancel deletes the tag only and leaves the sessions unchanged.
+
 prefpane-help = { $name } build { $time } — all data stays local.
