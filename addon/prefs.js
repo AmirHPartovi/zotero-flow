@@ -62,11 +62,11 @@ pref("dayStartHour", 0);
 pref("titleCountdown", false);
 
 // --- Auto-scroll (FR-10, Phase 3) --------------------------------------
-// Reading paces: the default is the Steady preset (8 px/s — about a
-// page every two minutes at 100 % zoom); Slow / Steady / Brisk are the
-// pill's one-tap chips.
-pref("scrollDefaultSpeed", 8);
-pref("scrollPresets", "4,8,12");
+// Reading paces: the default is the Steady preset (16 px/s — about a
+// page a minute at 100 % zoom); Slow / Steady / Brisk are the pill's
+// one-tap chips (#70: 4 / 16 / 64).
+pref("scrollDefaultSpeed", 16);
+pref("scrollPresets", "4,16,64");
 // Per-reader-type last speed as JSON: {"pdf":60} (#16 / FR-10 §2.1:
 // PDF / EPUB / snapshot each remember their last speed; falls back to
 // scrollDefaultSpeed for types with no entry yet).
