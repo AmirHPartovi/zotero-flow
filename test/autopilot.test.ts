@@ -449,8 +449,8 @@ describe("reading autopilot (FR-11 / #19)", function () {
 
     after(function () {
       host?.remove();
-      setPref("scrollDefaultSpeed", 8);
-      setPref("scrollPresets", "4,8,12");
+      setPref("scrollDefaultSpeed", 16);
+      setPref("scrollPresets", "4,16,64");
     });
 
     it("binds the default speed, the three presets and the autopilot toggle", function () {
@@ -461,8 +461,8 @@ describe("reading autopilot (FR-11 / #19)", function () {
       assert.isOk(speed, "the default-speed input");
       assert.equal(
         speed.value,
-        "8",
-        "the documented default (the Steady preset)",
+        "16",
+        "the documented default (the Steady preset, #70)",
       );
       speed.value = "999";
       speed.dispatchEvent(new win.Event("change", { bubbles: true }));
@@ -474,12 +474,12 @@ describe("reading autopilot (FR-11 / #19)", function () {
       assert.lengthOf(presets, 3);
       assert.deepEqual(
         presets.map((input) => input.value),
-        ["4", "8", "12"],
-        "Slow / Steady / Brisk",
+        ["4", "16", "64"],
+        "Slow / Steady / Brisk (#70)",
       );
       presets[1]!.value = "6";
       presets[1]!.dispatchEvent(new win.Event("change", { bubbles: true }));
-      assert.equal(getPref("scrollPresets"), "4,6,12");
+      assert.equal(getPref("scrollPresets"), "4,6,64");
       assert.equal(presets[1]!.value, "6", "the sibling re-reads");
 
       const autopilot = host.querySelector(
