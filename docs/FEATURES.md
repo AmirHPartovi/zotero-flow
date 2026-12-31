@@ -70,7 +70,7 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 **Flow parity:** streak feature (premium in Flow); daily goal.
 
 - Goal in **minutes (default 120) or sessions (default 8)**; day boundary at local midnight with configurable day start (00:00–06:00)
-- Progress surfaces: popover footer (bar + "6/8"), the today tally beside the popover's ring (#73 — the day's completed focus sessions and focus time, from the same snapshot the footer reads, so the two can never disagree), chip tooltip, statistics KPI
+- Progress surfaces: popover footer (bar + "6/8"), the today tally beneath the popover's ring (#73 — the day's completed focus sessions and focus time, from the same snapshot the footer reads, so the two can never disagree), chip tooltip, statistics KPI
 - **Streak** = consecutive days meeting the goal; **always recalculated from the session log** (never a stored counter that could drift), shown as current + best
 - Today counts toward the streak the moment the goal is met; a session log edit recalculates instantly
 

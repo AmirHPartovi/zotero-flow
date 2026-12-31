@@ -219,7 +219,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let goalStreak: HTMLElement;
   let autopilotToggle: HTMLElement;
   let goalProgress: HTMLElement;
-  /** Today's completed focus sessions beside the ring (#73). */
+  /** Today's completed focus sessions under the ring (#73). */
   let todayCount: HTMLElement;
   let todayTime: HTMLElement;
   /** The header's commitment-mode toggle (#71). */
@@ -906,10 +906,12 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       ring,
       ringCenter,
     );
-    // Today's tally beside the ring (#73): the completed focus sessions
+    // Today's tally under the ring (#73): the completed focus sessions
     // of the FR-6 day and the day's focus time, both from the goal
     // snapshot the footer already reads — one definition of "today",
-    // one definition of "completed", never a second read.
+    // one definition of "completed", never a second read. One calm,
+    // centered line beneath the countdown: the count carries the state
+    // accent, the caption and the time stay quiet.
     todayCount = htmlEl(doc, "span", { class: "flow-today-count" }, "0");
     const today = htmlEl(
       doc,
@@ -924,14 +926,13 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       ),
       (todayTime = htmlEl(doc, "span", { class: "flow-today-time" }, "0m")),
     );
-    const ringRow = htmlEl(
+    const ringBlock = htmlEl(
       doc,
       "div",
-      { class: "flow-ring-row" },
+      { class: "flow-ring-block" },
       ringWrap,
       today,
     );
-    const ringBlock = htmlEl(doc, "div", { class: "flow-ring-block" }, ringRow);
 
     dotsRow = htmlEl(doc, "div", { class: "flow-dots" });
 
@@ -1610,7 +1611,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         sessionsMode ? "goal-progress-sessions" : "goal-progress-minutes",
         { args: { done, total: target } },
       );
-      // The tally beside the ring (#73) rides the same snapshot: the
+      // The tally under the ring (#73) rides the same snapshot: the
       // sessions-goal rule (focus records with completed: true) over
       // the one FR-6 day window, so it equals the sessions-mode footer
       // and the dashboard's Today card by construction.

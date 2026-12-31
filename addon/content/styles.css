@@ -645,7 +645,7 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
 }
 
 /* Ring block: 120 px ring + centered countdown (§2.2), with today's
-   tally beside the ring (#73). */
+   tally as one calm line beneath it (#73). */
 .flow-ring-block {
   display: flex;
   flex-direction: column;
@@ -654,39 +654,31 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   padding: 4px 0;
 }
 
-/* The ring and the tally side by side; the tally wraps under the ring
-   when a larger text scale leaves no room beside it (§5). Logical
-   properties mirror the layout under RTL. */
-.flow-ring-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px 16px;
-}
-
+/* Today's tally under the ring: the day's completed focus sessions in
+   the state accent, the quiet caption and the day's focus time — one
+   centered line (the count is the only accent-carrying piece, so the
+   eye lands on it and nowhere else). */
 .flow-today {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 56px;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
 }
 
 .flow-today-count {
   font:
-    600 28px/1 system-ui,
+    700 16px/1 system-ui,
     -apple-system,
     "Segoe UI",
     Roboto,
     sans-serif;
   font-variant-numeric: tabular-nums;
-  color: var(--flow-text);
+  color: var(--flow-accent-current);
 }
 
 .flow-today-caption {
   font:
-    500 11px/1.4 system-ui,
+    500 11px/1 system-ui,
     -apple-system,
     "Segoe UI",
     Roboto,
@@ -697,9 +689,20 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
 }
 
 .flow-today-time {
-  font-size: 12px;
+  font:
+    600 12px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--flow-text-2);
+}
+
+.flow-today-time::before {
+  content: "·";
+  margin-inline-end: 5px;
+  color: var(--flow-text-3);
 }
 
 .flow-ring-wrap {

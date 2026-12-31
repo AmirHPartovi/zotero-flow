@@ -734,10 +734,10 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
   });
 
   // ------------------------------------------------------------------
-  // The today tally beside the ring (#73) — one "today", one "completed"
+  // The today tally under the ring (#73) — one "today", one "completed"
   // ------------------------------------------------------------------
 
-  describe("the today tally beside the ring (#73)", function () {
+  describe("the today tally under the ring (#73)", function () {
     /** A full record for the real service (the service adopts the shape). */
     function fullRecord(
       id: string,
@@ -829,7 +829,7 @@ describe("daily goal & streaks (FR-6 / #11)", function () {
         assert.equal(tally.caption, getString("today-caption"));
         assert.equal(tally.time, "1h 20m", "the dashboard's duration format");
         assert.equal(calls, 1, "the footer and the tally share one read");
-        // Beside the ring, in the ring block.
+        // Under the ring, in the ring block.
         assert.isOk(
           panel.querySelector(".flow-ring-block .flow-today"),
           "inside the ring block",
