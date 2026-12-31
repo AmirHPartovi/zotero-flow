@@ -10,6 +10,7 @@ import {
   type SessionRecord,
 } from "../src/store/session-store";
 import { closeFlowToast } from "../src/ui/toast";
+import { getString } from "../src/utils/locale";
 import { SHORTCUT_KEYSET_ID } from "../src/ui/shortcut-helpers";
 import { createWindowShortcuts } from "../src/ui/shortcuts";
 import { COMMITMENT_HOLD_MS, createTimerPopover } from "../src/ui/popover";
@@ -203,6 +204,76 @@ describe("commitment mode (FR-5 / #10)", function () {
         timer.start();
         clock.advance(5000);
         assert.isFalse(isFocusLocked(timer), "pref off → never locked");
+      } finally {
+        timer.dispose();
+      }
+    });
+
+    // The lock is engaged per focus interval (#71): both surfaces that
+    // flip the pref — the pane's checkbox and the popover's toggle —
+    // get the same rule.
+    it("keeps an engaged lock until the interval ends when the pref goes off mid-interval (#71)", function () {
+      setPref("commitmentMode", true);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      try {
+        timer.start();
+        assert.isTrue(isFocusLocked(timer), "locked while the pref is on");
+        setPref("commitmentMode", false);
+        assert.isTrue(
+          isFocusLocked(timer),
+          "turning the pref off does not lift an engaged lock",
+        );
+        clock.advance(30_000);
+        timer.pause();
+        assert.isTrue(isFocusLocked(timer), "a paused focus stays locked too");
+        timer.skip();
+        assert.isFalse(isFocusLocked(timer), "the break is not locked");
+        timer.startPhase("focus");
+        assert.isFalse(
+          isFocusLocked(timer),
+          "the next focus interval starts unlocked (the pref is off)",
+        );
+      } finally {
+        timer.dispose();
+      }
+    });
+
+    it("locks a running focus interval at once when the pref goes on mid-interval (#71)", function () {
+      setPref("commitmentMode", false);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      try {
+        timer.start();
+        assert.isFalse(isFocusLocked(timer), "unlocked while the pref is off");
+        clock.advance(30_000);
+        setPref("commitmentMode", true);
+        assert.isTrue(
+          isFocusLocked(timer),
+          "switching on mid-interval locks that interval at once",
+        );
+        timer.reset();
+        assert.isFalse(isFocusLocked(timer), "idle is unlocked");
+        timer.start();
+        assert.isTrue(isFocusLocked(timer), "the pref is still on");
+      } finally {
+        timer.dispose();
+      }
+    });
+
+    it("a reset ends the sticky lock: the next interval follows the pref again (#71)", function () {
+      setPref("commitmentMode", true);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      try {
+        timer.start();
+        assert.isTrue(isFocusLocked(timer));
+        setPref("commitmentMode", false);
+        assert.isTrue(isFocusLocked(timer), "sticky until the interval ends");
+        timer.reset();
+        assert.isFalse(isFocusLocked(timer), "idle unlocks");
+        timer.start();
+        assert.isFalse(isFocusLocked(timer), "the next interval is unlocked");
       } finally {
         timer.dispose();
       }
@@ -745,6 +816,259 @@ describe("commitment mode (FR-5 / #10)", function () {
         timer.startPhase("focus");
         assert.isFalse(chip!.button.hasAttribute("data-flow-commitment"));
       } finally {
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("follows a pref flip between engine events (#71) — a paused focus ticks nothing", function () {
+      setPref("commitmentMode", false);
+      const host = createScratchHost(doc);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      try {
+        timer.start();
+        clock.advance(10_000);
+        timer.pause();
+        assert.isFalse(
+          chip!.button.hasAttribute("data-flow-commitment"),
+          "unlocked while the pref is off",
+        );
+        // What the popover's toggle (or the pane's checkbox) does.
+        setPref("commitmentMode", true);
+        assert.equal(
+          chip!.button.getAttribute("data-flow-commitment"),
+          "true",
+          "the glyph appears the moment the lock engages",
+        );
+        setPref("commitmentMode", false);
+        assert.equal(
+          chip!.button.getAttribute("data-flow-commitment"),
+          "true",
+          "the engaged lock keeps the glyph until the interval ends",
+        );
+      } finally {
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+  });
+
+  // -----------------------------------------------------------------
+  // The popover header's commitment toggle (#71)
+  // -----------------------------------------------------------------
+
+  describe("the header's commitment toggle (#71)", function () {
+    function toggleOf(panel: HTMLElement): HTMLButtonElement {
+      return panel.querySelector(".flow-title-lock") as HTMLButtonElement;
+    }
+
+    it("is the header's one lock: a button beside the title, flipping pref, icon and label in one click while idle", function () {
+      setPref("commitmentMode", false);
+      const host = createScratchHost(doc);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      const popover = createTimerPopover({ win, timer });
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        const header = panel.querySelector(".flow-popover-header")!;
+        const title = header.querySelector(".flow-popover-title")!;
+        const toggle = toggleOf(panel);
+        assert.equal(
+          header.querySelectorAll(".flow-title-lock").length,
+          1,
+          "one lock on the popover header",
+        );
+        assert.equal(title.nextElementSibling, toggle, "beside the title");
+        assert.equal(
+          panel.querySelectorAll(".flow-title-lock").length,
+          1,
+          "not two",
+        );
+        assert.equal(
+          toggle.getAttribute("data-flow-action"),
+          "commitment",
+          "the glyph is the switch",
+        );
+        assert.equal(toggle.getAttribute("aria-pressed"), "false");
+        assert.isNotNull(
+          toggle.querySelector(".flow-icon-lockOpen"),
+          "open lock while commitment mode is off",
+        );
+        assert.isNull(toggle.querySelector(".flow-icon-lock"));
+        assert.equal(
+          toggle.getAttribute("aria-label"),
+          getString("commitment-toggle-off"),
+          "the label names the state — never the icon alone",
+        );
+        assert.equal(toggle.title, getString("commitment-toggle-off"));
+
+        toggle.dispatchEvent(new win.Event("click", { bubbles: true }));
+        assert.isTrue(getPref("commitmentMode"), "the pref flipped");
+        assert.equal(toggle.getAttribute("aria-pressed"), "true");
+        assert.isNotNull(
+          toggle.querySelector(".flow-icon-lock"),
+          "closed lock while commitment mode is on",
+        );
+        assert.isNull(toggle.querySelector(".flow-icon-lockOpen"));
+        assert.equal(
+          toggle.getAttribute("aria-label"),
+          getString("commitment-toggle-on"),
+        );
+        assert.equal(toggle.title, getString("commitment-toggle-on"));
+        assert.isFalse(
+          panel.hasAttribute("data-flow-commitment"),
+          "idle is never locked, whatever the pref",
+        );
+
+        toggle.dispatchEvent(new win.Event("click", { bubbles: true }));
+        assert.isFalse(
+          getPref("commitmentMode"),
+          "the second click flips back",
+        );
+        assert.equal(toggle.getAttribute("aria-pressed"), "false");
+        assert.isNotNull(toggle.querySelector(".flow-icon-lockOpen"));
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("while a focus interval is locked: switching off shows the open lock, but skip and stop stay locked until the interval ends", function () {
+      setPref("commitmentMode", true);
+      const host = createScratchHost(doc);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      const popover = createTimerPopover({ win, timer });
+      try {
+        timer.start();
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        const toggle = toggleOf(panel);
+        const skip = panel.querySelector(
+          '[data-flow-action="skip"]',
+        ) as HTMLButtonElement;
+        const stop = panel.querySelector(
+          '[data-flow-action="stop"]',
+        ) as HTMLButtonElement;
+        assert.equal(toggle.getAttribute("aria-pressed"), "true");
+        assert.isTrue(skip.disabled);
+
+        toggle.dispatchEvent(new win.Event("click", { bubbles: true }));
+        assert.isFalse(getPref("commitmentMode"), "the pref is off now");
+        assert.equal(
+          toggle.getAttribute("aria-pressed"),
+          "false",
+          "the toggle mirrors the pref",
+        );
+        assert.isNotNull(
+          toggle.querySelector(".flow-icon-lockOpen"),
+          "the open lock says commitment mode is off",
+        );
+        assert.equal(
+          panel.getAttribute("data-flow-commitment"),
+          "true",
+          "the engaged lock stays on the panel",
+        );
+        assert.isTrue(skip.disabled, "skip stays locked");
+        assert.isTrue(
+          stop.disabled,
+          "stop stays locked (and hidden — the CSS rule the panel attribute drives is covered above)",
+        );
+        assert.equal(
+          chip!.button.getAttribute("data-flow-commitment"),
+          "true",
+          "the chip keeps its closed-lock indicator",
+        );
+        assert.equal(timer.getSnapshot().phase, "focus");
+        assert.equal(timer.getSnapshot().status, "running");
+
+        // The interval ends on its own terms; the next one follows the pref.
+        timer.skip();
+        assert.isFalse(panel.hasAttribute("data-flow-commitment"));
+        assert.isFalse(chip!.button.hasAttribute("data-flow-commitment"));
+        timer.startPhase("focus");
+        assert.isFalse(panel.hasAttribute("data-flow-commitment"));
+        assert.isFalse(skip.disabled, "the next interval is unlocked");
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("switching on during an unlocked focus interval locks it at once", function () {
+      setPref("commitmentMode", false);
+      const host = createScratchHost(doc);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      const popover = createTimerPopover({ win, timer });
+      try {
+        timer.start();
+        clock.advance(15_000);
+        timer.pause();
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        const toggle = toggleOf(panel);
+        const skip = panel.querySelector(
+          '[data-flow-action="skip"]',
+        ) as HTMLButtonElement;
+        assert.isFalse(skip.disabled, "unlocked while the pref is off");
+        assert.isFalse(chip!.button.hasAttribute("data-flow-commitment"));
+
+        toggle.dispatchEvent(new win.Event("click", { bubbles: true }));
+        assert.isTrue(getPref("commitmentMode"));
+        assert.equal(toggle.getAttribute("aria-pressed"), "true");
+        assert.isNotNull(toggle.querySelector(".flow-icon-lock"));
+        assert.equal(panel.getAttribute("data-flow-commitment"), "true");
+        assert.isTrue(skip.disabled, "the running interval is locked at once");
+        assert.equal(
+          chip!.button.getAttribute("data-flow-commitment"),
+          "true",
+          "and the chip says so — no engine event in between",
+        );
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("follows the pref when it flips elsewhere (the pane's checkbox, a restore) while the popover is open", function () {
+      setPref("commitmentMode", false);
+      const host = createScratchHost(doc);
+      const clock = new ManualClock();
+      const timer = createEngine(clock);
+      const chip = createTimerChip({ doc, timer, host });
+      const popover = createTimerPopover({ win, timer });
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        const toggle = toggleOf(panel);
+        // No engine event: the pref changes under the popover.
+        setPref("commitmentMode", true);
+        assert.equal(
+          toggle.getAttribute("aria-pressed"),
+          "true",
+          "the toggle re-renders on the pref change",
+        );
+        assert.isNotNull(toggle.querySelector(".flow-icon-lock"));
+        setPref("commitmentMode", false);
+        assert.equal(toggle.getAttribute("aria-pressed"), "false");
+        assert.isNotNull(toggle.querySelector(".flow-icon-lockOpen"));
+      } finally {
+        popover.destroy();
         chip?.destroy();
         timer.dispose();
         host.remove();
