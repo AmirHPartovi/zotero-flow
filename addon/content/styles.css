@@ -2237,6 +2237,12 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   .flow-btn-sec,
   .flow-btn-main,
   .flow-btn-hold,
+  .flow-hud-ring-progress,
+  .flow-hud-exit,
+  #titlebar,
+  #zotero-title-bar,
+  #zotero-context-pane,
+  #zotero-context-splitter,
   .flow-switcher-btn,
   .flow-goal-fill,
   .flow-toast,
@@ -2255,15 +2261,9 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   .flow-log-btn,
   .flow-log-add,
   .flow-mixer-master,
-  .flow-hud-ring-progress,
-  .flow-hud-exit,
   .flow-tag-row,
   .flow-tag-action,
-  .flow-tags-add,
-  #titlebar,
-  #zotero-title-bar,
-  #zotero-context-pane,
-  #zotero-context-splitter {
+  .flow-tags-add {
     transition: none;
   }
   .flow-btn-main:hover,
@@ -2763,7 +2763,7 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
 }
 
 /* ------------------------------------------------------------------ */
-/* 7. Zen mode & the focus HUD (FR-14 / #23, UI-UX §2.9)                */
+/* 7. Zen mode & the focus HUD (FR-14 / #23, UI-UX §6)                  */
 /* ------------------------------------------------------------------ */
 /*
  * One attribute on the document element carries the state. Zotero's
