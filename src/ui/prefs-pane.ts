@@ -15,8 +15,9 @@ import {
 import { getString } from "../utils/locale";
 import { zoteroDataHost } from "./file-dialogs";
 import { bindDataSection } from "./prefs-data";
-import { bindTagSection, zoteroTagDialogs } from "./prefs-tags";
+import { bindTagSection } from "./prefs-tags";
 import { findKeyConflict, SHORTCUT_KEYSET_ID } from "./shortcut-helpers";
+import { openTagsPageForWindow } from "./toolbar";
 
 /**
  * The preference pane (FR-1–FR-3 / #9): real controls replacing the
@@ -196,8 +197,9 @@ export function onPrefsPaneLoad(win: Window): void {
   // The Data section (FR-13 / #22): folder, CSV export, backup, restore.
   bindDataSection(root, zoteroDataHost(win));
 
-  // The Session tags section (FR-9 / #65): the tag manager.
-  bindTagSection(root, zoteroTagDialogs(win));
+  // The Session tags section (FR-9 / #65): the door into the tag
+  // manager page, which opens in this window's popover.
+  bindTagSection(root, () => openTagsPageForWindow(win));
 }
 
 /**
