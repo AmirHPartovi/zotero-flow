@@ -45,6 +45,13 @@ import {
 } from "./ui/stats-panel";
 import { autopilotHint, createAutopilot } from "./scroller/autopilot";
 import { autopilotHost } from "./scroller/pill-manager";
+import { deckStore, migrateDecks } from "./todo/deck-store";
+import {
+  registerTodoPanel,
+  todoPanelHost,
+  unregisterAllTodoPanels,
+  unregisterTodoPanel,
+} from "./ui/todo-panel";
 import { showFlowToast } from "./ui/toast";
 import {
   registerZenUI,
@@ -84,6 +91,17 @@ async function onStartup() {
       `Session log migration: ${migration.rewrittenFiles} file(s) rewritten, ${migration.migratedRecords} record(s) adopted`,
     );
   }
+
+  // The To-Do decks (FR-17 / #86): the same startup pass over the deck
+  // folder, then the store every To-Do window reads and writes — one
+  // folder behind one write tail, exposed as Zotero.Flow.api.decks.
+  const deckMigration = await migrateDecks();
+  if (deckMigration.rewrittenFiles > 0) {
+    ztoolkit.log(
+      `Deck migration: ${deckMigration.rewrittenFiles} file(s) rewritten`,
+    );
+  }
+  addon.api.decks = deckStore;
 
   // Pomodoro engine (FR-1 / #5): pure state machine + file persistence.
   // Restores the interval saved before the last quit (or kill), resuming
@@ -145,6 +163,9 @@ async function onStartup() {
   // Zen mode (FR-14 / #23): the dimmed chrome and the focus HUD, per
   // window; the windows register below.
   addon.api.zen = zenHost;
+  // The To-Do window (FR-17 / #87): its per-window host, exposed for
+  // the console and the live suite; the windows register below.
+  addon.api.todo = todoPanelHost;
 
   // Register UI in every already-open main window (multi-window safe).
   await Promise.all(
@@ -174,6 +195,8 @@ function onMainWindowLoad(win: _ZoteroTypes.MainWindow): void {
   registerZenUI(win, { onEntered: () => closePopoverForWindow(win) });
   // FR-12 / #20: the statistics dashboard overlay + its Tools-menu item.
   registerStatsPanel(win);
+  // FR-17 / #87: the To-Do window overlay (the popover's To-Do button).
+  registerTodoPanel(win);
 }
 
 function onMainWindowUnload(win: Window): void {
@@ -183,6 +206,7 @@ function onMainWindowUnload(win: Window): void {
   unregisterScrollUI(win);
   unregisterZenUI(win);
   unregisterStatsPanel(win);
+  unregisterTodoPanel(win);
 }
 
 /**
@@ -240,6 +264,10 @@ function onShutdown(): void {
   addon.api.stats = undefined;
   unregisterAllZenUI();
   addon.api.zen = undefined;
+  unregisterAllTodoPanels();
+  addon.api.todo = undefined;
+  addon.api.decks?.dispose();
+  addon.api.decks = undefined;
   disposeAutopilotPref?.();
   disposeAutopilotPref = null;
   addon.api.autopilot?.dispose();

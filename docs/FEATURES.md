@@ -1,6 +1,6 @@
 # Feature specification
 
-This is the complete specification for Zotero Flow. Requirements are numbered **FR-1 … FR-16** and referenced by the phase issues. "Flow parity" notes anchor each requirement to the researched behavior of the [Flow app](RESEARCH.md#1-flow-app--feature-inventory). Defaults are chosen to match Flow's out-of-box behavior where a Flow default is known; otherwise they are marked as our own choice.
+This is the complete specification for Zotero Flow. Requirements are numbered **FR-1 … FR-17** and referenced by the phase issues. "Flow parity" notes anchor each requirement to the researched behavior of the [Flow app](RESEARCH.md#1-flow-app--feature-inventory). Defaults are chosen to match Flow's out-of-box behavior where a Flow default is known; otherwise they are marked as our own choice.
 
 ## FR-1 Timer engine
 
@@ -180,3 +180,26 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 - Fluent (`.ftl`) locale files; en-US is the source locale; fa-IR ships in v1; locale contributions accepted via PR
 - **All data local:** preferences in `extensions.zotero.flow.*`; session log as monthly JSONL files under `[profile]/zotero-flow/`. No network calls, no telemetry, no accounts — verified by CI test that greps for network APIs
 - Data location documented in the README and in preferences ("Open data folder" — Preferences ▸ Data shows the path and reveals the folder; #22)
+
+## FR-17 To-Do decks
+
+Beyond Flow — a simple to-do list in the plugin's calm voice: **decks** of **columns** of **cards** (a board), behind a small To-Do button in the timer popover, in a window about the size of the statistics dashboard. Local like everything else: the decks live in the data folder, back up with the rest (FR-13), and import / export as CSV. Full spec: [ARCHITECTURE §3–§4](ARCHITECTURE.md) and [UI-UX §2.9](UI-UX-DESIGN.md#29-to-do-window).
+
+- **Entry:** a To-Do icon in the popover header, beside history and statistics, opens the **To-Do window** — the dashboard's shell (dimmed backdrop, a centered dialog, Escape / backdrop close, focus returned on close). Two pages: the **decks page** (the collection) and the **deck page** (the board); the back chevron returns, and a deck deleted in one window disappears from every other without a restart.
+- **Decks:** create one with a name (an inline field; Enter saves, Escape cancels, a blank name is refused), rename it, delete it — a confirmation names what goes with it ("Its 3 cards go with it"), then it is gone for good. A new deck opens with three columns, *To do · Doing · Done*, each editable or deletable like any other. The decks page's `⋯` menu holds what should not sit in front of the eyes: *Import decks (CSV)…* and *Export all decks (CSV)…*.
+- **Columns:** add (an inline field), rename, delete — deleting archives its cards, never destroys them (the confirmation says so) — and reorder: by drag and drop on the header, or with *Move left / Move right* in the column's `⋯` menu (the keyboard's way, disabled at either end).
+- **Cards:** a title is the only required field; a tag, a description and a due date + time are optional. The **compact card on the board shows only its title and its tag** — the rest opens in the detail form (one dialog for add and edit: title, tags from the FR-9 palette with the chips editor, the column, the deadline, the description; Enter in the title saves, Escape closes the form alone, an impossible date keeps it open with one calm line). Cards move between columns by drag and drop and through the form's column picker. *Archive* takes a card off the board and keeps it — the deck's `⋯` menu lists the archived cards with *Restore* (to the column it left) and a two-step *Delete for good?*.
+- **Drag and drop** (`src/ui/todo-dnd.ts`): a 4 px lift threshold keeps a click a click; past it a ghost follows the pointer (the one element on the board allowed a shadow) and a 2 px accent indicator marks the slot; Escape cancels mid-drag, a release outside every column changes nothing. Under reduced motion the settle is instant.
+- **Data:** one JSON file per deck under `[profile]/zotero-flow/decks/`, written atomically behind one serialized write tail; a damaged file is quarantined, never deleted; the JSON backup carries every deck (its envelope's `schemaVersion` is 2 — an older plugin refuses it rather than dropping them) and both restore policies treat the decks the way they treat the log.
+- **CSV:** a **deck file** is one row per card — `column, title, tags, due date, due time, description, archived` — and a **collection file** adds a leading `deck` column; columns appear in first-use order and cards in row order. The session CSV's conventions apply (RFC 4180, UTF-8 BOM, CRLF, local calendar values). *Import cards* (the deck page) appends a deck file's rows to the open deck, creating the columns it lacks; *Import decks* (the decks page) makes every deck in the file a new one — a name that exists gets a quiet suffix ("Reading (2)") — and nothing is ever overwritten. A malformed row is skipped and counted in the toast.
+- **A deadline is a calendar date, not a moment:** `dueOn` (`YYYY-MM-DD`) and `dueTime` (`HH:MM`) are stored as typed and never parsed as UTC — the #74 rule applied to a date that must not shift with the time zone.
+- **Tags are the session tags:** a card's tag comes from the FR-9 palette, resolved through `colorForTag`, so a tag has one color everywhere and the tag manager (#65) manages it.
+
+**Non-goals for v1:** linking a card to a Zotero item, starting a focus session from a card, due-date reminders, recurring cards, checklists inside a card, merge / replace on CSV import, reordering the decks page.
+
+**Acceptance:**
+
+- From the chip: popover → To-Do puts the decks page on screen in one click; a deck can be created, renamed and deleted with the keyboard alone
+- A card is one click to add (title, Enter); the board shows only titles and tags; an archived card is recoverable
+- A card dropped into another column is still there after a restart, in the slot it was dropped on; every reorder is achievable from the keyboard
+- Export a deck, edit the file in a spreadsheet, import it into a fresh deck — every card is there, in its column

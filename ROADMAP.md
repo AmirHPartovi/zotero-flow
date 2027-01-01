@@ -1,6 +1,6 @@
 # Roadmap
 
-This document is the implementation plan for **Zotero Flow**. Work is organized into phases **P0–P5**; each phase maps to a set of GitHub issues labeled `phase-0` … `phase-5`. Estimates are focused developer-days for one developer; they assume the [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) scaffold and the technical decisions recorded in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+This document is the implementation plan for **Zotero Flow**. Work is organized into phases **P0–P6**; each phase maps to a set of GitHub issues labeled `phase-0` … `phase-6`. Estimates are focused developer-days for one developer; they assume the [zotero-plugin-template](https://github.com/windingwind/zotero-plugin-template) scaffold and the technical decisions recorded in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Guiding principles
 
@@ -19,6 +19,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 | v0.6.0-beta | P3 | Auto-scroll in all built-in readers + reading autopilot | next |
 | v0.9.0-rc | P4 | Statistics dashboard, heatmap, CSV/JSON export | — |
 | v1.0.0 | P5 | Zen mode, theming & accessibility, localization, docs & announcement | — |
+| v1.1.0 | P6 | To-Do decks — decks of columns of cards, drag and drop, archive, CSV import / export | in progress |
 
 ---
 
@@ -132,6 +133,25 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 **Exit criteria:** v1.0.0 tagged, listed, announced.
 
 **Issues:** labeled [`phase-5`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-5)
+
+## Phase 6 — To-Do decks (~8 dev-days) — in progress
+
+**Goal:** a simple to-do list in the plugin's calm voice, beyond Flow: decks of columns of cards behind a small To-Do button in the popover, local like everything else.
+
+**Scope**
+
+- [x] Spec, design & data model (#85): FR-17 in FEATURES.md, UI-UX §2.9 with its wireframe, the architecture (layout, service, deck record, CSV shapes, the backup envelope's schema 2), this phase, the README's row 17
+- [x] The data layer (#86): `src/todo/model.ts` owns every rule (a required title, a calendar-date deadline kept as typed — #74 —, the moves, archive / restore, the column delete that archives its cards), `src/todo/deck-store.ts` persists one JSON file per deck behind one serialized write tail with atomic rewrites, quarantine and a startup migration pass; the JSON backup carries the decks (schema 2; merge by id, replace moves the folder aside; a v1 envelope leaves them untouched)
+- [x] The To-Do window & the decks page (#87): the popover's To-Do button hands over to the per-window overlay (the dashboard's shell); create / rename / delete a deck through an inline field and a confirmation; the `⋯` menu shared by every surface; every open window follows the store
+- [x] The deck board — columns (#88): add / rename / delete (its cards archived, the confirmation naming the count), *Move left / Move right* as the keyboard's reorder, a deck starting as To do · Doing · Done, the calm empty line
+- [x] Cards (#89): the compact card shows only its title and tag; the detail form (title required, the palette's tag chips, the column picker, the native date / time inputs, the description) serves add and edit; Archive → the archived list → Restore; the two-step delete
+- [x] Drag & drop (#90): one pointer-based mechanism for cards and columns — the lift threshold, the ghost, the accent indicator, Escape cancels, a release outside changes nothing — beside the keyboard equivalents
+- [x] CSV import & export (#91): the deck file and the collection file on the session CSV's conventions, kept behind the `⋯` menus; *Import cards* appends to the open deck, *Import decks* adds new decks with a quiet suffix on a clash; a malformed row is skipped and counted
+- [ ] A week of real use on Win / macOS / Linux: the AUTO-SCROLL-style manual pass (the drag's feel across zoom levels and themes, 200 % text, RTL once #24 lands)
+
+**Exit criteria:** from the chip, a deck with three columns and a handful of cards is one click away; a card dropped into another column survives a restart in its slot; export a deck, edit it in a spreadsheet, import it into a fresh deck and find every card in its column; every reorder is achievable from the keyboard.
+
+**Issues:** labeled [`phase-6`](https://github.com/AmirHPartovi/zotero-flow/issues?q=label%3Aphase-6)
 
 ---
 

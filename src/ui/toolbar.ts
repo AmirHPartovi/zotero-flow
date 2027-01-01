@@ -4,6 +4,7 @@ import { isFocusLocked } from "../store/prefs";
 import { getString } from "../utils/locale";
 import { type MixerHost } from "./mixer";
 import { toggleStatsPanel } from "./stats-panel";
+import { toggleTodoPanel } from "./todo-panel";
 import {
   createTimerPopover,
   type GoalStatsSource,
@@ -77,6 +78,9 @@ export function registerTimerUI(win: _ZoteroTypes.MainWindow): void {
     // The header's statistics button opens the window's dashboard
     // overlay (FR-12 / #20).
     onOpenStats: () => toggleStatsPanel(win),
+    // The header's To-Do button opens the window's To-Do overlay
+    // (FR-17 / #87).
+    onOpenTodo: () => toggleTodoPanel(win),
   });
   let chipButton: Element | null = null;
   const chip = createTimerChip({

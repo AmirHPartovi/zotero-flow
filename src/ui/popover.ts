@@ -120,6 +120,11 @@ export interface TimerPopoverOptions {
    * it to the window's dashboard overlay (`stats-panel.ts`).
    */
   onOpenStats?: () => void;
+  /**
+   * The header's To-Do button (FR-17 / #87) — the toolbar wires it to
+   * the window's To-Do overlay (`todo-panel.ts`).
+   */
+  onOpenTodo?: () => void;
 }
 
 /** The popover's pages (§2.2, §2.4, §2.5, §2.8) — one attached at a time. */
@@ -217,6 +222,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     searchCandidates = defaultSearchCandidates,
     holdMs = COMMITMENT_HOLD_MS,
     onOpenStats,
+    onOpenTodo,
   } = options;
   const doc = win.document;
   const { radius: ringRadius, circumference: ringLength } = ringGeometry(
@@ -747,6 +753,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       "data-flow-action": "stats",
     });
     statsButton.append(icon(doc, "chart", 16));
+    // The To-Do window (FR-17 / #87): its own window overlay too — the
+    // button hands over the same way.
+    const todoButton = htmlEl(doc, "button", {
+      class: "flow-btn-ghost",
+      type: "button",
+      title: getString("todo-open"),
+      "aria-label": getString("todo-open"),
+      "data-flow-action": "todo",
+    });
+    todoButton.append(icon(doc, "check", 16));
     const prefsButton = htmlEl(doc, "button", {
       class: "flow-btn-ghost",
       type: "button",
@@ -771,6 +787,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       titleLock,
       logButton,
       statsButton,
+      todoButton,
       prefsButton,
       closeButton,
     );
@@ -1412,6 +1429,11 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         // FR-12: the dashboard is a window overlay, so the popover
         // makes room — the host window owns what opens next.
         onOpenStats?.();
+        close();
+        break;
+      case "todo":
+        // FR-17: the To-Do window is a window overlay as well.
+        onOpenTodo?.();
         close();
         break;
       case "back":
