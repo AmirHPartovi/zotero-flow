@@ -122,24 +122,6 @@ The popover's fourth page (FR-9), opened by the tag editor's "Manage tags…" ro
 
 Every write goes through the palette (`tagColors`), so the chips, the log view and an open dashboard follow at once; a rename also reaches the current session's chips. Results land as the popover's calm toast. Empty state: "No tags yet. Add one below, or type one in the timer."
 
-### 2.9 To-Do window
-
-**Presence:** a To-Do glyph (the `check` icon) in the popover header, beside history and statistics, opens a window overlay on the dashboard's shell (§2.6) — the dimmed backdrop, a centered dialog about the dashboard's width (a little wider, so the board breathes), Escape / backdrop close, focus returned to the chip on close. Two pages share one window; the back chevron returns from a deck to the decks page. [Wireframe](assets/wireframe-todo.svg)
-
-**Page 1 — Decks.** A header with the title, the `⋯` menu (*Import decks (CSV)…*, *Export all decks (CSV)…* — inert while there is nothing to export) and close. Below it a grid of **deck tiles**: the name over a quiet "12 cards · 3 columns" line; a tile opens its deck; the tile's own `⋯` offers *Rename…* and *Delete…*. "＋ New deck" is a dashed tile that turns into an inline name field (Enter saves, Escape cancels, the save disabled while the name is blank). Deleting asks once — "Delete deck for good? Its N cards go with it." First run: one calm line — "No decks yet. Your first deck is one click away."
-
-**Page 2 — Deck.** The header carries the back chevron, the deck's name and the deck's `⋯` menu (*Rename deck…*, *Import cards (CSV)…*, *Export deck (CSV)…*, *Archived cards (N)*, *Delete deck…*). Below it the **columns row**, scrolling sideways when the deck outgrows the window, closed by a dashed "＋ Add column" tile. A **column** is a card list on `--flow-surface-2`: its name, a quiet count, its `⋯` menu (*Rename…*, *Move left*, *Move right*, *Delete…* — deleting archives its cards and the confirmation names the count), the stack of compact cards and a "＋ Add card" row. A new deck starts with three columns — To do · Doing · Done.
-
-**The compact card:** its title (one line, ellipsis) and its tag chip — the session chips' dot + name (§2.2); nothing else is printed on the board. The description and the deadline open in the **detail form** — one dialog for add and edit: title (required), tags (the chips editor with the palette's suggestions), the column (changing it moves the card), due date + time (native inputs), description; *Save* is disabled while the title is blank, an impossible date keeps the form open with one calm line, and *Archive* and the two-step *Delete for good?* live here too. Escape closes the form alone.
-
-**The archived list** (the deck's `⋯` menu): each card with the column it came from, *Restore* (to the bottom of that column, or the deck's first) and the two-step delete.
-
-**Drag and drop.** A press moves nothing until it travels 4 px; past that a ghost follows the pointer with the one shadow the board allows, the original dims, and a 2 px accent line marks the slot the drop would take — between cards for a card (the target column lifts to `--flow-surface`), between columns for a column dragged by its header (never by its buttons). Escape cancels and leaves everything where it was; a release outside every column changes nothing. The keyboard equivalents are the form's column picker and *Move left / Move right*.
-
-**The `⋯` menu:** a small `role="menu"` popup under its button — arrow keys walk it, Escape closes it and returns focus, a click outside closes it, Tab leaves for the next control. Nothing about importing or exporting sits on a page itself.
-
-**Deletion is honest.** *Archive* keeps; *Delete* asks — a dialog for a deck or a column, the two-step button for a card. A deleted deck or card is gone; the JSON backup (§2.7) is the safety net.
-
 ## 3. Micro-interactions
 
 - Interval end: ring completes → popover (if open) cross-fades the accent color; chime plays; toast slides in (8 px) "Nice work. Take 5." with *Start now* / *+5 min*
