@@ -128,6 +128,17 @@ export function togglePopoverForWindow(win: Window): void {
   }
 }
 
+/**
+ * Close the timer popover of a window if it is open — zen mode's
+ * entrance (FR-14 / #23) makes the popover give way to the HUD.
+ */
+export function closePopoverForWindow(win: Window): void {
+  const ui = _windows.get(win);
+  if (ui?.popover.isOpen()) {
+    ui.popover.close();
+  }
+}
+
 /** Remove every window's surfaces (onShutdown). */
 export function unregisterAllTimerUI(): void {
   for (const [win] of _windows) {
