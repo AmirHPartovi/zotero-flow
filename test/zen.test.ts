@@ -722,6 +722,24 @@ describe("zen mode & the focus HUD (FR-14 / #23)", function () {
       };
     }
 
+    /**
+     * The computed opacity of a chrome row — polled, never read after a
+     * fixed sleep: the dim is a 220 ms transition that starts at the next
+     * style flush, so a loaded runner (CI) renders its end state late.
+     */
+    function opacityOf(id: string): string | undefined {
+      return (readerWin! as unknown as Window).getComputedStyle(
+        readerWin!.document.getElementById(id)!,
+      )?.opacity;
+    }
+
+    const chromeDimmed = (): boolean =>
+      opacityOf("titlebar") === "0.2" &&
+      opacityOf("zotero-title-bar") === "0.2";
+
+    const chromeRestored = (): boolean =>
+      opacityOf("titlebar") === "1" && opacityOf("zotero-title-bar") === "1";
+
     before(async function () {
       live = liveZotero();
       if (typeof live.Reader?.open !== "function") {
@@ -742,7 +760,22 @@ describe("zen mode & the focus HUD (FR-14 / #23)", function () {
         () => viewDoc()?.querySelector("#viewerContainer") ?? null,
         "the reader's #viewerContainer",
       );
-      await sleep(300);
+      // The reading area's rect holds still before anything docks to it: a
+      // loaded runner settles the reader's toolbar and sidebar late. Two
+      // readings 100 ms apart must agree.
+      let settled = expectedViewRect();
+      await sleep(100);
+      await waitFor(
+        () => {
+          const now = expectedViewRect();
+          const stable =
+            now.top === settled.top && now.height === settled.height;
+          settled = now;
+          return stable;
+        },
+        "the reader's layout to settle",
+        5_000,
+      );
     });
 
     after(async function () {
@@ -764,18 +797,9 @@ describe("zen mode & the focus HUD (FR-14 / #23)", function () {
       const ui = createWindowZenUI({ win: readerWin!, timer });
       try {
         assert.isTrue(ui.enter(), "a reader is selected");
-        await sleep(400); // the dim transition is 220 ms
         const root = readerWin!.document.documentElement!;
         assert.equal(root.getAttribute(ZEN_ATTRIBUTE), "true");
-        for (const id of ["titlebar", "zotero-title-bar"]) {
-          assert.equal(
-            (readerWin! as unknown as Window).getComputedStyle(
-              readerWin!.document.getElementById(id)!,
-            )?.opacity,
-            "0.2",
-            `#${id} dims`,
-          );
-        }
+        await waitFor(chromeDimmed, "the real chrome rows to dim", 5_000);
         const dock = readerWin!.document.querySelector(
           ".flow-hud-dock",
         ) as HTMLElement;
@@ -823,14 +847,11 @@ describe("zen mode & the focus HUD (FR-14 / #23)", function () {
         assert.equal(timer.getSnapshot().status, "running");
 
         assert.isTrue(ui.exit());
-        await sleep(400);
         assert.isFalse(root.hasAttribute(ZEN_ATTRIBUTE));
-        assert.equal(
-          (readerWin! as unknown as Window).getComputedStyle(
-            readerWin!.document.getElementById("zotero-title-bar")!,
-          )?.opacity,
-          "1",
-          "the chrome is back",
+        await waitFor(
+          chromeRestored,
+          "the real chrome rows to come back",
+          5_000,
         );
         assert.isNull(readerWin!.document.querySelector(".flow-hud-dock"));
       } finally {
@@ -955,7 +976,7 @@ describe("zen mode & the focus HUD (FR-14 / #23)", function () {
         await waitFor(
           () => !host().isActive(win),
           "the tab notifier to leave zen on the library",
-          2_000,
+          5_000,
         );
         assert.isFalse(
           readerWin!.document.documentElement!.hasAttribute(ZEN_ATTRIBUTE),
