@@ -47,5 +47,5 @@ if (!("addon" in scope)) {
     mocha: { grep: (pattern: RegExp) => void };
   }
 ).mocha.grep(
-  /^(interval alarm|commitment mode|daily goal|item & collection linking|session log view|soundscape mixer UI|session tags|the tag manager page|statistics panel|timer UI)/,
+  /^(startup|export & backup|the pane's Data section|statistics view|statistics dashboard|timer engine|preference pane & shortcuts|preference data model)/,
 );
