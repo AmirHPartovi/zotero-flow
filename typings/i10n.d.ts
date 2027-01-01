@@ -322,7 +322,7 @@ export type FluentMessageId =
   | 'zen-hint-title'
   | 'zen-toggle'
   | 'zen-toggle-hint'
-  | 'zen-toggle-hint-no-key';
+  | 'zen-toggle-hint-no-key'
   | 'todo-add-card'
   | 'todo-add-column'
   | 'todo-archive'
