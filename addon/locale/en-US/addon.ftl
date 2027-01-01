@@ -265,3 +265,108 @@ backup-save-title = Back up Zotero Flow
 backup-open-title = Restore a Zotero Flow backup
 export-filter-csv = CSV files (*.csv)
 export-filter-json = JSON files (*.json)
+# To-Do decks (FR-17 / #85–#91) — the popover's button, the To-Do window
+# (the decks page, the deck board, the card form, the archived list),
+# the ⋯ menus' CSV actions and their result notices
+todo-open = To-Do decks
+    .hint = Open your to-do decks
+todo-dialog-label = To-Do decks
+todo-title = To-Do decks
+todo-menu = More
+    .hint = More actions
+todo-new-deck = New deck
+todo-name-label = Name
+todo-name-placeholder = Deck name
+todo-column-name-placeholder = Column name
+todo-create = Create
+todo-save = Save
+todo-cancel = Cancel
+todo-delete = Delete
+todo-card-count =
+    { $count ->
+        [one] { $count } card
+       *[other] { $count } cards
+    }
+todo-column-count =
+    { $count ->
+        [one] { $count } column
+       *[other] { $count } columns
+    }
+todo-empty-decks = No decks yet. Your first deck is one click away.
+todo-deck-menu-rename = Rename…
+todo-deck-menu-delete = Delete…
+todo-delete-deck-title = Delete deck for good?
+todo-delete-deck-body =
+    { $count ->
+        [one] Its 1 card goes with it.
+       *[other] Its { $count } cards go with it.
+    }
+todo-back = Back to decks
+todo-add-column = Add column
+todo-column-menu-rename = Rename…
+todo-column-menu-move-left = Move left
+todo-column-menu-move-right = Move right
+todo-column-menu-delete = Delete…
+todo-delete-column-title = Delete this column?
+todo-delete-column-body =
+    { $count ->
+        [one] Its 1 card is archived, not lost.
+       *[other] Its { $count } cards are archived, not lost.
+    }
+todo-empty-columns = No columns yet. Add one to start.
+todo-add-card = Add card
+todo-menu-rename-deck = Rename deck…
+todo-menu-import-cards = Import cards (CSV)…
+todo-menu-export-deck = Export deck (CSV)…
+todo-menu-archived = Archived cards
+todo-menu-delete-deck = Delete deck…
+todo-card-new = New card
+todo-card-edit = Edit card
+todo-card-title-label = Title
+todo-card-title-placeholder = What needs doing?
+todo-card-description-label = Description
+todo-card-description-placeholder = Notes (optional)
+todo-card-due-label = Due date
+todo-card-due-time-label = Due time
+todo-card-column-label = Column
+todo-card-invalid = The deadline is not a real date or time.
+todo-archive = Archive
+todo-archived-title = Archived cards
+todo-archived-empty = No archived cards.
+todo-archived-column = From { $column }
+todo-archived-column-gone = Column removed
+todo-restore = Restore
+todo-import-title = Import a To-Do CSV
+todo-export-deck-title = Export deck as CSV
+todo-export-decks-title = Export all decks as CSV
+todo-menu-import-decks = Import decks (CSV)…
+todo-menu-export-decks = Export all decks (CSV)…
+todo-export-done-title = Export ready
+todo-export-done-body = { $cards } written to { $file }
+todo-export-failed-title = Export failed
+todo-export-failed-body = Could not write the file: { $reason }
+todo-import-done-title = Import finished
+todo-import-cards-done =
+    { $cards ->
+        [one] 1 card added
+       *[other] { $cards } cards added
+    }
+todo-import-decks-done =
+    { $decks ->
+        [one] 1 deck imported
+       *[other] { $decks } decks imported
+    }
+todo-import-skipped =
+    { $skipped ->
+        [one] 1 row skipped
+       *[other] { $skipped } rows skipped
+    }
+todo-import-refused-collection = This file holds decks — import it from the decks page.
+todo-import-failed-title = Import failed
+todo-import-failed-body = Could not read the file: { $reason }
+todo-import-not-csv = That file is not a To-Do CSV.
+todo-nothing-to-export = There is nothing to export yet.
+todo-default-column-todo = To do
+todo-default-column-doing = Doing
+todo-default-column-done = Done
+todo-inbox-column = Inbox
