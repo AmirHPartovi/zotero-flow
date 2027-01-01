@@ -9,6 +9,7 @@ import {
   unregisterShortcuts,
 } from "./ui/shortcuts";
 import {
+  closePopoverForWindow,
   registerTimerUI,
   unregisterAllTimerUI,
   unregisterTimerUI,
@@ -45,6 +46,12 @@ import {
 import { autopilotHint, createAutopilot } from "./scroller/autopilot";
 import { autopilotHost } from "./scroller/pill-manager";
 import { showFlowToast } from "./ui/toast";
+import {
+  registerZenUI,
+  unregisterAllZenUI,
+  unregisterZenUI,
+  zenHost,
+} from "./ui/zen";
 import { getPref } from "./store/prefs";
 import { config } from "../package.json";
 
@@ -135,6 +142,10 @@ async function onStartup() {
   // for the console and the live suite; the windows register below.
   addon.api.stats = statsPanelHost;
 
+  // Zen mode (FR-14 / #23): the dimmed chrome and the focus HUD, per
+  // window; the windows register below.
+  addon.api.zen = zenHost;
+
   // Register UI in every already-open main window (multi-window safe).
   await Promise.all(
     Zotero.getMainWindows().map((win) => onMainWindowLoad(win)),
@@ -157,6 +168,10 @@ function onMainWindowLoad(win: _ZoteroTypes.MainWindow): void {
   registerFocusWatch(win);
   // FR-10 / #16: the reader scroll pill + its Alt+arrow keys.
   registerScrollUI(win);
+  // FR-14 / #23: zen mode + the focus HUD. Entering zen closes this
+  // window's popover — the HUD is the timer surface in zen (the chip's
+  // own toggle closes it itself).
+  registerZenUI(win, { onEntered: () => closePopoverForWindow(win) });
   // FR-12 / #20: the statistics dashboard overlay + its Tools-menu item.
   registerStatsPanel(win);
 }
@@ -166,6 +181,7 @@ function onMainWindowUnload(win: Window): void {
   unregisterTimerUI(win);
   unregisterFocusWatch(win);
   unregisterScrollUI(win);
+  unregisterZenUI(win);
   unregisterStatsPanel(win);
 }
 
@@ -222,6 +238,8 @@ function onShutdown(): void {
   unregisterReaderToolbarButton();
   unregisterAllStatsPanels();
   addon.api.stats = undefined;
+  unregisterAllZenUI();
+  addon.api.zen = undefined;
   disposeAutopilotPref?.();
   disposeAutopilotPref = null;
   addon.api.autopilot?.dispose();
