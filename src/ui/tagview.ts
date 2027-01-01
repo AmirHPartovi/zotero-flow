@@ -462,11 +462,16 @@ export function createTagView(options: TagViewOptions): TagViewUI {
   }
 
   async function remove(name: string): Promise<void> {
+    // A tag that logged sessions wear goes everywhere or stays as it is.
+    // There is no "delete the tag only": the sessions would keep wearing
+    // it, and a worn tag is global — it would be back on this list with
+    // its automatic color, under a notice that claimed it was deleted.
+    // A refusal keeps the tag, the palette entry and the sessions whole.
     const count = service ? await service.countTag(name) : 0;
-    let removed = 0;
-    if (count > 0 && (await dialogs.confirmRemovePast(name, count))) {
-      removed = service ? await service.removeTag(name) : 0;
+    if (count > 0 && !(await dialogs.confirmRemovePast(name, count))) {
+      return;
     }
+    const removed = count > 0 && service ? await service.removeTag(name) : 0;
     const colors = readTagColors();
     delete colors[name];
     writeTagColors(colors);

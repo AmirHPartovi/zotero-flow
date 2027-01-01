@@ -140,12 +140,12 @@ tags-notice-title = Session tags
 tags-exists = A tag named "{ $name }" already exists.
 tags-renamed = Tag renamed to "{ $name }".
 tags-renamed-sessions = Tag renamed to "{ $name }" — on { $count } logged sessions too.
-tags-deleted = Tag "{ $name }" deleted. Logged sessions keep the name, now with an automatic color.
+tags-deleted = Tag "{ $name }" deleted.
 tags-deleted-sessions = Tag "{ $name }" deleted — also removed from { $count } logged sessions.
 tags-confirm-rename-title = Rename past sessions too?
-tags-confirm-rename = Rename "{ $from }" to "{ $to }" on the { $count } logged sessions that carry it? OK renames them too; Cancel renames the tag only.
+tags-confirm-rename = Rename "{ $from }" to "{ $to }" on the { $count } logged sessions that carry it? OK renames them too; Cancel renames the tag only — the sessions keep "{ $from }", which stays listed for them.
 tags-confirm-remove-title = Remove from past sessions too?
-tags-confirm-remove = Remove "{ $name }" from the { $count } logged sessions that carry it? OK removes it everywhere; Cancel deletes the tag only and leaves the sessions unchanged.
+tags-confirm-remove = Remove "{ $name }" from the { $count } logged sessions that carry it? OK removes the tag everywhere; Cancel keeps it.
 
 # Commitment mode (FR-5 / #10) — the lock, the 3-second hold, the honest exit
 commitment-lock = Commitment lock on
