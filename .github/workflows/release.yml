@@ -149,4 +149,3 @@ jobs:
           git commit -m "chore: publish update manifests for ${GITHUB_REF_NAME}" \
             || echo "No manifest changes to commit"
           git push origin gh-pages
-
