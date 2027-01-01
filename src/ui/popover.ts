@@ -285,8 +285,8 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   // The task row's tag chips (FR-9 / #14): a chips line under the task
   // input — color dot + name per tag, a remove glyph each, an "add tag"
   // affordance that turns into a mini input with suggestions (the
-  // linked item's own Zotero tags first, then recently used ones from
-  // the log). Colors resolve through the tagColors pref; unknown tags
+  // linked item's own Zotero tags first, then recently used ones from the
+  // log). Colors resolve through the tagColors pref; unknown tags
   // carry the neutral dot — names always ride along, color never
   // carries meaning alone (§5 accessibility).
   // ------------------------------------------------------------------
@@ -1573,7 +1573,14 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       ...scope.querySelectorAll<HTMLElement>(
         "button:not([disabled]), input, [tabindex]:not([tabindex='-1'])",
       ),
-    ];
+      // #51: a control the page keeps in the DOM but hides — the tag
+      // editor's input and suggestion rows while the editor is closed,
+      // the task row's clear button while nothing is linked — is no stop
+      // at all. The browser's Tab steps over it; a trap that counted it
+      // could move focus onto a control nobody can see, or wrap at a
+      // hidden end and leave the visible end open to the chrome behind.
+      // `checkVisibility` reads the styles (no layout needed).
+    ].filter((el) => el.checkVisibility());
   }
 
   function trapFocus(event: KeyboardEvent): void {
