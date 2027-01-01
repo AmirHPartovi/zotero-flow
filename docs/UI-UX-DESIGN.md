@@ -122,14 +122,6 @@ The popover's fourth page (FR-9), opened by the tag editor's "Manage tags…" ro
 
 Every write goes through the palette (`tagColors`), so the chips, the log view and an open dashboard follow at once; a rename also reaches the current session's chips. Results land as the popover's calm toast. Empty state: "No tags yet. Add one below, or type one in the timer."
 
-### 2.9 Zen mode & the focus HUD
-
-**Zen mode** (FR-14 / #23) is Flow's distraction-free timer, reader edition. It is entered from the popover's "Zen mode" chip or the `Ctrl/⌘+Alt+Z` shortcut (recordable in the pane), and it needs a reader — without one the toggle says so in a calm toast. One attribute on the window's document element carries the state; Zotero's chrome rows — the menubar/titlebar, the tab strip with its toolbar, the context pane — dim to 20 % in place (a 220 ms fade, instant under reduced motion). Nothing reflows: the page stays exactly where it was. The dimmed rows keep their pointer events, hover brings a row back to full opacity (the peek), and a press on it leaves zen. The reader keeps its own toolbar and sidebar — zoom, select and annotate mid-zen — and so do the auto-scroll island and the popover.
-
-**The HUD** floats at the top corner of the reading area (16 px in), below the reader's own toolbar and beside its sidebar, never over either: a frosted card (`--flow-bg` at 88 %, a 12 px backdrop blur, radius 16) holding, on one line, the **mini ring** (36 px, 4 px stroke, the state accent — and the one control: start / pause / resume, its glyph and label following the engine), the **28 px countdown** (§1.2's compact size, tabular) and a quiet **×** (zen's own exit); beneath them a centered caption row names the phase in words ("FOCUS", "SHORT BREAK", "READY TO FOCUS" while idle — and "· PAUSED" while paused) beside the cycle dots at 6 px. Paused, the ring and the time recede to half opacity like the chip (§2.1). The card raises 8 px into place (220 ms; none under reduced motion) and never fades with idleness — a timer is steady. While the popover is open it is the timer surface and the HUD waits beneath it. In RTL the corner mirrors to the top-left.
-
-**Leaving** is always one gesture away — never a trap (FR-5's principle): `Esc` (unless the reader or the popover consumed it — closing a find bar is the reader's own Escape), the shortcut, the HUD's ×, a press on the dimmed chrome, or leaving the reader tab; selecting another reader keeps zen and moves the HUD.
-
 ## 3. Micro-interactions
 
 - Interval end: ring completes → popover (if open) cross-fades the accent color; chime plays; toast slides in (8 px) "Nice work. Take 5." with *Start now* / *+5 min*
@@ -150,3 +142,11 @@ Mirrored: popover paddings, task row icon side, stats tables, pill element order
 - [ ] Meaning never encoded by color alone (tag names always visible next to chart colors; dots have tooltips)
 - [ ] Reduced-motion honored; text scale to 200 % without clipping (popover max-height with internal scroll)
 - [ ] Full keyboard flow: start session → control → close stats, without touching the mouse
+
+## 6. Zen mode & the focus HUD
+
+**Zen mode** (FR-14 / #23) is Flow's distraction-free timer, reader edition. It is entered from the popover's "Zen mode" chip or the `Ctrl/⌘+Alt+Z` shortcut (recordable in the pane), and it needs a reader — without one the toggle says so in a calm toast. One attribute on the window's document element carries the state; Zotero's chrome rows — the menubar/titlebar, the tab strip with its toolbar, the context pane — dim to 20 % in place (a 220 ms fade, instant under reduced motion). Nothing reflows: the page stays exactly where it was. The dimmed rows keep their pointer events, hover brings a row back to full opacity (the peek), and a press on it leaves zen. The reader keeps its own toolbar and sidebar — zoom, select and annotate mid-zen — and so do the auto-scroll island and the popover.
+
+**The HUD** floats at the top corner of the reading area (16 px in), below the reader's own toolbar and beside its sidebar, never over either: a frosted card (`--flow-bg` at 88 %, a 12 px backdrop blur, radius 16) holding, on one line, the **mini ring** (36 px, 4 px stroke, the state accent — and the one control: start / pause / resume, its glyph and label following the engine), the **28 px countdown** (§1.2's compact size, tabular) and a quiet **×** (zen's own exit); beneath them a centered caption row names the phase in words ("FOCUS", "SHORT BREAK", "READY TO FOCUS" while idle — and "· PAUSED" while paused) beside the cycle dots at 6 px. Paused, the ring and the time recede to half opacity like the chip (§2.1). The card raises 8 px into place (220 ms; none under reduced motion) and never fades with idleness — a timer is steady. While the popover is open it is the timer surface and the HUD waits beneath it. In RTL the corner mirrors to the top-left.
+
+**Leaving** is always one gesture away — never a trap (FR-5's principle): `Esc` (unless the reader or the popover consumed it — closing a find bar is the reader's own Escape), the shortcut, the HUD's ×, a press on the dimmed chrome, or leaving the reader tab; selecting another reader keeps zen and moves the HUD.
