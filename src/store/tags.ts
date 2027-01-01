@@ -288,3 +288,69 @@ export function ensureTagColors(tags: readonly string[]): boolean {
   }
   return changed;
 }
+
+// ---------------------------------------------------------------------
+// The global tag list (FR-9 / the tag manager page)
+// ---------------------------------------------------------------------
+
+/**
+ * How many logged sessions carry each tag: any spelling is one tag
+ * (keyed lower-case), the first spelling seen names it. Derived from
+ * the records exactly like the suggestions — never a stored counter.
+ */
+export type TagUsage = Map<string, { spelling: string; count: number }>;
+
+/** A tag as the manager lists it: its name, the sessions wearing it, its color. */
+export interface TagEntry {
+  name: string;
+  /** Logged sessions carrying the tag, any spelling (0 when unused). */
+  count: number;
+  color: string;
+}
+
+/** Count the log's tags — one record, one count per tag. */
+export function countTagUsage(records: readonly SessionRecord[]): TagUsage {
+  const usage: TagUsage = new Map();
+  for (const record of records) {
+    for (const tag of normalizeTags(record.tags)) {
+      const key = tag.toLocaleLowerCase();
+      const entry = usage.get(key);
+      if (entry) {
+        entry.count += 1;
+      } else {
+        usage.set(key, { spelling: tag, count: 1 });
+      }
+    }
+  }
+  return usage;
+}
+
+/**
+ * The global tag list: every palette tag with its logged count, plus
+ * every tag the log carries that the palette does not name yet (a
+ * legacy or restored session's tag), colored the way every surface
+ * colors it. Name-sorted; the palette's spelling wins for a known tag,
+ * so the list and the chart can never disagree about what a tag is.
+ */
+export function listTagEntries(
+  colors: Record<string, string>,
+  usage: ReadonlyMap<string, { spelling: string; count: number }>,
+): TagEntry[] {
+  const entries: TagEntry[] = [];
+  const known = new Set<string>();
+  for (const [name, color] of Object.entries(colors)) {
+    const key = name.trim().toLocaleLowerCase();
+    known.add(key);
+    entries.push({ name, color, count: usage.get(key)?.count ?? 0 });
+  }
+  for (const [key, { spelling, count }] of usage) {
+    if (!known.has(key)) {
+      entries.push({
+        name: spelling,
+        color: colorForTag(spelling, colors),
+        count,
+      });
+    }
+  }
+  return entries.sort((a, b) => a.name.localeCompare(b.name));
+}
