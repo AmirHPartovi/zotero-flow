@@ -8,6 +8,7 @@ import {
 import { restorePrefs, snapshotPrefs } from "../store/prefs";
 import { sessionDataDir } from "../store/session-store";
 import { sessionService, type SessionService } from "../store/session-service";
+import { deckStore } from "../todo/deck-store";
 import { csvDate, csvFileName, writeCsvFile } from "../stats/export";
 import { getString } from "../utils/locale";
 import type { DataHost } from "./file-dialogs";
@@ -159,8 +160,9 @@ async function backup(
   host: DataHost,
 ): Promise<void> {
   const sessions = await service.listAll();
+  const decks = await deckStore.list();
   const result = await writeBackupFile(
-    createBackup(sessions, snapshotPrefs()),
+    createBackup(sessions, snapshotPrefs(), { decks }),
     host.dialogs,
   );
   if (result.path === null) {
