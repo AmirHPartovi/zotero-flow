@@ -7,6 +7,7 @@ import type { ScrollerService } from "./scroller/scroller-service";
 import type { Autopilot } from "./scroller/autopilot";
 import type { Notifier } from "./ui/notifications";
 import type { StatsPanelHost } from "./ui/stats-panel";
+import type { ZenHost } from "./ui/zen";
 import { createZToolkit } from "./utils/ztoolkit";
 
 class Addon {
@@ -39,6 +40,8 @@ class Addon {
     autopilot?: Autopilot;
     /** The statistics dashboard's window host (FR-12 / #20). */
     stats?: StatsPanelHost;
+    /** Zen mode — the dimmed chrome and the focus HUD (FR-14 / #23). */
+    zen?: ZenHost;
   };
 
   constructor() {
