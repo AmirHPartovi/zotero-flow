@@ -2713,7 +2713,7 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
 }
 
 /* The caption names the phase (and the pause) in words; the dots ride
-   beside it at the HUD's smaller scale. */
+ * beside it at the HUD's smaller scale. */
 .flow-hud-meta {
   display: flex;
   align-items: center;
