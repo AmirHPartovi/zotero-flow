@@ -12,7 +12,7 @@ import {
 } from "./dom";
 
 /**
- * The focus HUD (FR-14 / #23, UI-UX-DESIGN §2.9): the timer, reduced to
+ * The focus HUD (FR-14 / #23, UI-UX-DESIGN §6): the timer, reduced to
  * what a reader glances at — a mini progress ring, the 28 px countdown
  * (§1.2's compact size), the session dots and the phase, floating in
  * the corner of the reading area while zen mode dims the Zotero chrome.
@@ -72,7 +72,7 @@ export function createFocusHud(options: FocusHudOptions): FocusHud {
   let destroyed = false;
 
   // ------------------------------------------------------------------
-  // DOM (§2.9's anatomy: ring · time · ×, then caption + dots)
+  // DOM (§6's anatomy: ring · time · ×, then caption + dots)
   // ------------------------------------------------------------------
 
   const root = htmlEl(doc, "div", {
