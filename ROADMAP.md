@@ -140,7 +140,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 
 **Scope**
 
-- [x] Spec, design & data model (#85): FR-17 in FEATURES.md, UI-UX §2.8 with its wireframe, the architecture (layout, service, deck record, CSV shapes, the backup envelope's schema 2), this phase, the README's row 17
+- [x] Spec, design & data model (#85): FR-17 in FEATURES.md, UI-UX §2.9 with its wireframe, the architecture (layout, service, deck record, CSV shapes, the backup envelope's schema 2), this phase, the README's row 17
 - [x] The data layer (#86): `src/todo/model.ts` owns every rule (a required title, a calendar-date deadline kept as typed — #74 —, the moves, archive / restore, the column delete that archives its cards), `src/todo/deck-store.ts` persists one JSON file per deck behind one serialized write tail with atomic rewrites, quarantine and a startup migration pass; the JSON backup carries the decks (schema 2; merge by id, replace moves the folder aside; a v1 envelope leaves them untouched)
 - [x] The To-Do window & the decks page (#87): the popover's To-Do button hands over to the per-window overlay (the dashboard's shell); create / rename / delete a deck through an inline field and a confirmation; the `⋯` menu shared by every surface; every open window follows the store
 - [x] The deck board — columns (#88): add / rename / delete (its cards archived, the confirmation naming the count), *Move left / Move right* as the keyboard's reorder, a deck starting as To do · Doing · Done, the calm empty line

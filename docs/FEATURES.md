@@ -104,8 +104,8 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 **Flow parity:** tags to organize sessions; color-coded bars in the statistics chart.
 
 - Tags per session with a color dot each (default palette: Reading, Writing, Review, Admin)
-- Suggestions surfaced from the linked item's tags, then the tag palette (every configured tag, so the first tag is one click — #66), then recently used tags; a suggestion click adopts the row outright — the press never moves focus off the input, so the editor cannot blur-close and swallow the click
-- **Tag management (#65):** a Session tags section in preferences — add, rename, delete and recolor tags with a native color picker; renaming or deleting may also update past sessions (asked first), and a delete never deletes a session. The popover's tag editor ends with "Manage tags…"
+- Suggestions surfaced from the linked item's tags, then the tag palette (every configured tag, so the first tag is one click — #66), then recently used tags. **A suggestion adopts on the press itself** — the item picker's rule, so no focus move can close the list before the click lands; the arrow keys walk into the list and Enter adopts, and the editor stays open while focus is inside it
+- **One global tag list, one page (UI-UX §2.8).** A tag becomes global the moment the plugin uses it — typed into the timer, adopted from a suggestion, or worn by a logged session — and the popover's **Session tags** page lists every one of them, each with its color and the number of sessions wearing it: add, recolor, rename and delete. Renaming or deleting may also update past sessions (asked first); a delete never deletes a session. The tag editor's "Manage tags…" row and the preference pane's button both open the page — the pane's Session tags section is only the door
 - **Every tag has a color (#65):** a new tag gets an automatic color the moment it is typed, and one resolver colors the chips, the log and the chart
 - Tags drive statistics color-coding (FR-12)
 
@@ -181,7 +181,7 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 
 ## FR-17 To-Do decks
 
-Beyond Flow — a simple to-do list in the plugin's calm voice: **decks** of **columns** of **cards** (a board), behind a small To-Do button in the timer popover, in a window about the size of the statistics dashboard. Local like everything else: the decks live in the data folder, back up with the rest (FR-13), and import / export as CSV. Full spec: [ARCHITECTURE §3–§4](ARCHITECTURE.md) and [UI-UX §2.8](UI-UX-DESIGN.md#28-to-do-window).
+Beyond Flow — a simple to-do list in the plugin's calm voice: **decks** of **columns** of **cards** (a board), behind a small To-Do button in the timer popover, in a window about the size of the statistics dashboard. Local like everything else: the decks live in the data folder, back up with the rest (FR-13), and import / export as CSV. Full spec: [ARCHITECTURE §3–§4](ARCHITECTURE.md) and [UI-UX §2.9](UI-UX-DESIGN.md#29-to-do-window).
 
 - **Entry:** a To-Do icon in the popover header, beside history and statistics, opens the **To-Do window** — the dashboard's shell (dimmed backdrop, a centered dialog, Escape / backdrop close, focus returned on close). Two pages: the **decks page** (the collection) and the **deck page** (the board); the back chevron returns, and a deck deleted in one window disappears from every other without a restart.
 - **Decks:** create one with a name (an inline field; Enter saves, Escape cancels, a blank name is refused), rename it, delete it — a confirmation names what goes with it ("Its 3 cards go with it"), then it is gone for good. A new deck opens with three columns, *To do · Doing · Done*, each editable or deletable like any other. The decks page's `⋯` menu holds what should not sit in front of the eyes: *Import decks (CSV)…* and *Export all decks (CSV)…*.
