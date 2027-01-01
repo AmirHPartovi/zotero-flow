@@ -17,7 +17,7 @@ import { openMenu, type MenuEntry } from "./todo-menu";
 import { attachTodoDnd, takeSuppressedClick } from "./todo-dnd";
 
 /**
- * The To-Do window's view (FR-17 / #85–#90, UI-UX-DESIGN §2.8): two
+ * The To-Do window's view (FR-17 / #85–#90, UI-UX-DESIGN §2.9): two
  * pages in one window-level overlay — the **decks page** (the
  * collection: create, rename, delete, and the `⋯` menu with the CSV
  * actions) and the **deck page** (the board: columns, compact cards,

@@ -1,6 +1,6 @@
 /*
  * Zotero Flow — the To-Do window (FR-17 / #85–#91,
- * docs/UI-UX-DESIGN.md §2.8). Shipped at
+ * docs/UI-UX-DESIGN.md §2.9). Shipped at
  * chrome://zoteroflow/content/todo.css and injected into a main
  * window as an xml-stylesheet processing instruction by
  * src/ui/todo-panel.ts the first time the window is registered.
@@ -75,7 +75,7 @@
   overflow: auto;
 }
 
-/* One calm line where something would be (§2.8). */
+/* One calm line where something would be (§2.9). */
 .flow-todo-empty {
   margin: 24px 0;
   text-align: center;
@@ -224,7 +224,7 @@
     background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* The column a dragged card hovers: a quiet lift (§2.8). */
+/* The column a dragged card hovers: a quiet lift (§2.9). */
 .flow-todo-column[data-flow-drop-target] {
   border-color: var(--flow-text-3);
   background: var(--flow-surface);
@@ -348,7 +348,7 @@
   outline-offset: 1px;
 }
 
-/* ---- Drag and drop (§2.8) ---------------------------------------- */
+/* ---- Drag and drop (§2.9) ---------------------------------------- */
 /* The slot the drop would take: a 2 px accent line. */
 .flow-todo-drop-indicator {
   flex: none;

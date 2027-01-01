@@ -1,5 +1,5 @@
 /**
- * The board's drag and drop (FR-17 / #90, UI-UX-DESIGN §2.8): one
+ * The board's drag and drop (FR-17 / #90, UI-UX-DESIGN §2.9): one
  * pointer-based mechanism for both kinds of move — a card by its body,
  * a column by its header — on the pill's `pointerdown → pointermove →
  * pointerup` path (#16). A 4 px lift threshold keeps a click a click
