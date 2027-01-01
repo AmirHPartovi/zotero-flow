@@ -285,8 +285,8 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   // The task row's tag chips (FR-9 / #14): a chips line under the task
   // input — color dot + name per tag, a remove glyph each, an "add tag"
   // affordance that turns into a mini input with suggestions (the
-  // linked item's own Zotero tags first, then recently used ones from the
-  // log). Colors resolve through the tagColors pref; unknown tags
+  // linked item's own Zotero tags first, then recently used ones from
+  // the log). Colors resolve through the tagColors pref; unknown tags
   // carry the neutral dot — names always ride along, color never
   // carries meaning alone (§5 accessibility).
   // ------------------------------------------------------------------
