@@ -67,7 +67,7 @@ Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→b
 6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link — the streak label and goal bar landed (#11, refreshed on open and interval ends; the statistics link is P4). Beneath the goal line, the **reading modes** (FR-11 / FR-14): two chips side by side — "Reading autopilot" and "Zen mode" — each `aria-pressed` with its state, so with the soundscape strip right below them the three "deep reading" toggles sit together
 7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise), then a hairline and a wider step before the **metronome** and **mute-all** toggles (#69) + mixer chevron — the hairline parts the mix from the engine pair, so the icons' different jobs read at a glance. The metronome wears the palette's green while its pref is on, and a soft green tint while it really ticks (a running focus interval); mute-all swaps its glyph to the struck-through speaker and dims every other strip toggle, so silence is legible without sound
 
-Keyboard: `Space` pause/resume · `→` skip (inert while the commitment lock is on — item 5) · `Esc` close. Focus trap inside the popover.
+Keyboard: `Space` pause/resume · `→` skip (inert while the commitment lock is on — item 5) · `Esc` close. The popover root takes focus on open, so both keys work at once, and they keep working after a click on any control (#51): `→` skips from every focus that is not a text field, while a focused control keeps its own `Space` — the button it sits on activates, once — and text entry is never intercepted. Focus trap inside the popover: `Tab` and `Shift+Tab` wrap at both ends and from the root itself, onto visible controls only.
 
 ### 2.3 Reader scroll pill
 
@@ -90,8 +90,8 @@ The popover's third page, opened by the history glyph in the timer header (§2.2
 1. Header: back chevron + "SESSION LOG" + close
 2. Month navigator: ‹ / › ghost arrows around the month label ("December 2026"); › disabled on the current month
 3. Day groups, newest first — caption ("TODAY", "YESTERDAY", "DEC 25") with the right-aligned focus summary ("55 min focus · 2 sessions"); breaks are listed but never counted
-4. Session rows: type dot (coral focus / teal short / violet long; hollow when the interval ended early) + task note + time range (`14:05–14:30`) + minutes; a broken session carries the danger border (§1.1) — honest, never deleted
-5. A row expands inline: meta (interval, planned, "4.2 min interrupted", outcome) + Edit / Delete — delete is two-step ("Delete for good?")
+4. Session rows: type dot (coral focus / teal short / violet long; hollow when the interval ended early) + task note + time range (`14:05–14:30`) + minutes; a broken session carries the danger border (§1.1) — honest, never deleted. Each row is one button — one tab stop, `aria-expanded` naming its detail — with its title as plain text and nothing interactive nested in it (#51); the way into a linked item is the detail's own "Open in library" button, and a broken session's outcome reads as a label beside its glyph, never the glyph alone
+5. A row expands inline: meta (interval, planned, "4.2 min interrupted", outcome) + Open in library (a linked session) + Edit / Delete — delete is two-step ("Delete for good?")
 6. Edit form: task, tags (comma-separated), start (date + time), duration — Save rewrites the month atomically; an invalid edit keeps the form open; Cancel collapses
 7. Footer "＋ Add session" dashed pill → the same form, defaulting to now / 25 min — sessions completed away from Zotero, counted toward the day's totals like any logged focus
 

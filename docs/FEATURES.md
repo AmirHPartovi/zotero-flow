@@ -169,7 +169,7 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 
 - Follows Zotero's theme automatically (light/dark), plus 5 accent presets; all colors exposed as CSS custom properties
 - Reduced motion: respect `prefers-reduced-motion` **and** a plugin pref — all transitions become instant
-- Larger-text mode (up to 200 %), high-contrast palette variant, full keyboard navigation (chip, popover, stats, pill are tab-reachable; visible focus rings)
+- Larger-text mode (up to 200 %), high-contrast palette variant, full keyboard navigation (chip, popover, stats, pill are tab-reachable; visible focus rings); the popover's focus trap wraps from its root and at both ends onto visible controls only, its timer keys keep working after a click on any control, and nothing interactive nests inside a button — the #51 audit
 - Icons never carry meaning alone (labels or shapes always accompany color)
 - **RTL:** full mirroring for fa-IR (popover layout, stats tables, pill contents); ring direction and numerals stay LTR
 
