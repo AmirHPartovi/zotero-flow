@@ -8,6 +8,7 @@ import { exportSessionsCsv } from "../stats/export";
 import { createStatsSource, type StatsSource } from "../stats/source";
 import type { StatsRange } from "../stats/dashboard";
 import { getString } from "../utils/locale";
+import { deckStore } from "../todo/deck-store";
 import { showFlowToast } from "./toast";
 import { zoteroFileDialogHost } from "./file-dialogs";
 import { createStatsView, type StatsViewUI } from "./stats-view";
@@ -330,8 +331,9 @@ async function exportCsv(
 async function backupToFile(win: _ZoteroTypes.MainWindow): Promise<void> {
   try {
     const sessions = await sessionService.listAll();
+    const decks = await deckStore.list();
     const result = await writeBackupFile(
-      createBackup(sessions, snapshotPrefs()),
+      createBackup(sessions, snapshotPrefs(), { decks }),
       zoteroFileDialogHost(win),
     );
     if (result.path !== null) {

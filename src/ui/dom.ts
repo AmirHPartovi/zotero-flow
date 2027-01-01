@@ -229,6 +229,11 @@ export const ICONS = {
     '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />' +
     '<path d="M16 17l5-5-5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />' +
     '<path d="M21 12H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />',
+  // The ⋯ overflow button of the To-Do window's menus (FR-17 / #85).
+  more:
+    '<circle cx="5" cy="12" r="1.9" fill="currentColor" stroke="none" />' +
+    '<circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none" />' +
+    '<circle cx="19" cy="12" r="1.9" fill="currentColor" stroke="none" />',
 } as const;
 
 export type IconName = keyof typeof ICONS;

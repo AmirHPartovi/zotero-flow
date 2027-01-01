@@ -11,6 +11,13 @@ import {
 import { getString } from "../utils/locale";
 import type { FileDialogHost } from "../ui/file-dialogs";
 import type { PrefSnapshot } from "./prefs";
+import {
+  deckStore,
+  moveDecksAside,
+  readAllDecks,
+  writeDecks,
+} from "../todo/deck-store";
+import { normalizeDeck, type Deck } from "../todo/model";
 
 /**
  * JSON backup / restore (FR-13 / #22): one file carrying every
@@ -37,8 +44,12 @@ import type { PrefSnapshot } from "./prefs";
 
 /** The `format` marker every backup carries. */
 export const BACKUP_FORMAT = "zotero-flow-backup";
-/** The backup envelope's schema (the records carry their own). */
-export const BACKUP_SCHEMA_VERSION = 1;
+/**
+ * The backup envelope's schema (the records and decks carry their own).
+ * 2: the envelope gained the To-Do decks (FR-17 / #86) — an older
+ * plugin refuses a newer file instead of silently dropping them.
+ */
+export const BACKUP_SCHEMA_VERSION = 2;
 
 export interface SessionBackup {
   readonly format: typeof BACKUP_FORMAT;
@@ -47,14 +58,18 @@ export interface SessionBackup {
   readonly exportedAt: string;
   readonly preferences: PrefSnapshot;
   readonly sessions: readonly SessionRecord[];
+  /** The To-Do decks (FR-17 / #86); empty in an envelope written before them. */
+  readonly decks: readonly Deck[];
 }
 
 export interface BackupOptions {
   /** The clock (tests script it so `exportedAt` is deterministic). */
   readonly now?: () => Date;
+  /** The To-Do decks to carry (FR-17 / #86); none = an envelope without them. */
+  readonly decks?: readonly Deck[];
 }
 
-/** Build the backup envelope over a log and a preference snapshot. */
+/** Build the backup envelope over a log, a preference snapshot and the decks. */
 export function createBackup(
   sessions: readonly SessionRecord[],
   preferences: PrefSnapshot,
@@ -68,6 +83,9 @@ export function createBackup(
     preferences: { ...preferences },
     sessions: [...sessions].sort((a, b) =>
       a.startedAt.localeCompare(b.startedAt),
+    ),
+    decks: [...(options.decks ?? [])].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
     ),
   };
 }
@@ -142,6 +160,15 @@ export function parseBackup(
   if (!Array.isArray(candidate.sessions)) {
     throw new BackupError("invalid-shape", "sessions");
   }
+  // The decks are optional (a schema-1 envelope predates them); present,
+  // they must be an array.
+  if (
+    candidate.decks !== undefined &&
+    candidate.decks !== null &&
+    !Array.isArray(candidate.decks)
+  ) {
+    throw new BackupError("invalid-shape", "decks");
+  }
   const preferences: PrefSnapshot = {};
   for (const [key, value] of Object.entries(candidate.preferences)) {
     if (
@@ -176,8 +203,38 @@ export function parseBackup(
       typeof candidate.exportedAt === "string" ? candidate.exportedAt : "",
     preferences,
     sessions,
+    decks: parseDecks(candidate.decks, (count) => {
+      dropped += count;
+    }),
     dropped,
   };
+}
+
+/**
+ * Adopt every deck entry through the model's reader — the deck
+ * counterpart of the session adoption above: an older deck comes back
+ * in the current shape, an entry the model cannot adopt is dropped
+ * (counted, never a reason to refuse the file).
+ */
+function parseDecks(
+  entries: unknown,
+  onDropped: (count: number) => void,
+): Deck[] {
+  const decks: Deck[] = [];
+  if (!Array.isArray(entries)) {
+    return decks;
+  }
+  let dropped = 0;
+  for (const entry of entries) {
+    const deck = normalizeDeck(entry);
+    if (deck) {
+      decks.push(deck);
+    } else {
+      dropped += 1;
+    }
+  }
+  onDropped(dropped);
+  return decks;
 }
 
 /** How a restore treats what the log already holds. */
@@ -202,6 +259,10 @@ export interface RestoreReport {
   readonly preferencesApplied: number;
   /** Where the previous monthly files were moved (replace only). */
   readonly previousLogDir: string | null;
+  /** Decks written (merge: the new ones; replace: all of a schema-2 envelope). */
+  readonly decksAdded: number;
+  /** Decks the folder already had (merge only). */
+  readonly decksSkipped: number;
 }
 
 /**
@@ -229,12 +290,32 @@ export async function restoreBackup(
       existing.add(record.id);
       added += 1;
     }
+    // The decks merge the same way, by id (FR-17 / #86), behind the
+    // deck store's own tail so a drag in another window cannot interleave.
+    const decksAdded = await deckStore.exclusive(async () => {
+      const existingDecks = new Set(
+        (await readAllDecks(dir)).map((deck) => deck.id),
+      );
+      const newDecks: Deck[] = [];
+      for (const deck of backup.decks) {
+        if (existingDecks.has(deck.id)) {
+          continue;
+        }
+        newDecks.push(deck);
+        existingDecks.add(deck.id);
+      }
+      await writeDecks(newDecks, dir);
+      return newDecks.length;
+    });
+    deckStore.announceRestore();
     return {
       mode,
       added,
       skipped,
       preferencesApplied: 0,
       previousLogDir: null,
+      decksAdded,
+      decksSkipped: backup.decks.length - decksAdded,
     };
   }
   // Replace: set the current log aside whole, then write the backup's
@@ -256,6 +337,18 @@ export async function restoreBackup(
   for (const [month, records] of byMonth) {
     await replaceMonthSessions(month, records, dir);
   }
+  // The decks follow the envelope's schema (FR-17 / #86): a schema-2
+  // envelope sets the current decks aside beside the log and writes
+  // its own; an envelope written before the decks leaves them untouched.
+  let decksAdded = 0;
+  if (backup.schemaVersion >= 2) {
+    decksAdded = await deckStore.exclusive(async () => {
+      await moveDecksAside(previousDir, dir);
+      await writeDecks(backup.decks, dir);
+      return backup.decks.length;
+    });
+  }
+  deckStore.announceRestore();
   const preferencesApplied =
     options.applyPreferences?.(backup.preferences) ?? 0;
   return {
@@ -264,6 +357,8 @@ export async function restoreBackup(
     skipped: 0,
     preferencesApplied,
     previousLogDir: moved > 0 ? previousDir : null,
+    decksAdded,
+    decksSkipped: 0,
   };
 }
 

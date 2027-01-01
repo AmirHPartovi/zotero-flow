@@ -38,3 +38,14 @@ if (!("addon" in scope)) {
     }
   }
 }
+
+// TEMPORARY DIAGNOSTIC — NOT PART OF THE PR. Restricts the run to the
+// suites whose title matches, so a CI run can tell which existing suite
+// fails on the "Latest stable" leg.
+(
+  globalThis as unknown as {
+    mocha: { grep: (pattern: RegExp) => void };
+  }
+).mocha.grep(
+  /^(interval alarm|commitment mode|daily goal|item & collection linking|session log view|soundscape mixer UI|session tags|the tag manager page|statistics panel|timer UI)/,
+);
