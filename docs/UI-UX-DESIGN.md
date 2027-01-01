@@ -2,7 +2,7 @@
 
 The design goal, in one sentence: **make a researcher want to start a session.** Flow's magic is restraint — a black canvas, one accent, huge calm numerals, dots that quietly fill as you work. We keep that restraint and translate it to Zotero's surfaces.
 
-All specs below are binding for implementation; tokens are CSS custom properties. Wireframes: [timer popover](assets/wireframe-timer-popover.svg) · [reader pill](assets/wireframe-reader-pill.svg) · [statistics](assets/wireframe-stats.svg).
+All specs below are binding for implementation; tokens are CSS custom properties. Wireframes: [timer popover](assets/wireframe-timer-popover.svg) · [reader pill](assets/wireframe-reader-pill.svg) · [statistics](assets/wireframe-stats.svg) · [to-do window](assets/wireframe-todo.svg).
 
 ## 1. Foundations
 
@@ -110,6 +110,24 @@ Sections: **Timer** (durations, cycle, auto-start) · **Sounds** (chimes, metron
 Implementation notes (#65, the Session tags section): every tag has a color — the one picked on its swatch, or an automatic one assigned the moment a new tag is typed anywhere (the popover's editor, the log's edit form). Renaming offers to rename the tag on past sessions too; deleting offers to remove it from them, and never deletes a session. The popover's tag editor ends with "Manage tags…", the door into this section.
 
 Implementation notes (#22, the Data section): a calm hint line, the data folder's path in monospace beside "Open data folder", then "Export all sessions (CSV)…", "Back up…" and "Restore backup…" as standard Zotero buttons. File choices go through the system dialogs; a restore asks one native question — OK merges, ticking "Replace my log and settings instead of merging" replaces, Cancel leaves everything — and every outcome is a notice in the pane's window.
+
+### 2.8 To-Do window
+
+**Presence:** a To-Do glyph (the `check` icon) in the popover header, beside history and statistics, opens a window overlay on the dashboard's shell (§2.6) — the dimmed backdrop, a centered dialog about the dashboard's width (a little wider, so the board breathes), Escape / backdrop close, focus returned to the chip on close. Two pages share one window; the back chevron returns from a deck to the decks page. [Wireframe](assets/wireframe-todo.svg)
+
+**Page 1 — Decks.** A header with the title, the `⋯` menu (*Import decks (CSV)…*, *Export all decks (CSV)…* — inert while there is nothing to export) and close. Below it a grid of **deck tiles**: the name over a quiet "12 cards · 3 columns" line; a tile opens its deck; the tile's own `⋯` offers *Rename…* and *Delete…*. "＋ New deck" is a dashed tile that turns into an inline name field (Enter saves, Escape cancels, the save disabled while the name is blank). Deleting asks once — "Delete deck for good? Its N cards go with it." First run: one calm line — "No decks yet. Your first deck is one click away."
+
+**Page 2 — Deck.** The header carries the back chevron, the deck's name and the deck's `⋯` menu (*Rename deck…*, *Import cards (CSV)…*, *Export deck (CSV)…*, *Archived cards (N)*, *Delete deck…*). Below it the **columns row**, scrolling sideways when the deck outgrows the window, closed by a dashed "＋ Add column" tile. A **column** is a card list on `--flow-surface-2`: its name, a quiet count, its `⋯` menu (*Rename…*, *Move left*, *Move right*, *Delete…* — deleting archives its cards and the confirmation names the count), the stack of compact cards and a "＋ Add card" row. A new deck starts with three columns — To do · Doing · Done.
+
+**The compact card:** its title (one line, ellipsis) and its tag chip — the session chips' dot + name (§2.2); nothing else is printed on the board. The description and the deadline open in the **detail form** — one dialog for add and edit: title (required), tags (the chips editor with the palette's suggestions), the column (changing it moves the card), due date + time (native inputs), description; *Save* is disabled while the title is blank, an impossible date keeps the form open with one calm line, and *Archive* and the two-step *Delete for good?* live here too. Escape closes the form alone.
+
+**The archived list** (the deck's `⋯` menu): each card with the column it came from, *Restore* (to the bottom of that column, or the deck's first) and the two-step delete.
+
+**Drag and drop.** A press moves nothing until it travels 4 px; past that a ghost follows the pointer with the one shadow the board allows, the original dims, and a 2 px accent line marks the slot the drop would take — between cards for a card (the target column lifts to `--flow-surface`), between columns for a column dragged by its header (never by its buttons). Escape cancels and leaves everything where it was; a release outside every column changes nothing. The keyboard equivalents are the form's column picker and *Move left / Move right*.
+
+**The `⋯` menu:** a small `role="menu"` popup under its button — arrow keys walk it, Escape closes it and returns focus, a click outside closes it, Tab leaves for the next control. Nothing about importing or exporting sits on a page itself.
+
+**Deletion is honest.** *Archive* keeps; *Delete* asks — a dialog for a deck or a column, the two-step button for a card. A deleted deck or card is gone; the JSON backup (§2.7) is the safety net.
 
 ## 3. Micro-interactions
 
