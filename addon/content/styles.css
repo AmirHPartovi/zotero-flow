@@ -644,6 +644,238 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   color: var(--flow-text);
 }
 
+.flow-tag-suggest:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+/* The tag manager page (§2.8): one calm line, then a row per tag — the
+ * color swatch, the name, the usage, rename and delete — and the add row
+ * under a hairline. Every surface reads the same palette, so a change
+ * here is seen everywhere at once. */
+.flow-tags-hint {
+  color: var(--flow-text-3);
+  font:
+    400 12px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+.flow-tags-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 80px;
+}
+
+.flow-tag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  transition: background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-tag-row:hover {
+  background: var(--flow-surface-2);
+}
+
+.flow-tag-swatch {
+  -moz-appearance: none;
+  appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  width: 28px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.flow-tag-swatch::-moz-color-swatch {
+  border: none;
+  border-radius: 999px;
+}
+
+.flow-tag-swatch::-moz-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.flow-tag-swatch:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+.flow-tags-body .flow-tag-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--flow-text);
+  font:
+    500 12.5px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-tag-count {
+  flex: none;
+  color: var(--flow-text-3);
+  font:
+    500 11px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-tag-action {
+  -moz-appearance: none;
+  appearance: none;
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--flow-text-3);
+  font:
+    500 11px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  cursor: default;
+  transition:
+    background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-tag-action:hover {
+  background: var(--flow-border);
+  color: var(--flow-text);
+}
+
+.flow-tag-action-delete:hover {
+  color: var(--flow-danger);
+}
+
+.flow-tag-action:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 1px;
+}
+
+.flow-tag-rename-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  background: var(--flow-surface);
+  color: var(--flow-text);
+  font:
+    400 12.5px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+.flow-tag-rename-input:focus {
+  border-color: var(--flow-text-3);
+  outline: none;
+}
+
+/* The empty list (§2.8): a single calm line. */
+.flow-tags-empty {
+  padding: 24px 0;
+  color: var(--flow-text-3);
+  font:
+    400 12.5px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  text-align: center;
+}
+
+.flow-tags-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--flow-border);
+}
+
+.flow-tags-new {
+  -moz-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--flow-border);
+  border-radius: 999px;
+  background: var(--flow-surface-2);
+  color: var(--flow-text);
+  font:
+    400 13px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+.flow-tags-new::placeholder {
+  color: var(--flow-text-3);
+}
+
+.flow-tags-new:focus {
+  border-color: var(--flow-text-3);
+  outline: none;
+}
+
+.flow-tags-add {
+  -moz-appearance: none;
+  appearance: none;
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--flow-accent-current);
+  color: #ffffff;
+  font:
+    600 12.5px/1 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  cursor: default;
+  transition: opacity 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-tags-add:hover {
+  opacity: 0.88;
+}
+
+.flow-tags-add:focus-visible {
+  outline: 2px solid var(--flow-focus-ring);
+  outline-offset: 2px;
+}
+
 /* Ring block: 120 px ring + centered countdown (§2.2), with today's
    tally as one calm line beneath it (#73). */
 .flow-ring-block {
@@ -2025,6 +2257,9 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
   .flow-mixer-master,
   .flow-hud-ring-progress,
   .flow-hud-exit,
+  .flow-tag-row,
+  .flow-tag-action,
+  .flow-tags-add,
   #titlebar,
   #zotero-title-bar,
   #zotero-context-pane,
@@ -2528,7 +2763,7 @@ toolbarbutton.flow-tb-button[data-flow-commitment="true"] {
 }
 
 /* ------------------------------------------------------------------ */
-/* 7. Zen mode & the focus HUD (FR-14 / #23, UI-UX §2.8)                */
+/* 7. Zen mode & the focus HUD (FR-14 / #23, UI-UX §2.9)                */
 /* ------------------------------------------------------------------ */
 /*
  * One attribute on the document element carries the state. Zotero's
