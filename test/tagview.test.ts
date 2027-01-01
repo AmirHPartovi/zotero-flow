@@ -385,7 +385,9 @@ describe("the tag manager page (FR-9 / §2.8)", function () {
   });
 
   it("rename cancelled at the question renames the palette entry only — the old name stays listed for the sessions that wear it", async function () {
-    const log = scriptedLog({ review: 2 });
+    // The sessions wear "Review" — the palette's own spelling — so the
+    // refused rename leaves that exact name on the list.
+    const log = scriptedLog({ Review: 2 });
     const dialogs = scriptedDialogs({ rename: false });
     const page = mount(log.service, dialogs.dialogs);
     try {
