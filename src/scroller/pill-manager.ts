@@ -564,6 +564,7 @@ export function createWindowScrollUI(
       // #47: the ended → play path creates a controller inside the
       // service; hand it the remembered speed like openPill does.
       pausedByTimer = false; // the shortcut / toolbar is the user's call
+      pill.setCollapsed(false);
       const result = service.toggle(
         forTab,
         getScrollSpeedFor(resolveReaderType(forTab)),

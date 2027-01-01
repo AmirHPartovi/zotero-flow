@@ -265,11 +265,15 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
       created: Array<{ controller: ScrollController }>;
       rects: Map<string, ReaderRect>;
       intervals: { set: number; cleared: number };
+      pill(): HTMLElement | null;
       cleanup(): void;
     } {
       const created: Array<{ controller: ScrollController }> = [];
       const contexts = new Map<string, ReaderScrollContext>();
       const rects = new Map<string, ReaderRect>();
+      const pillDoc = doc.implementation.createHTMLDocument(
+        "scroll pill lifecycle test",
+      );
       const service = new ScrollerService({
         resolveContext: (tabID) => contexts.get(tabID) ?? null,
         onEnded: () => {},
@@ -286,6 +290,9 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
       const intervals = { set: 0, cleared: 0 };
       const counted = new Proxy(win, {
         get(target, property) {
+          if (property === "document") {
+            return pillDoc;
+          }
           if (property === "setInterval") {
             return (...args: Parameters<typeof setInterval>) => {
               intervals.set += 1;
@@ -320,18 +327,16 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
         created,
         rects,
         intervals,
+        pill: () => pillDoc.querySelector(".flow-pill") as HTMLElement | null,
         cleanup: () => {
           ui.destroy();
           service.disposeAll();
-          for (const pill of doc.querySelectorAll(".flow-pill")) {
+          for (const pill of pillDoc.querySelectorAll(".flow-pill")) {
             (pill as HTMLElement).remove();
           }
         },
       };
     }
-
-    const pill = (): HTMLElement | null =>
-      doc.querySelector(".flow-pill") as HTMLElement | null;
 
     beforeEach(function () {
       setPref("scrollPillAutoShow", true);
@@ -355,16 +360,16 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
         h.ui.handleTabEvent("select", ["tab-a"]);
         assert.equal(h.ui.activePillTab(), "tab-a", "the tab is there");
         assert.equal(
-          pill()?.getAttribute("data-flow-pill-state"),
+          h.pill()?.getAttribute("data-flow-pill-state"),
           "idle",
           "idle: nothing runs",
         );
         assert.equal(
-          pill()?.getAttribute("data-flow-pill-collapsed"),
+          h.pill()?.getAttribute("data-flow-pill-collapsed"),
           "true",
           "the edge tab, sunk to the reader's bottom edge",
         );
-        assert.isNotNull(pill()?.querySelector(".flow-pill-edge"));
+        assert.isNotNull(h.pill()?.querySelector(".flow-pill-edge"));
         assert.isNull(h.service.getStatus("tab-a"), "no controller");
         assert.isEmpty(h.created, "no run started");
         assert.equal(
@@ -374,14 +379,14 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
         );
         assert.equal(h.intervals.set, 0, "the idle tab runs no timer (§8)");
         // Play — from the edge tab — raises the island and scrolls.
-        (pill()?.querySelector(".flow-pill-edge") as HTMLElement).click();
+        (h.pill()?.querySelector(".flow-pill-edge") as HTMLElement).click();
         assert.equal(
-          pill()?.getAttribute("data-flow-pill-collapsed"),
+          h.pill()?.getAttribute("data-flow-pill-collapsed"),
           "false",
           "pressing the tab raises the island",
         );
         assert.isFalse(getPref("scrollPillCollapsed"));
-        (pill()?.querySelector(".flow-pill-toggle") as HTMLElement).click();
+        (h.pill()?.querySelector(".flow-pill-toggle") as HTMLElement).click();
         assert.equal(h.service.getStatus("tab-a"), "running", "play scrolls");
         assert.lengthOf(h.created, 1);
         assert.equal(
@@ -389,6 +394,31 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
           1,
           "the run's honesty tick, and only now",
         );
+      } finally {
+        h.cleanup();
+        scroller.remove();
+      }
+    });
+
+    it("activating the collapsed tab expands it before the run starts", function () {
+      const h = countedManager(() => "tab-a");
+      const scroller = scrollContainer();
+      h.contexts.set("tab-a", { container: scroller.container, frame: win });
+      h.rects.set("tab-a", RECT);
+      try {
+        h.ui.handleTabEvent("select", ["tab-a"]);
+        assert.equal(
+          h.pill()?.getAttribute("data-flow-pill-collapsed"),
+          "true",
+          "the auto-mounted tab starts collapsed",
+        );
+        assert.isTrue(h.ui.toggleActive(), "toolbar or shortcut activates it");
+        assert.equal(
+          h.pill()?.getAttribute("data-flow-pill-collapsed"),
+          "false",
+          "activation reveals the run controls",
+        );
+        assert.equal(h.service.getStatus("tab-a"), "running");
       } finally {
         h.cleanup();
         scroller.remove();
@@ -410,16 +440,16 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
         active = "tab-b";
         h.ui.handleTabEvent("select", ["tab-b"]);
         assert.equal(h.ui.activePillTab(), "tab-b", "the tab moved");
-        assert.isNotNull(pill());
+        assert.isNotNull(h.pill());
         active = null; // the library tab
         h.ui.handleTabEvent("select", ["library"]);
         assert.isNull(h.ui.activePillTab(), "a non-reader tab shows no tab");
-        assert.isNull(pill());
+        assert.isNull(h.pill());
         active = "tab-b";
         h.ui.handleTabEvent("select", ["tab-b"]);
         assert.equal(h.ui.activePillTab(), "tab-b");
         h.ui.handleTabEvent("close", ["tab-b"]);
-        assert.isNull(pill(), "closing the reader removes it");
+        assert.isNull(h.pill(), "closing the reader removes it");
       } finally {
         h.cleanup();
         a.remove();
@@ -435,12 +465,12 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
       h.rects.set("tab-a", RECT);
       try {
         h.ui.handleTabEvent("select", ["tab-a"]);
-        assert.isNull(pill(), "today's behaviour stands");
+        assert.isNull(h.pill(), "today's behaviour stands");
         assert.equal(h.intervals.set, 0, "not even a wait");
         h.ui.autoMountActive();
-        assert.isNull(pill());
+        assert.isNull(h.pill());
         assert.isTrue(h.ui.toggleActive(), "the shortcut still opens it");
-        assert.isNotNull(pill());
+        assert.isNotNull(h.pill());
         assert.equal(h.service.getStatus("tab-a"), "running");
       } finally {
         h.cleanup();
@@ -454,18 +484,18 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
       h.rects.set("tab-a", RECT);
       try {
         h.ui.handleTabEvent("select", ["tab-a"]);
-        assert.isNull(pill(), "no container yet — nothing shown");
+        assert.isNull(h.pill(), "no container yet — nothing shown");
         assert.equal(h.intervals.set, 1, "one bounded wait");
         // The document finishes loading inside the budget.
         await sleep(40);
         h.contexts.set("tab-a", { container: scroller.container, frame: win });
         await waitFor(
-          () => pill() !== null,
+          () => h.pill() !== null,
           "the tab to appear once the container exists",
           1_000,
         );
         assert.equal(
-          pill()?.getAttribute("data-flow-pill-state"),
+          h.pill()?.getAttribute("data-flow-pill-state"),
           "idle",
           "present, and still nothing runs",
         );
@@ -483,7 +513,10 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
       try {
         late.ui.handleTabEvent("select", ["tab-b"]);
         await sleep(300);
-        assert.isNull(pill(), "no tab for a reader with nothing to scroll");
+        assert.isNull(
+          late.pill(),
+          "no tab for a reader with nothing to scroll",
+        );
         assert.equal(late.intervals.cleared, 1, "the wait ended by itself");
       } finally {
         late.cleanup();
@@ -497,11 +530,11 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
       h.rects.set("tab-a", RECT);
       try {
         h.ui.handleTabEvent("select", ["tab-a"]);
-        assert.equal(pill()?.style.left, `${RECT.left}px`);
+        assert.equal(h.pill()?.style.left, `${RECT.left}px`);
         h.rects.set("tab-a", { ...RECT, left: 250, width: 500 });
         win.dispatchEvent(new win.Event("resize"));
-        assert.equal(pill()?.style.left, "250px", "docked to the new rect");
-        assert.equal(pill()?.style.width, "500px");
+        assert.equal(h.pill()?.style.left, "250px", "docked to the new rect");
+        assert.equal(h.pill()?.style.width, "500px");
         assert.equal(h.intervals.set, 0, "still no timer");
       } finally {
         h.cleanup();
@@ -524,11 +557,11 @@ describe("scroll speed memory & tab lifecycle (#47, #46)", function () {
         active = "tab-a";
         h.ui.handleTabEvent("select", ["tab-a"]);
         assert.equal(
-          pill()?.getAttribute("data-flow-pill-state"),
+          h.pill()?.getAttribute("data-flow-pill-state"),
           "paused",
           "the tab shows the run the reader still has",
         );
-        (pill()?.querySelector(".flow-pill-toggle") as HTMLElement).click();
+        (h.pill()?.querySelector(".flow-pill-toggle") as HTMLElement).click();
         assert.equal(h.service.getStatus("tab-a"), "running");
       } finally {
         h.cleanup();
