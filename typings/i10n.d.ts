@@ -44,6 +44,9 @@ export type FluentMessageId =
   | 'goal-progress-minutes'
   | 'goal-progress-sessions'
   | 'goal-streak'
+  | 'hud-exit'
+  | 'hud-exit-hint'
+  | 'hud-paused'
   | 'interval-focus'
   | 'interval-long-break'
   | 'interval-short-break'
@@ -164,6 +167,7 @@ export type FluentMessageId =
   | 'prefpane-shortcut-scroll'
   | 'prefpane-shortcut-skip'
   | 'prefpane-shortcut-start-pause'
+  | 'prefpane-shortcut-zen'
   | 'prefpane-shortcuts-hint'
   | 'prefpane-system-notifications'
   | 'prefpane-tag-add'
@@ -305,4 +309,9 @@ export type FluentMessageId =
   | 'toast-title-focus-end'
   | 'today-caption'
   | 'today-count-aria'
-  | 'toolbar-tooltip';
+  | 'toolbar-tooltip'
+  | 'zen-hint-no-reader'
+  | 'zen-hint-title'
+  | 'zen-toggle'
+  | 'zen-toggle-hint'
+  | 'zen-toggle-hint-no-key';
