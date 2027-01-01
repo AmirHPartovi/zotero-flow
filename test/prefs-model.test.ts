@@ -38,6 +38,7 @@ const PREFS_MODEL: Record<string, string | number | boolean> = {
   shortcutSkip: "accel shift N",
   shortcutPopover: "accel shift D",
   shortcutScroll: "accel alt S",
+  shortcutZen: "accel alt Z",
   commitmentMode: false,
   tagColors:
     '{"Reading":"#FF5A36","Writing":"#7C6BFF","Review":"#2FB8A8","Admin":"#F5A623"}',

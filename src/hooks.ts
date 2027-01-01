@@ -9,6 +9,7 @@ import {
   unregisterShortcuts,
 } from "./ui/shortcuts";
 import {
+  closePopoverForWindow,
   registerTimerUI,
   unregisterAllTimerUI,
   unregisterTimerUI,
@@ -52,6 +53,12 @@ import {
   unregisterTodoPanel,
 } from "./ui/todo-panel";
 import { showFlowToast } from "./ui/toast";
+import {
+  registerZenUI,
+  unregisterAllZenUI,
+  unregisterZenUI,
+  zenHost,
+} from "./ui/zen";
 import { getPref } from "./store/prefs";
 import { config } from "../package.json";
 
@@ -153,6 +160,9 @@ async function onStartup() {
   // for the console and the live suite; the windows register below.
   addon.api.stats = statsPanelHost;
 
+  // Zen mode (FR-14 / #23): the dimmed chrome and the focus HUD, per
+  // window; the windows register below.
+  addon.api.zen = zenHost;
   // The To-Do window (FR-17 / #87): its per-window host, exposed for
   // the console and the live suite; the windows register below.
   addon.api.todo = todoPanelHost;
@@ -179,6 +189,10 @@ function onMainWindowLoad(win: _ZoteroTypes.MainWindow): void {
   registerFocusWatch(win);
   // FR-10 / #16: the reader scroll pill + its Alt+arrow keys.
   registerScrollUI(win);
+  // FR-14 / #23: zen mode + the focus HUD. Entering zen closes this
+  // window's popover — the HUD is the timer surface in zen (the chip's
+  // own toggle closes it itself).
+  registerZenUI(win, { onEntered: () => closePopoverForWindow(win) });
   // FR-12 / #20: the statistics dashboard overlay + its Tools-menu item.
   registerStatsPanel(win);
   // FR-17 / #87: the To-Do window overlay (the popover's To-Do button).
@@ -190,6 +204,7 @@ function onMainWindowUnload(win: Window): void {
   unregisterTimerUI(win);
   unregisterFocusWatch(win);
   unregisterScrollUI(win);
+  unregisterZenUI(win);
   unregisterStatsPanel(win);
   unregisterTodoPanel(win);
 }
@@ -247,6 +262,8 @@ function onShutdown(): void {
   unregisterReaderToolbarButton();
   unregisterAllStatsPanels();
   addon.api.stats = undefined;
+  unregisterAllZenUI();
+  addon.api.zen = undefined;
   unregisterAllTodoPanels();
   addon.api.todo = undefined;
   addon.api.decks?.dispose();

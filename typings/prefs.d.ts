@@ -31,6 +31,7 @@ declare namespace _ZoteroTypes {
       "shortcutSkip": string;
       "shortcutPopover": string;
       "shortcutScroll": string;
+      "shortcutZen": string;
       "commitmentMode": boolean;
       "tagColors": string;
       "goalMode": string;

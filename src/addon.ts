@@ -7,6 +7,7 @@ import type { ScrollerService } from "./scroller/scroller-service";
 import type { Autopilot } from "./scroller/autopilot";
 import type { Notifier } from "./ui/notifications";
 import type { StatsPanelHost } from "./ui/stats-panel";
+import type { ZenHost } from "./ui/zen";
 import type { TodoPanelHost } from "./ui/todo-panel";
 import type { DeckStore } from "./todo/deck-store";
 import { createZToolkit } from "./utils/ztoolkit";
@@ -41,6 +42,8 @@ class Addon {
     autopilot?: Autopilot;
     /** The statistics dashboard's window host (FR-12 / #20). */
     stats?: StatsPanelHost;
+    /** Zen mode — the dimmed chrome and the focus HUD (FR-14 / #23). */
+    zen?: ZenHost;
     /** The To-Do decks' store — the folder behind one write tail (FR-17 / #86). */
     decks?: DeckStore;
     /** The To-Do window's per-window host (FR-17 / #87). */

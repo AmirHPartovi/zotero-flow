@@ -123,6 +123,17 @@ export function unregisterTimerUI(win: Window): void {
 }
 
 /**
+ * Close the timer popover of a window if it is open — zen mode's
+ * entrance (FR-14 / #23) makes the popover give way to the HUD.
+ */
+export function closePopoverForWindow(win: Window): void {
+  const ui = _windows.get(win);
+  if (ui?.popover.isOpen()) {
+    ui.popover.close();
+  }
+}
+
+/**
  * Toggle the timer popover of a window, anchored at its chip — the
  * popover shortcut's action (#9). No-op when the window has no timer
  * UI (engine missing at registration time).
