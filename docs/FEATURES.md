@@ -127,7 +127,7 @@ Full specification in [AUTO-SCROLL.md](AUTO-SCROLL.md). Summary:
 - **A run ends with the focus interval** (always on): when a running focus interval completes, is reset or is paused, every live run pauses; the pill names the timer, and one key restarts the run
 - **Reading autopilot** (optional, default off): a running focus interval also starts or resumes scrolling the active reader of every window, and the next focus interval resumes it again — the reader breathes with the pomodoro cycle
 - The follow rides the tab events too (#72): selecting another reader during a running focus interval starts it scrolling at once; a reader still loading is retried for a few seconds instead of being written off
-- One toggle in the popover and in preferences; a status line in the pill shows "autopilot · following the timer"; when the toggle cannot act yet it says why in a calm toast — "Autopilot starts with your next focus session" or "Open a document to auto-scroll" (#72)
+- One toggle in the popover and in preferences; a status line in the pill shows "autopilot · following timer"; when the toggle cannot act yet it says why in a calm toast — "Autopilot starts with your next focus session" or "Open a document to auto-scroll" (#72)
 
 **Acceptance:** with autopilot ON, scrolling pauses within 1 s of a break starting and resumes with the next focus interval.
 
