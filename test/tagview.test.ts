@@ -384,7 +384,7 @@ describe("the tag manager page (FR-9 / §2.8)", function () {
     }
   });
 
-  it("rename cancelled at the question renames the tag only", async function () {
+  it("rename cancelled at the question renames the palette entry only — the old name stays listed for the sessions that wear it", async function () {
     const log = scriptedLog({ review: 2 });
     const dialogs = scriptedDialogs({ rename: false });
     const page = mount(log.service, dialogs.dialogs);
@@ -394,6 +394,16 @@ describe("the tag manager page (FR-9 / §2.8)", function () {
       await settle();
       await settle();
       assert.include(page.rows(), "Proofreading");
+      assert.equal(
+        page.count("Proofreading"),
+        getString("tags-unused"),
+        "the new name is the palette's, worn by nothing yet",
+      );
+      assert.equal(
+        page.count("Review"),
+        getString("tags-count", { args: { count: 2 } }),
+        "the sessions still carry the old name — a worn tag is global, so it stays listed for them",
+      );
       assert.deepEqual(log.calls, [], "the log is untouched");
       assert.deepEqual(dialogs.notices, [
         getString("tags-renamed", { args: { name: "Proofreading" } }),
@@ -428,9 +438,10 @@ describe("the tag manager page (FR-9 / §2.8)", function () {
     }
   });
 
-  it("a log-only tag's rename keeps its color by joining the palette", async function () {
+  it("a log-only tag's rename keeps its color by joining the palette; a confirmed rename carries the log", async function () {
     const log = scriptedLog({ "Deep Work": 1 });
-    const page = mount(log.service, scriptedDialogs().dialogs);
+    const dialogs = scriptedDialogs({ rename: true });
+    const page = mount(log.service, dialogs.dialogs);
     try {
       await page.ui.sync();
       const before = colorForTag("Deep Work", DEFAULT_TAG_COLORS);
@@ -449,12 +460,44 @@ describe("the tag manager page (FR-9 / §2.8)", function () {
         before,
         "the color every surface showed survives the rename",
       );
+      assert.deepEqual(dialogs.prompts, [
+        "confirm-rename:Deep Work>Deep Study:1",
+      ]);
+      assert.deepEqual(log.calls, ["rename:Deep Work>Deep Study"]);
     } finally {
       await page.close();
     }
   });
 
-  it("delete asks before touching the log; either way the tag leaves the list", async function () {
+  it("a refused rename of a log-only tag leaves both names listed, each with its own role", async function () {
+    const log = scriptedLog({ "Deep Work": 1 });
+    const dialogs = scriptedDialogs({ rename: false });
+    const page = mount(log.service, dialogs.dialogs);
+    try {
+      await page.ui.sync();
+      renameTo(page.ui, "Deep Work", "Deep Study");
+      await settle();
+      await settle();
+      assert.deepEqual(page.rows(), [
+        "Admin",
+        "Deep Study",
+        "Deep Work",
+        "Reading",
+        "Review",
+        "Writing",
+      ]);
+      assert.equal(page.count("Deep Study"), getString("tags-unused"));
+      assert.equal(
+        page.count("Deep Work"),
+        getString("tags-count", { args: { count: 1 } }),
+      );
+      assert.deepEqual(log.calls, [], "the log is untouched");
+    } finally {
+      await page.close();
+    }
+  });
+
+  it("delete asks before touching the log: confirmed, the tag leaves everywhere; refused, it stays whole", async function () {
     const log = scriptedLog({ admin: 4 });
     const dialogs = scriptedDialogs({ remove: true });
     const page = mount(log.service, dialogs.dialogs);
@@ -491,11 +534,27 @@ describe("the tag manager page (FR-9 / §2.8)", function () {
       ).click();
       await settle();
       await settle();
-      assert.deepEqual(again.rows(), ["Reading", "Review", "Writing"]);
+      // A worn tag is global — there is no "delete the tag only": it
+      // would be back on the list at once, under a notice that claimed
+      // it was deleted. A refusal keeps the tag, its color and the
+      // sessions exactly as they were.
+      assert.deepEqual(again.rows(), ["Admin", "Reading", "Review", "Writing"]);
+      assert.equal(
+        again.count("Admin"),
+        getString("tags-count", { args: { count: 4 } }),
+      );
+      assert.equal(
+        readTagColors().Admin,
+        DEFAULT_TAG_COLORS.Admin,
+        "the palette entry stays",
+      );
       assert.deepEqual(kept.calls, [], "cancel keeps the sessions as they are");
-      assert.deepEqual(keptDialogs.notices, [
-        getString("tags-deleted", { args: { name: "Admin", count: 0 } }),
-      ]);
+      assert.deepEqual(keptDialogs.prompts, ["confirm-remove:Admin:4"]);
+      assert.deepEqual(
+        keptDialogs.notices,
+        [],
+        "nothing happened, nothing is claimed",
+      );
     } finally {
       await again.close();
     }

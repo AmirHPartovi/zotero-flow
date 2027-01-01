@@ -68,8 +68,12 @@ describe("the pane's Session tags section — the door into the tag manager (FR-
     try {
       const button = host.querySelector('[data-flow-tag-action="manage"]');
       assert.isOk(button, "the door is there");
+      // The built markup's Fluent ids carry the addon prefix
+      // (`zoteroflow-…`), exactly as the pane suite reads them.
       assert.isNotNull(
-        host.querySelector('[data-l10n-id="prefpane-tags-hint"]'),
+        host.querySelector(
+          `[data-l10n-id="${config.addonRef}-prefpane-tags-hint"]`,
+        ),
         "the hint explains where tags are managed",
       );
       assert.isNull(
@@ -102,7 +106,12 @@ describe("the pane's Session tags section — the door into the tag manager (FR-
         button.getAttribute("label"),
         getString("prefpane-tag-manage"),
       );
-      button.click();
+      // The pane's buttons are XUL elements: the suite drives them the
+      // way it drives every pane control — their `command` event, which
+      // is what a real click fires and what the binder listens to.
+      (button as unknown as EventTarget).dispatchEvent(
+        new win.Event("command"),
+      );
       assert.equal(opened, 1, "one binding, one call");
     } finally {
       host.remove();
