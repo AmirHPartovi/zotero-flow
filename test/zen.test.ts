@@ -142,7 +142,7 @@ describe("zen mode & the focus HUD (FR-14 / #23)", function () {
   // The HUD on scratch DOM
   // ------------------------------------------------------------------
 
-  describe("the focus HUD (§2.8)", function () {
+  describe("the focus HUD (§2.9)", function () {
     let clock: ManualClock;
     let timer: PomodoroTimer;
     let host: HTMLElement;
