@@ -46,6 +46,9 @@ pref("shortcutSkip", "accel shift N");
 pref("shortcutPopover", "accel shift D");
 // Auto-scroll toggle (#16 / FR-10, AUTO-SCROLL §2.1: Ctrl/Cmd+Alt+S).
 pref("shortcutScroll", "accel alt S");
+// Zen mode toggle (#23 / FR-14: Ctrl/Cmd+Alt+Z — the reader-scoped
+// pair of the auto-scroll key).
+pref("shortcutZen", "accel alt Z");
 
 // --- Behavior ---------------------------------------------------------
 pref("commitmentMode", false);

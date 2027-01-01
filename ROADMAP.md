@@ -123,7 +123,7 @@ This document is the implementation plan for **Zotero Flow**. Work is organized 
 **Goal:** ship it.
 
 **Scope**
-- [ ] Zen reading mode: dim chrome, mini focus HUD in the reader corner
+- [x] Zen reading mode: dim chrome, mini focus HUD in the reader corner — landed (#23): the popover's "Zen mode" chip (beside the reading autopilot) or the `Ctrl/⌘+Alt+Z` shortcut dims Zotero's chrome rows in place — no reflow, hover peeks, a press leaves — while the reader keeps its own toolbar and sidebar; the HUD floats at the top corner of the reading area (a mini ring that is the start / pause / resume button, the 28 px countdown, the phase and the cycle dots, an ×), and Escape, the shortcut, the ×, a chrome press or leaving the reader tab always restores everything. Verified on a live reader by `test/zen.test.ts`
 - [ ] Theme accents (5 presets) + full light/dark following Zotero's theme
 - [ ] Accessibility pass: reduced motion, high-contrast, larger text, full keyboard navigation, RTL mirroring for fa-IR
 - [ ] Localization: en-US (default), fa-IR (bundled), Fluent-based community framework

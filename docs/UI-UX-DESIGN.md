@@ -64,7 +64,7 @@ Anchored to the chip, 340 px wide, ~460 px tall (see wireframe). Anatomy top→b
 3. **Progress ring**: 120 px, 8 px stroke; track `--flow-border`; arc in the state accent; countdown centered (40 px tabular); label under the time ("focus · 3 of 4"). **Beneath the ring** (#73): today's tally — one centered, calm line with the day's completed focus sessions in the state accent (16 px / 700 tabular), a small uppercase "today" caption and the day's focus time in the dashboard's format (`45m`, `1h 20m`), separated by a quiet middot. The count is the line's only accent-carrying piece — the eye lands on it and nowhere else
 4. **Session dots**: cycle-length dots, 8 px, 18 px apart; completed = filled accent; current = pulsing outline; future = border only
 5. Controls: skip (18 px) · **pause/play (48 px, filled accent, white glyph)** · stop (18 px, hidden during commitment — replaced by the dimmed "End session early" hold button, which lights up on hover/focus and completes only a 3-second press-and-hold). The lock is engaged **per focus interval** (#71): switching commitment mode off mid-interval shows the open lock on the header but leaves the engaged lock in place until the interval ends — the hold stays the only early exit, exactly as if the pref had stayed on; switching it on during an unlocked focus interval locks that interval at once; on a break or while idle the pref simply applies from the next focus interval
-6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link — the streak label and goal bar landed (#11, refreshed on open and interval ends; the statistics link is P4)
+6. Footer: streak ("12-day streak") + daily-goal bar (e.g., 6/8, 4 px bar) + statistics link — the streak label and goal bar landed (#11, refreshed on open and interval ends; the statistics link is P4). Beneath the goal line, the **reading modes** (FR-11 / FR-14): two chips side by side — "Reading autopilot" and "Zen mode" — each `aria-pressed` with its state, so with the soundscape strip right below them the three "deep reading" toggles sit together
 7. Soundscape strip: 4 mini-toggle icons (rain, café, fire, noise), then a hairline and a wider step before the **metronome** and **mute-all** toggles (#69) + mixer chevron — the hairline parts the mix from the engine pair, so the icons' different jobs read at a glance. The metronome wears the palette's green while its pref is on, and a soft green tint while it really ticks (a running focus interval); mute-all swaps its glyph to the struck-through speaker and dims every other strip toggle, so silence is legible without sound
 
 Keyboard: `Space` pause/resume · `→` skip (inert while the commitment lock is on — item 5) · `Esc` close. Focus trap inside the popover.
@@ -146,16 +146,25 @@ Every write goes through the palette (`tagColors`), so the chips, the log view a
 - Goal met: the daily-goal bar fills and the streak counter ticks up with a 300 ms count-up
 - Broken session (commitment exit): the 3-second hold completes → quiet, no red flash — a subdued "Session ended early · 14 min logged" toast; the hold's danger-tinted pressure sweep is decoration only (frozen under reduced motion — the timer alone decides), and the hold is cancellable by any early release
 - Autopilot toggle: pill status line fades in; break start gently glides the page to a stop (200 ms ease-out)
+- Zen mode: the chrome rows fade to 20 % over 220 ms and the HUD raises 8 px into place; leaving fades them back over the same 220 ms — reduced motion makes every step instant
 
 ## 4. RTL (fa-IR)
 
-Mirrored: popover paddings, task row icon side, stats tables, pill element order, goal bar fill direction. Not mirrored: numerals, ring rotation (stays clockwise), keyboard arrow semantics.
+Mirrored: popover paddings, task row icon side, stats tables, pill element order, goal bar fill direction, the HUD's corner (top-left in RTL). Not mirrored: numerals, ring rotation (stays clockwise), keyboard arrow semantics.
 
 ## 5. Accessibility checklist
 
 - [ ] All interactive elements reachable by `Tab` with a visible 2 px accent focus ring (40 % opacity)
-- [ ] ARIA roles on chip (button), popover (dialog), pill (toolbar) with live-region countdown announcements at 5-min marks (polite)
+- [ ] ARIA roles on chip (button), popover (dialog), pill (toolbar), the focus HUD (a labelled group whose ring and × carry their own labels) with live-region countdown announcements at 5-min marks (polite)
 - [ ] Color contrast ≥ 4.5:1 for text in both themes and in high-contrast variant
 - [ ] Meaning never encoded by color alone (tag names always visible next to chart colors; dots have tooltips)
 - [ ] Reduced-motion honored; text scale to 200 % without clipping (popover max-height with internal scroll)
 - [ ] Full keyboard flow: start session → control → close stats, without touching the mouse
+
+## 6. Zen mode & the focus HUD
+
+**Zen mode** (FR-14 / #23) is Flow's distraction-free timer, reader edition. It is entered from the popover's "Zen mode" chip or the `Ctrl/⌘+Alt+Z` shortcut (recordable in the pane), and it needs a reader — without one the toggle says so in a calm toast. One attribute on the window's document element carries the state; Zotero's chrome rows — the menubar/titlebar, the tab strip with its toolbar, the context pane — dim to 20 % in place (a 220 ms fade, instant under reduced motion). Nothing reflows: the page stays exactly where it was. The dimmed rows keep their pointer events, hover brings a row back to full opacity (the peek), and a press on it leaves zen. The reader keeps its own toolbar and sidebar — zoom, select and annotate mid-zen — and so do the auto-scroll island and the popover.
+
+**The HUD** floats at the top corner of the reading area (16 px in), below the reader's own toolbar and beside its sidebar, never over either: a frosted card (`--flow-bg` at 88 %, a 12 px backdrop blur, radius 16) holding, on one line, the **mini ring** (36 px, 4 px stroke, the state accent — and the one control: start / pause / resume, its glyph and label following the engine), the **28 px countdown** (§1.2's compact size, tabular) and a quiet **×** (zen's own exit); beneath them a centered caption row names the phase in words ("FOCUS", "SHORT BREAK", "READY TO FOCUS" while idle — and "· PAUSED" while paused) beside the cycle dots at 6 px. Paused, the ring and the time recede to half opacity like the chip (§2.1). The card raises 8 px into place (220 ms; none under reduced motion) and never fades with idleness — a timer is steady. While the popover is open it is the timer surface and the HUD waits beneath it. In RTL the corner mirrors to the top-left.
+
+**Leaving** is always one gesture away — never a trap (FR-5's principle): `Esc` (unless the reader or the popover consumed it — closing a find bar is the reader's own Escape), the shortcut, the HUD's ×, a press on the dimmed chrome, or leaving the reader tab; selecting another reader keeps zen and moves the HUD.

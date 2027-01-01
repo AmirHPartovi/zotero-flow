@@ -10,6 +10,7 @@ import {
 import { toggleScrollForWindow } from "../scroller/pill-manager";
 import { findKeyConflict, SHORTCUT_KEYSET_ID } from "./shortcut-helpers";
 import { togglePopoverForWindow } from "./toolbar";
+import { toggleZenForWindow } from "./zen";
 
 /**
  * Global keyboard shortcuts (#9 / FR-2): start / pause / resume, skip
@@ -38,6 +39,11 @@ export interface WindowShortcutsOptions {
    * can drive the keyset without a scroll UI.
    */
   onScrollToggle?: (win: _ZoteroTypes.MainWindow) => void;
+  /**
+   * Toggle zen mode for this window (FR-14 / #23 — the `shortcutZen`
+   * key). Optional for the same reason.
+   */
+  onZenToggle?: (win: _ZoteroTypes.MainWindow) => void;
   /** Keyset id (default: the production id; tests use their own). */
   keysetId?: string;
 }
@@ -52,7 +58,7 @@ export interface WindowShortcuts {
 export function createWindowShortcuts(
   options: WindowShortcutsOptions,
 ): WindowShortcuts | null {
-  const { win, timer, onPopover, onScrollToggle } = options;
+  const { win, timer, onPopover, onScrollToggle, onZenToggle } = options;
   const keysetId = options.keysetId ?? SHORTCUT_KEYSET_ID;
   const doc = win.document;
   const createXULElement = (
@@ -92,6 +98,11 @@ export function createWindowShortcuts(
       // The scroll toggle is reader-scoped — the pill manager resolves
       // this window's active reader tab and stays quiet elsewhere.
       onScrollToggle?.(win);
+    },
+    shortcutZen: () => {
+      // Zen is reader-scoped too (FR-14): the window's zen UI says so
+      // in a toast when no reader is selected.
+      onZenToggle?.(win);
     },
   };
 
@@ -174,6 +185,7 @@ export function registerShortcuts(win: _ZoteroTypes.MainWindow): void {
     timer,
     onPopover: togglePopoverForWindow,
     onScrollToggle: toggleScrollForWindow,
+    onZenToggle: toggleZenForWindow,
   });
   if (shortcuts) {
     _windows.set(win, shortcuts);

@@ -201,6 +201,17 @@ autopilot-hint-title = Reading autopilot
 autopilot-hint-not-focusing = Autopilot starts with your next focus session
 autopilot-hint-no-reader = Open a document to auto-scroll
 
+# Zen mode & the focus HUD (FR-14 / #23) — the popover's toggle, the calm
+# toast when no reader is open, and the HUD's own exit
+zen-toggle = Zen mode
+zen-toggle-hint = Dim the Zotero chrome — Esc or { $key } leaves
+zen-toggle-hint-no-key = Dim the Zotero chrome — Esc leaves
+zen-hint-title = Zen mode
+zen-hint-no-reader = Open a document to enter zen mode
+hud-exit = Exit zen mode
+hud-exit-hint = Exit zen mode (Esc)
+hud-paused = paused
+
 # Statistics dashboard (FR-12 / #20) — the range control, the KPI cards,
 # the tag-colored chart and the empty states
 stats-title = Statistics

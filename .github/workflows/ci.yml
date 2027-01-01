@@ -3,12 +3,16 @@ name: CI
 # Issue #2 — lint → typecheck → unit tests → build XPI on every push/PR,
 # plus a privacy guard and a live smoke-install matrix (Zotero 7 + latest
 # stable) that runs the test suite inside a real Zotero instance.
+#
+# Issue #53 — the workflow is also callable: release.yml runs it as the
+# gate on the tagged commit, so a tag on a red commit cannot publish.
 
 on:
   push:
     branches:
       - main
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -63,6 +67,10 @@ jobs:
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
       # `npm run build` runs the esbuild bundle AND `tsc --noEmit`.
       - run: npm run build
+      # Issue #53 — the test suites are typechecked too, against a
+      # ratchet: the error count in test/.typecheck-baseline is the
+      # ceiling; it may fall freely, never rise.
+      - run: npm run typecheck:tests
       - name: Upload XPI artifact
         uses: actions/upload-artifact@v4
         with:
@@ -79,14 +87,20 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - name: Fail if src/ uses network APIs
+      - name: Fail if the shipped code uses network APIs
         run: |
           set -euo pipefail
-          if grep -rEn '\bfetch[[:space:]]*\(|XMLHttpRequest|\bWebSocket\b' src/; then
-            echo "::error::Zero-network policy violated (FR-16): src/ must not use fetch(), XMLHttpRequest or WebSocket"
+          # Issue #53 — widened: the classic trio plus EventSource,
+          # sendBeacon, Zotero.HTTP, NetUtil, GlobalFetch and bracket
+          # access to the global fetch (globalThis["fetch"]) — scanned
+          # wherever shipped code runs, the bootstrapped addon's own
+          # scripts included, not just src/.
+          PATTERN="\bfetch[[:space:]]*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b|\bZotero[.]HTTP\b|\bNetUtil\b|\bGlobalFetch\b|\[[[:space:]]*[\"']fetch[\"'][[:space:]]*\]"
+          if grep -rEn "$PATTERN" src/ addon/prefs.js addon/bootstrap.js; then
+            echo "::error::Zero-network policy violated (FR-16): no fetch(), XMLHttpRequest, WebSocket, EventSource, sendBeacon, Zotero.HTTP, NetUtil or bracket-accessed fetch in src/, addon/prefs.js or addon/bootstrap.js"
             exit 1
           fi
-          echo "Privacy guard passed: no network APIs in src/."
+          echo "Privacy guard passed: no network APIs in the shipped code."
 
   smoke:
     # Install the freshly built plugin in a live Zotero and run the test
@@ -145,25 +159,49 @@ jobs:
           fi
           echo "Zotero binary: ${BIN}"
           echo "ZOTERO_BIN_PATH=${BIN}" >> "$GITHUB_ENV"
+      - name: Tie the manifest's Zotero cap to this leg (issue #53)
+        # The latest leg must test a Zotero the plugin actually installs
+        # on: the day the newest stable outruns strict_max_version, CI
+        # asks for the bump instead of silently testing past the cap.
+        if: matrix.channel == 'latest'
+        run: |
+          set -euo pipefail
+          MANIFEST_MAJOR="$(node -p "parseInt(require('./addon/manifest.json').applications.zotero.strict_max_version, 10)")"
+          ZOTERO_VERSION="$(grep -m1 '^Version=' Zotero_linux-x86_64/app/application.ini | cut -d= -f2-)"
+          ZOTERO_MAJOR="${ZOTERO_VERSION%%.*}"
+          echo "this leg runs Zotero ${ZOTERO_VERSION}; the manifest caps at ${MANIFEST_MAJOR}.*"
+          if [ "$ZOTERO_MAJOR" -gt "$MANIFEST_MAJOR" ]; then
+            echo "::error::The latest stable Zotero is now ${ZOTERO_MAJOR} (${ZOTERO_VERSION}), but addon/manifest.json still caps strict_max_version at ${MANIFEST_MAJOR}.*"
+            echo "::error::Bump strict_max_version (and the compatibility notes in ARCHITECTURE §5 / ROADMAP), then let CI go green again."
+            exit 1
+          fi
       - name: Run tests inside Zotero
         env:
           ZOTERO_PLUGIN_ZOTERO_BIN_PATH: ${{ env.ZOTERO_BIN_PATH }}
-        # One automatic retry, loudly annotated: launching a GUI Zotero
-        # on a shared runner can fail transiently (Xvfb races, runner
-        # image churn) without the code being wrong — the flake class
-        # observed on the "Latest stable" leg during PR #40. Both
-        # attempts stay in the log; a twice-failing run still fails.
+        # Issue #53 — one retry, and only when Zotero itself never came
+        # up ("Unable to connect to Zotero": the Xvfb/GUI-startup flake
+        # class observed on the "Latest stable" leg during PR #40). A
+        # run whose assertions failed stays red — no retry can mask it.
         run: |
-          if npm test; then
+          set +e
+          npm test > test-output.log 2>&1
+          rc=$?
+          cat test-output.log
+          if [ "$rc" -eq 0 ]; then
             exit 0
           fi
-          echo "::warning::The suite failed inside Zotero — retrying once (transient GUI-startup flake on shared runners)"
-          sleep 10
-          npm test
+          if grep -q "Unable to connect to Zotero" test-output.log; then
+            echo "::warning::Zotero never came up on the first attempt — retrying once (transient GUI-startup flake on shared runners)"
+            sleep 10
+            npm test
+            exit $?
+          fi
+          echo "::error::The suite failed inside Zotero (failing tests) — not retried"
+          exit "$rc"
       - name: Upload Zotero logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: smoke-logs-${{ matrix.channel }}
-          path: logs/
+          path: .scaffold/logs/
           if-no-files-found: ignore
