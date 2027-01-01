@@ -60,9 +60,9 @@ zotero-flow/
 │   ├── ui/
 │   │   ├── toolbar.ts        # countdown chip (FR-2) + per-window registration
 │   │   ├── popover.ts        # timer popover (FR-2) and its pages (FR-4, FR-8, FR-9)
-│   │   ├── tagview.ts        # the tag manager page — the global tag list (FR-9 / §2.8)
 │   │   ├── mixer.ts          # soundscape strip + mixer view (FR-4 / #8)
 │   │   ├── logview.ts        # session log view (FR-8 / #13)
+│   │   ├── tagview.ts        # the tag manager page — the global tag list (FR-9 / §2.8)
 │   │   ├── stats-view.ts     # the statistics dashboard view (FR-12 / #20)
 │   │   ├── stats-panel.ts    # per-window dashboard overlay + Tools-menu item (FR-12 / #20)
 │   │   ├── title-countdown.ts # optional window-title countdown (FR-2)
