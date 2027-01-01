@@ -12,7 +12,7 @@ import { createFocusHud, type FocusHud } from "./hud";
 import { showFlowToast } from "./toast";
 
 /**
- * Zen mode (FR-14 / #23, UI-UX-DESIGN §2.8) — Flow's distraction-free
+ * Zen mode (FR-14 / #23, UI-UX-DESIGN §2.9) — Flow's distraction-free
  * timer, reader edition: the Zotero chrome recedes while the document
  * stays exactly where it is, and the focus HUD (`hud.ts`) floats in the
  * corner of the reading area.
