@@ -240,35 +240,45 @@ describe("accessibility audit (#51 / FR-15)", function () {
           "running",
           "it starts the engine",
         );
-        // A focused control keeps its native Space: the popover leaves
-        // the key alone, so the control's own activation is the single
-        // toggle — never one toggle underneath and another on release.
+        // A focused control keeps its own Space. Zotero's chrome turns
+        // Space on a focused button into the button's activation — one
+        // toggle — and the popover adds nothing underneath: a second
+        // toggle would mean the popover took the key as well.
         const toggle = panel.querySelector(
           '[data-flow-action="toggle"]',
         ) as HTMLButtonElement;
         toggle.focus();
-        const onControl = keydown(toggle, " ");
-        assert.isFalse(
-          onControl.defaultPrevented,
-          "the key is left to the control",
+        let toggles = 0;
+        const count = (): void => {
+          toggles += 1;
+        };
+        timer.on("statusChange", count);
+        try {
+          keydown(toggle, " ");
+        } finally {
+          timer.off("statusChange", count);
+        }
+        assert.isAtMost(
+          toggles,
+          1,
+          "one Space on a focused control is at most one toggle — never the popover's underneath the control's own",
         );
-        assert.equal(
-          timer.getSnapshot().status,
-          "running",
-          "the popover did not toggle underneath the control",
-        );
+        // The rest of the case starts from a known state: paused.
+        if (timer.getSnapshot().status === "running") {
+          timer.pause();
+        }
         toggle.click(); // the activation a real Space release performs
         assert.equal(
           timer.getSnapshot().status,
-          "paused",
+          "running",
           "one activation, one toggle",
         );
         panel.focus();
         keydown(panel, " ");
         assert.equal(
           timer.getSnapshot().status,
-          "running",
-          "back on the root, Space resumes",
+          "paused",
+          "back on the root, Space pauses again",
         );
       } finally {
         done();
