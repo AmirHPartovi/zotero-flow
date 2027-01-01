@@ -104,8 +104,8 @@ This is the complete specification for Zotero Flow. Requirements are numbered **
 **Flow parity:** tags to organize sessions; color-coded bars in the statistics chart.
 
 - Tags per session with a color dot each (default palette: Reading, Writing, Review, Admin)
-- Suggestions surfaced from the linked item's tags, then the tag palette (every configured tag, so the first tag is one click — #66), then recently used tags; a suggestion click adopts the row outright — the press never moves focus off the input, so the editor cannot blur-close and swallow the click
-- **Tag management (#65):** a Session tags section in preferences — add, rename, delete and recolor tags with a native color picker; renaming or deleting may also update past sessions (asked first), and a delete never deletes a session. The popover's tag editor ends with "Manage tags…"
+- Suggestions surfaced from the linked item's tags, then the tag palette (every configured tag, so the first tag is one click — #66), then recently used tags. **A suggestion adopts on the press itself** — the item picker's rule, so no focus move can close the list before the click lands; the arrow keys walk into the list and Enter adopts, and the editor stays open while focus is inside it
+- **One global tag list, one page (UI-UX §2.8).** A tag becomes global the moment the plugin uses it — typed into the timer, adopted from a suggestion, or worn by a logged session — and the popover's **Session tags** page lists every one of them, each with its color and the number of sessions wearing it: add, recolor, rename and delete. Renaming or deleting may also update past sessions (asked first); a delete never deletes a session. The tag editor's "Manage tags…" row and the preference pane's button both open the page — the pane's Session tags section is only the door
 - **Every tag has a color (#65):** a new tag gets an automatic color the moment it is typed, and one resolver colors the chips, the log and the chart
 - Tags drive statistics color-coding (FR-12)
 

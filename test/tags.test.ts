@@ -12,9 +12,11 @@ import { getPref, setPref } from "../src/store/prefs";
 import {
   colorForTag,
   collectTagSuggestions,
+  countTagUsage,
   DEFAULT_TAG_COLORS,
   DEFAULT_TAG_COLORS_JSON,
   ensureTagColors,
+  listTagEntries,
   normalizeTags,
   parseTagColors,
   pickAutoColor,
@@ -236,6 +238,78 @@ describe("session tags (FR-9 / #14)", function () {
     });
   });
 
+  describe("the global tag list (countTagUsage, listTagEntries)", function () {
+    it("counts every spelling of a tag once per session; the first spelling names it", function () {
+      const now = Date.now();
+      const usage = countTagUsage([
+        recordAt("a", new Date(now - 3 * 86_400_000), ["Review", "Reading"]),
+        recordAt("b", new Date(now - 2 * 86_400_000), ["review"]),
+        recordAt("c", new Date(now - 86_400_000), ["deep work", "Review"]),
+        recordAt("d", new Date(now), []),
+      ]);
+      assert.deepEqual(
+        [...usage.entries()],
+        [
+          ["review", { spelling: "Review", count: 3 }],
+          ["reading", { spelling: "Reading", count: 1 }],
+          ["deep work", { spelling: "deep work", count: 1 }],
+        ],
+      );
+    });
+
+    it("lists the palette with its counts plus the log's unknown tags, name-sorted", function () {
+      const now = Date.now();
+      const usage = countTagUsage([
+        recordAt("a", new Date(now), ["review", "Deep Work"]),
+        recordAt("b", new Date(now), ["Proofreading"]),
+      ]);
+      const entries = listTagEntries(DEFAULT_TAG_COLORS, usage);
+      assert.deepEqual(
+        entries.map((entry) => entry.name),
+        ["Admin", "Deep Work", "Proofreading", "Reading", "Review", "Writing"],
+        "palette tags first by name, then the log-only ones in the same order",
+      );
+      const review = entries.find((entry) => entry.name === "Review")!;
+      assert.equal(
+        review.count,
+        1,
+        "the palette's spelling carries the log's count",
+      );
+      assert.equal(review.color, DEFAULT_TAG_COLORS.Review);
+      const deep = entries.find((entry) => entry.name === "Deep Work")!;
+      assert.equal(
+        deep.color,
+        pickAutoColor("Deep Work", DEFAULT_TAG_COLORS),
+        "a log-only tag wears the color every surface gives it",
+      );
+      assert.equal(
+        entries.find((entry) => entry.name === "Admin")!.count,
+        0,
+        "an unused palette tag counts zero",
+      );
+    });
+
+    it("an empty usage lists the palette alone; an empty palette lists the log alone", function () {
+      assert.deepEqual(
+        listTagEntries(DEFAULT_TAG_COLORS, new Map()).map((entry) => [
+          entry.name,
+          entry.count,
+        ]),
+        [
+          ["Admin", 0],
+          ["Reading", 0],
+          ["Review", 0],
+          ["Writing", 0],
+        ],
+      );
+      const usage = countTagUsage([recordAt("a", new Date(), ["Legacy"])]);
+      assert.deepEqual(
+        listTagEntries({}, usage).map((entry) => entry.name),
+        ["Legacy"],
+      );
+    });
+  });
+
   // ----------------------------------------------------------------
   // The service: tags on records + suggestions from the log
   // ----------------------------------------------------------------
@@ -270,6 +344,28 @@ describe("session tags (FR-9 / #14)", function () {
       service.setTags(["Review"]);
       const suggestions = await service.suggestTags();
       assert.deepEqual(suggestions, ["Admin"]);
+    });
+
+    it("the global list's log half derives from the whole log in one pass", async function () {
+      const service = new SessionService({ dir: TEST_DIR });
+      const now = new Date();
+      await service.addSession(
+        recordAt("s_a", new Date(now.getTime() - 2 * 86_400_000), [
+          "Review",
+          "Deep Work",
+        ]),
+      );
+      await service.addSession(
+        recordAt("s_b", new Date(now.getTime() - 86_400_000), ["review"]),
+      );
+      const usage = countTagUsage(await service.listAll());
+      assert.deepEqual(
+        [...usage.entries()],
+        [
+          ["review", { spelling: "Review", count: 2 }],
+          ["deep work", { spelling: "Deep Work", count: 1 }],
+        ],
+      );
     });
   });
 
@@ -523,17 +619,17 @@ describe("session tags (FR-9 / #14)", function () {
       }
     });
 
-    it("a suggestion press adopts the tag — no blur race closes the editor mid-press", async function () {
+    it("a suggestion press adopts the tag at once — no click, no focus race", async function () {
       // The real pointer path: Gecko moves focus to the pressed row
-      // (pointerdown's default), the input blurs, the editor closes
-      // and empties the list — the row is detached before its click
-      // can land, so a suggestion only ever adopted by keystroke. The
-      // popover suppresses that default (the picker's rows solved the
-      // same race the same way): focus stays put and the click rides
-      // the command switch. The press is dispatched as a MouseEvent
-      // typed pointerdown — this base's synthetic PointerEvents are
-      // cancelable yet keep defaultPrevented false — the same vehicle
-      // the link suite drives the picker's rows with.
+      // even when the press is canceled; the input blurs; the old editor
+      // closed on that blur and emptied the list — the row was detached
+      // before its click could land, so a real press adopted nothing
+      // (a synthetic pointerdown + click pair never shows it: synthetic
+      // events move no focus). Now the press itself adopts — the
+      // picker's rule — and a blur into the row's own list keeps the
+      // editor open for the next pick. The press is dispatched as a
+      // MouseEvent typed pointerdown, the same vehicle the link suite
+      // drives the picker's rows with.
       const sink = new TagSink();
       const { host, timer, chip, popover } = build(sink);
       try {
@@ -545,6 +641,7 @@ describe("session tags (FR-9 / #14)", function () {
         const input = panel.querySelector(
           ".flow-tag-input",
         ) as HTMLInputElement;
+        const tagsRow = panel.querySelector(".flow-task-tags") as HTMLElement;
         input.focus();
         const row = panel.querySelector(
           ".flow-tag-suggest:not(.flow-tag-manage)",
@@ -558,13 +655,103 @@ describe("session tags (FR-9 / #14)", function () {
           press.defaultPrevented,
           "the press's default — the focus move — is suppressed",
         );
+        assert.deepEqual(
+          sink.tags,
+          ["Admin"],
+          "the press itself adopted the tag — the click never needed to land",
+        );
+        // The engine may move focus to the pressed row anyway: that blur
+        // must not close the editor or empty the list.
+        input.dispatchEvent(new win.FocusEvent("blur", { relatedTarget: row }));
+        assert.equal(
+          tagsRow.getAttribute("data-flow-tag-edit"),
+          "true",
+          "a blur into the suggestion list keeps the editor open",
+        );
+        assert.isNotNull(
+          panel.querySelector(".flow-tag-manage"),
+          "the list survived the press",
+        );
+        // The click that follows the press is a harmless echo.
+        row.click();
+        assert.deepEqual(sink.tags, ["Admin"], "never a duplicate");
         assert.equal(
           doc.activeElement,
           input,
-          "the input keeps focus; the editor cannot blur-close mid-press",
+          "the caret is back in the input for the next tag",
         );
-        row.click();
-        assert.deepEqual(sink.tags, ["Admin"], "the click adopted the tag");
+        // A blur to anywhere else still closes the editor.
+        input.dispatchEvent(
+          new win.FocusEvent("blur", { relatedTarget: null }),
+        );
+        assert.isNull(
+          tagsRow.getAttribute("data-flow-tag-edit"),
+          "leaving the tags row closes the editor",
+        );
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("the arrows walk into the suggestions; a row's activation adopts and returns the caret", async function () {
+      const sink = new TagSink();
+      const { host, timer, chip, popover } = build(sink);
+      try {
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        clearChips(panel);
+        (panel.querySelector(".flow-tag-add") as HTMLElement).click();
+        await new Promise((resolve) => win.setTimeout(resolve, 30));
+        const input = panel.querySelector(
+          ".flow-tag-input",
+        ) as HTMLInputElement;
+        const rowAt = (index: number) =>
+          panel.querySelectorAll(".flow-tag-suggest:not(.flow-tag-manage)")[
+            index
+          ] as HTMLElement;
+        input.focus();
+        keydown(input, "ArrowDown");
+        assert.equal(
+          doc.activeElement,
+          rowAt(0),
+          "ArrowDown lands on the first row",
+        );
+        keydown(rowAt(0), "ArrowDown");
+        assert.equal(
+          doc.activeElement,
+          rowAt(1),
+          "ArrowDown walks down the list",
+        );
+        keydown(rowAt(1), "ArrowUp");
+        assert.equal(doc.activeElement, rowAt(0), "ArrowUp walks back up");
+        // Enter on a focused button is its click.
+        rowAt(0).click();
+        assert.deepEqual(sink.tags, ["Admin"], "the row adopted its tag");
+        assert.equal(
+          doc.activeElement,
+          input,
+          "the caret returned to the input",
+        );
+        assert.equal(
+          (panel.querySelector(".flow-task-tags") as HTMLElement).getAttribute(
+            "data-flow-tag-edit",
+          ),
+          "true",
+          "the editor stays open for the next tag",
+        );
+        // Escape on a row closes the editor alone — the popover stays.
+        keydown(input, "ArrowDown");
+        keydown(rowAt(0), "Escape");
+        assert.isNull(
+          (panel.querySelector(".flow-task-tags") as HTMLElement).getAttribute(
+            "data-flow-tag-edit",
+          ),
+          "the editor closed",
+        );
+        assert.isTrue(popover.isOpen(), "the popover itself stays open");
       } finally {
         popover.destroy();
         chip?.destroy();
@@ -604,7 +791,7 @@ describe("session tags (FR-9 / #14)", function () {
       }
     });
 
-    it("#65: the editor ends with the way into the tag manager", async function () {
+    it("#65: the editor ends with the way into the tag manager — the popover's own page", async function () {
       const sink = new TagSink();
       const { host, timer, chip, popover } = build(sink);
       try {
@@ -620,6 +807,58 @@ describe("session tags (FR-9 / #14)", function () {
           "tag-manage",
           "the row routes through the popover's command switch",
         );
+        // Manage tags… opens the fourth page — never the preferences.
+        manage.click();
+        assert.equal(
+          panel.getAttribute("data-flow-view"),
+          "tags",
+          "the popover is on its tags page",
+        );
+        assert.isNotNull(
+          panel.querySelector(".flow-view-tags"),
+          "the tag manager view is attached",
+        );
+        assert.equal(
+          panel.getAttribute("aria-label"),
+          getString("tags-title"),
+          "the page carries its own label",
+        );
+        assert.lengthOf(
+          panel.querySelectorAll(".flow-view-tags [data-flow-tag-row]"),
+          4,
+          "the shipped palette's four tags are listed",
+        );
+        // Back returns to the timer page with the editor closed.
+        (
+          panel.querySelector(
+            '.flow-view-tags [data-flow-action="back"]',
+          ) as HTMLElement
+        ).click();
+        assert.equal(panel.getAttribute("data-flow-view"), "timer");
+        assert.isNull(
+          (panel.querySelector(".flow-task-tags") as HTMLElement).getAttribute(
+            "data-flow-tag-edit",
+          ),
+          "leaving the timer page closed its editor",
+        );
+      } finally {
+        popover.destroy();
+        chip?.destroy();
+        timer.dispose();
+        host.remove();
+      }
+    });
+
+    it("the pane's door opens the popover straight onto the tags page", function () {
+      const sink = new TagSink();
+      const { host, timer, chip, popover } = build(sink);
+      try {
+        popover.showView("tags"); // closed: a no-op, nothing built
+        assert.isFalse(popover.isOpen());
+        popover.open(chip!.button);
+        const panel = doc.querySelector(".flow-popover") as HTMLElement;
+        popover.showView("tags");
+        assert.equal(panel.getAttribute("data-flow-view"), "tags");
       } finally {
         popover.destroy();
         chip?.destroy();

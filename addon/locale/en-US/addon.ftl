@@ -119,6 +119,34 @@ log-detail-completed = completed
 log-detail-ended-early = ended early
 log-detail-broken = ended by the 3-second hold
 
+# The tag manager page (FR-9) — the popover's fourth page and the one
+# global tag list: every tag a session wears or the palette names
+tags-title = Session tags
+tags-hint = Every tag, everywhere — the ones you type in the timer and the ones your sessions already wear. Recolor, rename or remove them here; every surface follows at once.
+tags-count = { $count ->
+    [one] { $count } session
+   *[other] { $count } sessions
+  }
+tags-unused = Not used yet
+tags-empty = No tags yet. Add one below, or type one in the timer.
+tags-new-placeholder = New tag name…
+tags-add = Add tag
+tags-rename = Rename
+tags-rename-of = Rename "{ $name }"
+tags-delete = Delete
+tags-delete-of = Delete "{ $name }"
+tags-color-label = Color for { $name }
+tags-notice-title = Session tags
+tags-exists = A tag named "{ $name }" already exists.
+tags-renamed = Tag renamed to "{ $name }".
+tags-renamed-sessions = Tag renamed to "{ $name }" — on { $count } logged sessions too.
+tags-deleted = Tag "{ $name }" deleted.
+tags-deleted-sessions = Tag "{ $name }" deleted — also removed from { $count } logged sessions.
+tags-confirm-rename-title = Rename past sessions too?
+tags-confirm-rename = Rename "{ $from }" to "{ $to }" on the { $count } logged sessions that carry it? OK renames them too; Cancel renames the tag only — the sessions keep "{ $from }", which stays listed for them.
+tags-confirm-remove-title = Remove from past sessions too?
+tags-confirm-remove = Remove "{ $name }" from the { $count } logged sessions that carry it? OK removes the tag everywhere; Cancel keeps it.
+
 # Commitment mode (FR-5 / #10) — the lock, the 3-second hold, the honest exit
 commitment-lock = Commitment lock on
 # The popover header's commitment toggle (#71)

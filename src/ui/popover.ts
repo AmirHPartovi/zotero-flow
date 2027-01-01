@@ -23,6 +23,13 @@ import {
   type SessionLogSource,
 } from "./logview";
 import { showFlowToast } from "./toast";
+import {
+  createTagView,
+  popoverTagDialogs,
+  type TagDialogs,
+  type TagLogSource,
+  type TagViewUI,
+} from "./tagview";
 import { formatFocusDuration } from "./stats-view";
 import { isZenActive, onZenChange, toggleZenForWindow } from "./zen";
 import {
@@ -46,10 +53,11 @@ import {
  * window document, removed on close. Keyboard: Space pause/resume,
  * ArrowRight skip, Esc close, Tab trapped inside (focus trap).
  *
- * The popover has three pages (§2.4 "popover tab from the soundscape
- * strip" + §2.5): the timer view, the mixer view and the session log
- * view — exactly one is attached to the panel at a time, so the focus
- * trap and tab order always match what is on screen.
+ * The popover has four pages (§2.4 "popover tab from the soundscape
+ * strip", §2.5 and §2.8): the timer view, the mixer view, the session
+ * log view and the tag manager view — exactly one is attached to the
+ * panel at a time, so the focus trap and tab order always match what is
+ * on screen.
  *
  * Commitment mode (FR-5 / #10): while a focus interval is locked
  * (`isFocusLocked` — pref on, interval running or paused), skip / stop /
@@ -83,6 +91,13 @@ export interface TimerPopoverOptions {
   session?: TaskRowSink | null;
   /** The log view's data source (FR-8 / #13 item 4). */
   log?: SessionLogSource | null;
+  /**
+   * The tag manager page's log (FR-9): the usage counts and the rename
+   * / delete flows; null lists the palette alone.
+   */
+  tags?: TagLogSource | null;
+  /** The tag manager's two questions and notices; defaults to the popover's own. */
+  tagDialogs?: TagDialogs;
   /** The goal/streak snapshot provider (FR-6 / #11). */
   stats?: GoalStatsSource | null;
   /**
@@ -107,12 +122,17 @@ export interface TimerPopoverOptions {
   onOpenStats?: () => void;
 }
 
+/** The popover's pages (§2.2, §2.4, §2.5, §2.8) — one attached at a time. */
+export type PopoverView = "timer" | "mixer" | "log" | "tags";
+
 export interface TimerPopover {
   /** Open anchored below `anchor` (the chip button). */
   open: (anchor: Element) => void;
   close: () => void;
   toggle: (anchor: Element) => void;
   isOpen: () => boolean;
+  /** Land on a page — the pane's "Manage tags…" door opens the tags page this way. */
+  showView: (name: PopoverView) => void;
   destroy: () => void;
 }
 
@@ -191,6 +211,8 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     engine = null,
     session = null,
     log = null,
+    tags = null,
+    tagDialogs,
     stats = null,
     searchCandidates = defaultSearchCandidates,
     holdMs = COMMITMENT_HOLD_MS,
@@ -208,6 +230,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let timerView: HTMLElement;
   let soundscapeUI: SoundscapeUI;
   let logView: LogViewUI;
+  let tagView: TagViewUI;
 
   // ------------------------------------------------------------------
   // DOM (built lazily on first open)
@@ -312,6 +335,25 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
 
   function removeTag(tag: string): void {
     commitTags(taskTags.filter((t) => t !== tag));
+  }
+
+  /**
+   * A suggestion row was taken (press or keyboard): the tag joins the
+   * chips — and so the global tag list (#65: `commitTags` registers
+   * its color) — and the list re-renders without it. Idempotent, so the
+   * press and the click that follows it can both arrive here.
+   */
+  function adoptSuggestion(tag: string): void {
+    if (!tag) {
+      return;
+    }
+    addTag(tag);
+    void refreshTagSuggestions();
+  }
+
+  /** The suggestion rows in list order (the manage row rides along). */
+  function suggestionRows(): HTMLElement[] {
+    return [...tagSuggest.querySelectorAll<HTMLElement>(".flow-tag-suggest")];
   }
 
   function openTagEditor(): void {
@@ -420,8 +462,17 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       getString("tag-add"),
     );
     // The editor input + suggestion rows always ride along; CSS
-    // reveals them only while editing (data-flow-tag-edit).
-    tagsRow.replaceChildren(...chips, add, tagInput, tagSuggest);
+    // reveals them only while editing (data-flow-tag-edit). They are
+    // never re-inserted — a focused node that leaves and re-enters the
+    // document loses its focus (Gecko even blurs it), and the editor
+    // would close on every chip it renders — so only the chips and the
+    // add affordance ahead of them are replaced.
+    for (const child of [...tagsRow.children]) {
+      if (child !== tagInput && child !== tagSuggest) {
+        child.remove();
+      }
+    }
+    tagsRow.prepend(...chips, add);
   }
 
   function renderTagSuggest(): void {
@@ -863,25 +914,110 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         addTag(tagInput.value);
         tagInput.value = "";
         void refreshTagSuggestions();
+        return;
+      }
+      // The picker's keys (FR-7): the arrows walk into the suggestion
+      // rows — real buttons, so Enter on one adopts it natively — and
+      // the editor stays open while focus is inside its own list.
+      if (
+        tagEditorOpen &&
+        (event.key === "ArrowDown" || event.key === "ArrowUp")
+      ) {
+        const rows = suggestionRows();
+        const row = event.key === "ArrowDown" ? rows[0] : rows[rows.length - 1];
+        if (row) {
+          event.preventDefault();
+          event.stopPropagation();
+          row.focus();
+        }
       }
     });
-    tagInput.addEventListener("blur", () => {
+    tagInput.addEventListener("blur", (event: FocusEvent) => {
+      // The editor closes when the caret leaves the tags row — except
+      // into the row's own list: a press on a suggestion moves focus to
+      // the pressed button (Gecko runs pointerdown's focus default even
+      // when the press is canceled), and that press must still land.
+      // `relatedTarget` names where focus goes; the check duck-types
+      // the node (cross-realm instanceof is unreliable in the sandbox).
+      const next = event.relatedTarget as { nodeType?: number } | null;
+      if (
+        next &&
+        next.nodeType === 1 &&
+        tagsRow.contains(next as unknown as Node)
+      ) {
+        return;
+      }
       closeTagEditor();
     });
-    // The blur above is the suggestion rows' oldest enemy: a real
-    // press on a row moves focus to it (pointerdown's default), the
-    // input blurs, the editor closes and empties the list — the row
-    // is gone before its click can land, so a suggestion only ever
-    // adopted by keystroke. The picker's rows solved the same race
-    // the same way: suppress the press's default (the focus move) and
-    // the input keeps its caret — the editor cannot close mid-press,
-    // and the click rides the command switch untouched.
-    tagSuggest.addEventListener("pointerdown", (event) => {
+    // A suggestion row adopts on the press itself — the picker's rule:
+    // before any focus move can blur the input and empty the list, so
+    // the click that follows only finds the work done. (Waiting for the
+    // click is what made a real press adopt nothing: the blur closed
+    // the editor and detached the row first — a synthetic event pair
+    // never shows it, a real pointer does.) The default is suppressed
+    // as well, which keeps the caret in the input on engines that honor
+    // it; the mousedown twin covers the engines that dispatch it anyway.
+    const pressKeepsCaret = (event: Event): void => {
       if ((event.target as Element).closest("button")) {
         event.preventDefault();
       }
+    };
+    tagSuggest.addEventListener("pointerdown", (event) => {
+      const row = (event.target as Element).closest("[data-flow-action]");
+      if (!row) {
+        return;
+      }
+      pressKeepsCaret(event);
+      if (row.getAttribute("data-flow-action") === "tag-suggest") {
+        adoptSuggestion(row.getAttribute("data-flow-tag") ?? "");
+      }
     });
-    tagsRow = htmlEl(doc, "div", { class: "flow-task-tags" }, tagInput);
+    tagSuggest.addEventListener("mousedown", pressKeepsCaret);
+    // The click is the keyboard's door (Enter / Space on a focused row)
+    // and the pointer's harmless echo; the caret returns to the input so
+    // the next tag is a keystroke away.
+    tagSuggest.addEventListener("click", (event) => {
+      const row = (event.target as Element).closest(
+        '[data-flow-action="tag-suggest"]',
+      );
+      if (!row) {
+        return;
+      }
+      adoptSuggestion(row.getAttribute("data-flow-tag") ?? "");
+      tagInput.focus();
+    });
+    tagSuggest.addEventListener("keydown", (event: KeyboardEvent) => {
+      const rows = suggestionRows();
+      const index = rows.indexOf(event.target as HTMLElement);
+      if (index < 0) {
+        return;
+      }
+      if (event.key === "Escape") {
+        // The editor's Escape (the input's own rule): the editor closes
+        // alone, the popover stays, and the caret comes back.
+        event.preventDefault();
+        event.stopPropagation();
+        closeTagEditor();
+        tagInput.focus();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        event.stopPropagation();
+        const next =
+          event.key === "ArrowDown" ? rows[index + 1] : rows[index - 1];
+        if (next) {
+          next.focus();
+        } else {
+          tagInput.focus(); // walked off the end: back to the input
+        }
+      }
+    });
+    tagsRow = htmlEl(
+      doc,
+      "div",
+      { class: "flow-task-tags" },
+      tagInput,
+      tagSuggest,
+    );
     renderTags();
 
     const ring = svgEl(
@@ -1117,6 +1253,27 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     // The session log view (§2.5) is the third page; its source is the
     // session service passed by the toolbar (FR-8 / #13 item 4).
     logView = createLogView({ doc, source: log });
+    // The tag manager page (§2.8) is the fourth page; it counts and
+    // rewrites the session service's log (FR-9), and a rename reaches
+    // the live chips so the current session follows the new name too.
+    tagView = createTagView({
+      doc,
+      service: tags,
+      dialogs: tagDialogs ?? popoverTagDialogs(win),
+      onRenamed: (from, to) => {
+        if (
+          taskTags.some(
+            (tag) => tag.toLocaleLowerCase() === from.toLocaleLowerCase(),
+          )
+        ) {
+          commitTags(
+            taskTags.map((tag) =>
+              tag.toLocaleLowerCase() === from.toLocaleLowerCase() ? to : tag,
+            ),
+          );
+        }
+      },
+    });
 
     timerView = htmlEl(
       doc,
@@ -1228,17 +1385,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         break;
       }
       case "tag-suggest": {
-        const tag = target.getAttribute("data-flow-tag") ?? "";
-        if (tag) {
-          addTag(tag);
-          void refreshTagSuggestions();
-        }
+        // A click that did not begin with a press on the row (a
+        // script's `.click()`): the same adoption the press performs.
+        const row = target.closest('[data-flow-action="tag-suggest"]');
+        adoptSuggestion(row?.getAttribute("data-flow-tag") ?? "");
         break;
       }
       case "tag-manage":
-        // #65: the manager lives in the preference pane's Session tags
-        // section — the same door the header's gear opens.
-        openPreferences();
+        // The tag manager is the popover's own page (§2.8) — one click
+        // from the editor, never a trip to the preferences.
+        showView("tags");
         break;
       case "preferences":
         openPreferences();
@@ -1267,16 +1423,32 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   }
 
   // ------------------------------------------------------------------
-  // Views (§2.4–§2.5): the timer page, the mixer page and the log
-  // page — exactly one attached at a time, so tab order and the focus
-  // trap always match the visible page.
+  // Views (§2.4, §2.5, §2.8): the timer page, the mixer page, the log
+  // page and the tag manager page — exactly one attached at a time, so
+  // tab order and the focus trap always match the visible page.
   // ------------------------------------------------------------------
 
-  function showView(name: "timer" | "mixer" | "log"): void {
+  function showView(name: PopoverView): void {
     if (!panel) {
       return;
     }
+    // Leaving the timer page closes its tag editor — the input goes
+    // with the page, and the chips keep the session's tags.
+    if (name !== "timer") {
+      closeTagEditor();
+    }
     panel.setAttribute("data-flow-view", name);
+    if (name === "tags") {
+      panel.replaceChildren(tagView.view);
+      panel.setAttribute("aria-label", getString("tags-title"));
+      void tagView.sync();
+      (
+        tagView.view.querySelector(
+          '[data-flow-action="back"]',
+        ) as HTMLElement | null
+      )?.focus();
+      return;
+    }
     if (name === "mixer") {
       panel.replaceChildren(soundscapeUI.view);
       panel.setAttribute("aria-label", getString("mixer-title"));
@@ -1860,6 +2032,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       }
     },
     isOpen: () => panel !== null,
+    showView,
     destroy() {
       close();
       win.removeEventListener("mousedown", onWindowMouseDown, true);
