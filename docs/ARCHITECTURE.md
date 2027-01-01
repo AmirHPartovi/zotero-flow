@@ -71,6 +71,7 @@ zotero-flow/
 │   │   ├── shortcut-helpers.ts # conflict scan against Zotero's own keys (#9)
 │   │   ├── prefs-pane.ts     # preference-pane binding & recorder (#9)
 │   │   ├── prefs-data.ts     # the pane's Data section: folder, CSV, backup, restore (FR-13 / #22)
+│   │   ├── prefs-tags.ts     # the pane's Session tags section: the tag manager (FR-9 / #65)
 │   │   ├── todo-panel.ts     # per-window To-Do window overlay + Zotero.Flow.api.todo (FR-17 / #87)
 │   │   ├── todo-view.ts       # the decks page & the deck board, the card form, the archived list (#87–#89)
 │   │   ├── todo-dnd.ts        # drag & drop for cards and columns, pointer-based (#90)
