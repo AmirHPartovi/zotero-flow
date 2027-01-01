@@ -155,8 +155,8 @@ export function createWindowScrollUI(
   const {
     win,
     service,
-    resolveActiveTabID = defaultResolveActiveTabID,
-    resolveReaderRect = defaultResolveReaderRect,
+    resolveActiveTabID = resolveActiveReaderTabID,
+    resolveReaderRect = resolveReaderFrameRect,
     resolveReaderType = defaultResolveReaderType,
     resolveFlowMode = defaultResolveFlowMode,
     syncMs = SYNC_MS,
@@ -718,6 +718,10 @@ export function createWindowScrollUI(
 
 // ---------------------------------------------------------------------
 // Production adapters — §5's isolation (Zotero internals live here)
+//
+// The reader-geometry adapters are exported for zen mode (FR-14 / #23,
+// src/ui/zen.ts): its HUD docks to the same reader the pill floats over,
+// so the `Zotero_Tabs` / `Reader._iframe` access stays in this one file.
 // ---------------------------------------------------------------------
 
 /** Structural view of the tab strip the active-tab adapter reads. */
@@ -727,7 +731,7 @@ interface TabsLike {
 }
 
 /** The window's selected reader tab, or null when none is (§3.1). */
-function defaultResolveActiveTabID(
+export function resolveActiveReaderTabID(
   win: _ZoteroTypes.MainWindow,
 ): string | null {
   const tabs = (win as Window & { Zotero_Tabs?: TabsLike }).Zotero_Tabs;
@@ -737,8 +741,11 @@ function defaultResolveActiveTabID(
   return null;
 }
 
-/** The reader iframe's on-screen rect (the pill's anchor). */
-function defaultResolveReaderRect(
+/**
+ * The reader iframe's on-screen rect (the pill's anchor; the HUD's
+ * fallback).
+ */
+export function resolveReaderFrameRect(
   win: _ZoteroTypes.MainWindow,
   tabID: string,
 ): ReaderRect | null {
@@ -765,6 +772,102 @@ function defaultResolveReaderRect(
   } catch {
     return null;
   }
+}
+
+/**
+ * The reader document behind a tab — `reader.html`, reached through the
+ * feature-detected `_iframeWindow` / `_iframe` — or null while the
+ * reader is still mounting.
+ */
+function readerDocumentOf(tabID: string): Document | null {
+  try {
+    const reader = (
+      Zotero as unknown as {
+        Reader?: { getByTabID?: (tabID: string) => unknown };
+      }
+    ).Reader?.getByTabID?.(tabID) as
+      | {
+          _iframeWindow?: { document?: Document };
+          _iframe?: Element;
+        }
+      | undefined;
+    const fromWindow = reader?._iframeWindow?.document;
+    if (fromWindow) {
+      return fromWindow;
+    }
+    return (
+      (reader?._iframe as HTMLIFrameElement | undefined)?.contentDocument ??
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The reading area's on-screen rect (FR-14 / #23 — the HUD's anchor):
+ * `#primary-view` of the reader document, the view that sits below the
+ * reader's own toolbar and beside its sidebar, mapped into the main
+ * window's coordinates. The reader keeps its own toolbar and sidebar
+ * readable in zen (they are reading chrome, not Zotero chrome), so the
+ * HUD must clear both — the view's rect already does. A reader without
+ * the element (a reshaped future build) falls back to its whole rect,
+ * inset below the toolbar's documented height (`reader.css`:
+ * `.toolbar { height: 41px }`); null when nothing is reachable yet.
+ */
+export function resolveReaderViewRect(
+  win: _ZoteroTypes.MainWindow,
+  tabID: string,
+): ReaderRect | null {
+  const frame = resolveReaderFrameRect(win, tabID);
+  if (!frame) {
+    return null;
+  }
+  const view = readerDocumentOf(tabID)?.querySelector("#primary-view");
+  const rect = view?.getBoundingClientRect();
+  if (rect && rect.width > 0 && rect.height > 0) {
+    const left = frame.left + rect.left;
+    const top = frame.top + rect.top;
+    return {
+      left,
+      top,
+      width: rect.width,
+      height: rect.height,
+      bottom: top + rect.height,
+    };
+  }
+  const top = frame.top + READER_TOOLBAR_FALLBACK_PX;
+  return {
+    left: frame.left,
+    top,
+    width: frame.width,
+    height: Math.max(0, frame.height - READER_TOOLBAR_FALLBACK_PX),
+    bottom: frame.bottom,
+  };
+}
+
+/** `reader.css`'s toolbar height — the fallback inset when no view element resolves. */
+const READER_TOOLBAR_FALLBACK_PX = 41;
+
+/**
+ * The view frame's window (`#primary-view iframe`'s `contentWindow`) —
+ * its `resize` is how the HUD learns that the reader's sidebar opened
+ * or a split view moved, neither of which resizes the main window.
+ * Null when the reader nests no view frame.
+ */
+export function resolveReaderViewWindow(
+  win: _ZoteroTypes.MainWindow,
+  tabID: string,
+): Window | null {
+  void win; // the reader resolves globally by tab id
+  const doc = readerDocumentOf(tabID);
+  if (!doc) {
+    return null;
+  }
+  const frame = doc.querySelector(
+    "#primary-view iframe",
+  ) as HTMLIFrameElement | null;
+  return frame?.contentWindow ?? null;
 }
 
 /**

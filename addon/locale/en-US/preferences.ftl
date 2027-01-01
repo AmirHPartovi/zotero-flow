@@ -72,6 +72,7 @@ prefpane-shortcut-start-pause = Start / pause / resume
 prefpane-shortcut-skip = Skip interval
 prefpane-shortcut-popover = Open the timer
 prefpane-shortcut-scroll = Toggle auto-scroll
+prefpane-shortcut-zen = Toggle zen mode
 prefpane-shortcut-record = Record
 prefpane-shortcut-recording = Press keys…
 prefpane-shortcut-clear = Clear

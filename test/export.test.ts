@@ -28,6 +28,8 @@ import {
   snapshotPrefs,
 } from "../src/store/prefs";
 import { SessionService } from "../src/store/session-service";
+import { decksDir, readAllDecks } from "../src/todo/deck-store";
+import { addCard, createDeck, type Deck } from "../src/todo/model";
 import {
   appendSession,
   listAllSessions,
@@ -46,6 +48,16 @@ import {
  */
 
 const DIR = PathUtils.join(PathUtils.profileDir, "zotero-flow-test-export");
+
+/** Write a deck into the throwaway folder (the backup tests' seed). */
+async function writeDeckFileForTest(deck: Deck): Promise<void> {
+  await IOUtils.makeDirectory(decksDir(DIR), { ignoreExisting: true });
+  await IOUtils.writeUTF8(
+    PathUtils.join(decksDir(DIR), `${deck.id}.json`),
+    `${JSON.stringify(deck)}\n`,
+    { mode: "overwrite" },
+  );
+}
 const NOW = new Date(2026, 2, 15, 10, 0, 0);
 const GOAL = { mode: "minutes", minutes: 120, sessions: 8 } as const;
 const COLORS = { Reading: "#FF5A36" } as const;
@@ -331,7 +343,12 @@ describe("export & backup (FR-13 / #22)", function () {
         "not-a-backup",
       );
       assert.equal(
-        problemOf(JSON.stringify({ format: BACKUP_FORMAT, schemaVersion: 2 })),
+        problemOf(
+          JSON.stringify({
+            format: BACKUP_FORMAT,
+            schemaVersion: BACKUP_SCHEMA_VERSION + 1,
+          }),
+        ),
         "unsupported-version",
       );
       assert.equal(
@@ -408,6 +425,44 @@ describe("export & backup (FR-13 / #22)", function () {
     });
   });
 
+  it("carries the To-Do decks and round-trips them (FR-17 / #86)", function () {
+    let deck = createDeck({
+      name: "PhD",
+      columnNames: ["To do"],
+      id: "deck_phd_0001",
+      now: NOW.getTime(),
+    })!;
+    deck = addCard(
+      deck,
+      deck.columns[0]!.id,
+      {
+        title: "Chapter 3",
+        tags: ["Reading"],
+        description: "",
+        dueOn: "2027-01-10",
+        dueTime: "",
+      },
+      { id: "card_c3_0001", now: NOW.getTime() },
+    )!;
+    const backup = createBackup([], {}, { now: () => NOW, decks: [deck] });
+    assert.deepEqual(backup.decks, [deck]);
+    const parsed = parseBackup(serializeBackup(backup));
+    assert.deepEqual(parsed.decks, [deck]);
+    assert.equal(parsed.dropped, 0);
+    // An envelope written before the decks restores with none.
+    const legacy = JSON.parse(serializeBackup(backup)) as Record<
+      string,
+      unknown
+    >;
+    delete legacy.decks;
+    legacy.schemaVersion = 1;
+    assert.deepEqual(parseBackup(JSON.stringify(legacy)).decks, []);
+    assert.throws(
+      () => parseBackup(JSON.stringify({ ...legacy, decks: "no" })),
+      /decks/,
+    );
+  });
+
   describe("restore", function () {
     before(async function () {
       await IOUtils.remove(DIR, { ignoreAbsent: true, recursive: true });
@@ -437,6 +492,8 @@ describe("export & backup (FR-13 / #22)", function () {
         skipped: 2,
         preferencesApplied: 0,
         previousLogDir: null,
+        decksAdded: 0,
+        decksSkipped: 0,
       });
       const ids = (await listAllSessions(DIR)).map((r) => r.id);
       assert.deepEqual(ids, ["c", "a", "b"]);
@@ -506,6 +563,82 @@ describe("export & backup (FR-13 / #22)", function () {
         [],
       );
       assert.equal((await listAllSessions(DIR)).length, 1);
+    });
+
+    it("merge adds the decks the folder lacks, by id (FR-17 / #86)", async function () {
+      const here = createDeck({
+        name: "Here",
+        id: "deck_here_0001",
+        now: NOW.getTime(),
+      })!;
+      const away = createDeck({
+        name: "Away",
+        id: "deck_away_0002",
+        now: NOW.getTime(),
+      })!;
+      await writeDeckFileForTest(here);
+      const backup = createBackup(
+        [],
+        {},
+        { now: () => NOW, decks: [here, away] },
+      );
+      const report = await restoreBackup(backup, "merge", { dir: DIR });
+      assert.equal(report.decksAdded, 1);
+      assert.equal(report.decksSkipped, 1);
+      assert.deepEqual((await readAllDecks(DIR)).map((d) => d.name).sort(), [
+        "Away",
+        "Here",
+      ]);
+    });
+
+    it("replace sets the decks aside beside the log for a schema-2 envelope, and leaves them for a schema-1 one", async function () {
+      const here = createDeck({
+        name: "Here",
+        id: "deck_here_0001",
+        now: NOW.getTime(),
+      })!;
+      await writeDeckFileForTest(here);
+      const away = createDeck({
+        name: "Away",
+        id: "deck_away_0002",
+        now: NOW.getTime(),
+      })!;
+      const backup = createBackup([], {}, { now: () => NOW, decks: [away] });
+      const report = await restoreBackup(backup, "replace", {
+        dir: DIR,
+        now: () => NOW.getTime(),
+      });
+      assert.equal(report.decksAdded, 1);
+      const aside = PathUtils.join(
+        DIR,
+        `replaced-${NOW.toISOString().replace(/[:.]/g, "-")}`,
+      );
+      assert.equal(
+        await IOUtils.exists(PathUtils.join(aside, "decks", `${here.id}.json`)),
+        true,
+        "the previous decks moved aside, never deleted",
+      );
+      assert.deepEqual(
+        (await readAllDecks(DIR)).map((d) => d.name),
+        ["Away"],
+      );
+
+      const legacy = JSON.parse(serializeBackup(backup)) as Record<
+        string,
+        unknown
+      >;
+      legacy.schemaVersion = 1;
+      const untouched = await restoreBackup(
+        parseBackup(JSON.stringify(legacy)),
+        "replace",
+        { dir: DIR, now: () => NOW.getTime() },
+      );
+      assert.equal(untouched.decksAdded, 0);
+      assert.deepEqual(
+        (await readAllDecks(DIR)).map((d) => d.name),
+        ["Away"],
+        "left as they were",
+      );
     });
 
     it("runs behind the engine's write tail through the service", async function () {

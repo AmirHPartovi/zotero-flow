@@ -6,7 +6,13 @@ import {
   type LinkedCandidate,
   type LinkedItemSnapshot,
 } from "../link/item-link";
-import { getPref, isFocusLocked, setPref } from "../store/prefs";
+import {
+  formatShortcutDisplay,
+  getPref,
+  isFocusLocked,
+  parseShortcutPref,
+  setPref,
+} from "../store/prefs";
 import { colorForTag, ensureTagColors, readTagColors } from "../store/tags";
 import type { GoalSnapshot } from "../store/session-service";
 import { getString } from "../utils/locale";
@@ -25,6 +31,7 @@ import {
   type TagViewUI,
 } from "./tagview";
 import { formatFocusDuration } from "./stats-view";
+import { isZenActive, onZenChange, toggleZenForWindow } from "./zen";
 import {
   dashOffset,
   flowStateOf,
@@ -113,6 +120,11 @@ export interface TimerPopoverOptions {
    * it to the window's dashboard overlay (`stats-panel.ts`).
    */
   onOpenStats?: () => void;
+  /**
+   * The header's To-Do button (FR-17 / #87) — the toolbar wires it to
+   * the window's To-Do overlay (`todo-panel.ts`).
+   */
+  onOpenTodo?: () => void;
 }
 
 /** The popover's pages (§2.2, §2.4, §2.5, §2.8) — one attached at a time. */
@@ -210,6 +222,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     searchCandidates = defaultSearchCandidates,
     holdMs = COMMITMENT_HOLD_MS,
     onOpenStats,
+    onOpenTodo,
   } = options;
   const doc = win.document;
   const { radius: ringRadius, circumference: ringLength } = ringGeometry(
@@ -241,6 +254,8 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
   let holdButton: HTMLButtonElement;
   let goalStreak: HTMLElement;
   let autopilotToggle: HTMLElement;
+  /** The zen mode toggle (FR-14 / #23) — the autopilot chip's neighbor. */
+  let zenToggle: HTMLButtonElement;
   let goalProgress: HTMLElement;
   /** Today's completed focus sessions under the ring (#73). */
   let todayCount: HTMLElement;
@@ -252,6 +267,8 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
    * checkbox while the popover is open (#71) — null while closed.
    */
   let commitmentObserver: symbol | null = null;
+  /** The zen change subscription (FR-14) — null while closed. */
+  let unsubscribeZen: (() => void) | null = null;
 
   /** The emergency hold's pending window timer (FR-5), if any. */
   let holdHandle: number | null = null;
@@ -736,6 +753,16 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       "data-flow-action": "stats",
     });
     statsButton.append(icon(doc, "chart", 16));
+    // The To-Do window (FR-17 / #87): its own window overlay too — the
+    // button hands over the same way.
+    const todoButton = htmlEl(doc, "button", {
+      class: "flow-btn-ghost",
+      type: "button",
+      title: getString("todo-open"),
+      "aria-label": getString("todo-open"),
+      "data-flow-action": "todo",
+    });
+    todoButton.append(icon(doc, "check", 16));
     const prefsButton = htmlEl(doc, "button", {
       class: "flow-btn-ghost",
       type: "button",
@@ -760,6 +787,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       titleLock,
       logButton,
       statsButton,
+      todoButton,
       prefsButton,
       closeButton,
     );
@@ -1193,6 +1221,30 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       },
       getString("autopilot-toggle"),
     );
+    // Zen mode (FR-14 / #23) sits beside the autopilot: the two reading
+    // modes together are the plugin's "deep reading" composition (with
+    // the soundscape strip right below). The same pref-free shape as
+    // the autopilot chip: `aria-pressed` mirrors the window's zen state.
+    zenToggle = htmlEl(
+      doc,
+      "button",
+      {
+        class: "flow-log-btn flow-zen-toggle",
+        type: "button",
+        "data-flow-action": "zen-toggle",
+        "aria-pressed": "false",
+      },
+      getString("zen-toggle"),
+    ) as HTMLButtonElement;
+    // The two reading modes share their own line under the goal — their
+    // content widths never fit beside the readout in a 340 px popover.
+    const modeRow = htmlEl(
+      doc,
+      "div",
+      { class: "flow-mode-row" },
+      autopilotToggle,
+      zenToggle,
+    );
     const goalFooter = htmlEl(
       doc,
       "div",
@@ -1200,7 +1252,7 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       goalStreak,
       goalBar,
       goalProgress,
-      autopilotToggle,
+      modeRow,
     );
 
     // The soundscape strip (§2.2 item 7) closes the timer view; the
@@ -1323,6 +1375,20 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         setPref("autopilot", !getPref("autopilot"));
         applyState();
         break;
+      case "zen-toggle": {
+        // FR-14: the window's zen UI owns the state. Entering zen makes
+        // the popover close — the HUD is the timer surface in zen; a
+        // toggle that could not act (no reader) keeps the popover open
+        // and says why in its toast.
+        const wasActive = isZenActive(win);
+        toggleZenForWindow(win);
+        if (!wasActive && isZenActive(win)) {
+          close();
+        } else {
+          applyState();
+        }
+        break;
+      }
       case "tag-add":
         openTagEditor();
         break;
@@ -1363,6 +1429,11 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         // FR-12: the dashboard is a window overlay, so the popover
         // makes room — the host window owns what opens next.
         onOpenStats?.();
+        close();
+        break;
+      case "todo":
+        // FR-17: the To-Do window is a window overlay as well.
+        onOpenTodo?.();
         close();
         break;
       case "back":
@@ -1623,6 +1694,18 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
       "aria-pressed",
       String(Boolean(getPref("autopilot"))),
     );
+    // The zen chip (FR-14) mirrors the window's zen state; its hint
+    // names the two ways out — Escape, and the shortcut when one is set.
+    if (zenToggle) {
+      const zenOn = isZenActive(win);
+      zenToggle.setAttribute("aria-pressed", String(zenOn));
+      const spec = parseShortcutPref("shortcutZen");
+      zenToggle.title = spec
+        ? getString("zen-toggle-hint", {
+            args: { key: formatShortcutDisplay(spec, Boolean(Zotero.isMac)) },
+          })
+        : getString("zen-toggle-hint-no-key");
+    }
 
     panel.setAttribute("data-flow-state", flowState);
     // One attribute carries the commitment lock (FR-5) for every surface
@@ -1871,6 +1954,15 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
         true,
       );
     }
+    // The zen chip follows the mode however it flips (FR-14) — the
+    // shortcut and the HUD's × are not this chip.
+    if (unsubscribeZen === null) {
+      unsubscribeZen = onZenChange((changedWin, _active) => {
+        if (changedWin === win) {
+          applyState();
+        }
+      });
+    }
     void refreshGoal();
     previouslyFocused = doc.activeElement;
     panel.focus();
@@ -1921,6 +2013,8 @@ export function createTimerPopover(options: TimerPopoverOptions): TimerPopover {
     timer.off("statusChange", applyState);
     timer.off("phaseChange", refreshGoal);
     unwatchCommitmentPref();
+    unsubscribeZen?.();
+    unsubscribeZen = null;
     panel.remove();
     panel = null;
     anchor = null;
