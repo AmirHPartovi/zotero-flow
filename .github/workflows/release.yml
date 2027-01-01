@@ -20,6 +20,8 @@ name: Release
 # The guard step below fails fast on any mismatch, and the verification
 # step after the release fails loudly if the XPI is not attached.
 #
+# 0. run the whole CI workflow on the tagged commit (issue #53) — a tag
+#    on a red commit must not publish
 # 1. build the XPI
 # 2. `zotero-plugin release` creates the GitHub Release, attaches the XPI
 #    and a conventional-commit changelog
@@ -37,8 +39,17 @@ permissions:
   contents: write
 
 jobs:
+  # Issue #53 — the gate: the tagged commit runs the same CI that guards
+  # every push (lint, build, the privacy guard and both live smoke legs,
+  # through ci.yml's workflow_call trigger). The release only starts
+  # when all of it is green.
+  ci:
+    name: CI gate
+    uses: ./.github/workflows/ci.yml
+
   release:
     name: Build & publish
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -55,7 +66,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.npm
-          key: npm-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json', 'package.json') }}
           restore-keys: npm-${{ runner.os }}-
       - name: Install dependencies
         run: |
@@ -137,4 +148,5 @@ jobs:
           git add update*.json .nojekyll
           git commit -m "chore: publish update manifests for ${GITHUB_REF_NAME}" \
             || echo "No manifest changes to commit"
-          git push origin gh-pages 
+          git push origin gh-pages
+
