@@ -72,6 +72,8 @@ export function registerTimerUI(win: _ZoteroTypes.MainWindow): void {
     log: addon.api.session ?? null,
     // The goal footer reads the same service (FR-6 / #11).
     stats: addon.api.session ?? null,
+    // The tag manager page counts and rewrites the same log (FR-9).
+    tags: addon.api.session ?? null,
     // The header's statistics button opens the window's dashboard
     // overlay (FR-12 / #20).
     onOpenStats: () => toggleStatsPanel(win),
@@ -136,6 +138,20 @@ export function closePopoverForWindow(win: Window): void {
   const ui = _windows.get(win);
   if (ui?.popover.isOpen()) {
     ui.popover.close();
+  }
+}
+
+/**
+ * Open a window's popover on the tag manager page — the preference
+ * pane's "Manage tags…" door (FR-9). The popover opens on its chip when
+ * closed, and lands on the tags page either way; a window without timer
+ * UI (engine missing at registration time) is left alone.
+ */
+export function openTagsPageForWindow(win: Window): void {
+  const ui = _windows.get(win);
+  if (ui) {
+    ui.popover.open(ui.chip.button);
+    ui.popover.showView("tags");
   }
 }
 
