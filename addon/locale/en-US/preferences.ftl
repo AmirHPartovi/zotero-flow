@@ -72,6 +72,7 @@ prefpane-shortcut-start-pause = Start / pause / resume
 prefpane-shortcut-skip = Skip interval
 prefpane-shortcut-popover = Open the timer
 prefpane-shortcut-scroll = Toggle auto-scroll
+prefpane-shortcut-zen = Toggle zen mode
 prefpane-shortcut-record = Record
 prefpane-shortcut-recording = Press keys…
 prefpane-shortcut-clear = Clear
@@ -146,6 +147,6 @@ prefpane-tag-deleted-sessions = Tag "{ $name }" deleted — also removed from { 
 prefpane-tag-confirm-rename-title = Rename past sessions too?
 prefpane-tag-confirm-rename = Rename "{ $from }" to "{ $to }" on the { $count } logged sessions that carry it? OK renames them too; Cancel renames the tag only.
 prefpane-tag-confirm-remove-title = Remove from past sessions too?
-prefpane-tag-confirm-remove = Remove "{ $name }" from the { $count } logged sessions that carry it? OK removes it everywhere; Cancel deletes the tag only and leaves the sessions unchanged.
+prefpane-tag-confirm-remove = Remove "{ $from }" from the { $count } logged sessions that carry it? OK removes it everywhere; Cancel deletes the tag only and leaves the sessions unchanged.
 
 prefpane-help = { $name } build { $time } — all data stays local.
